@@ -1,4 +1,4 @@
-use gpui_kit::{App, Bounds, BoxShadow, Corners, Div, IntoElement, Styled, canvas, div, fill, point, px, size};
+use gpui_kit::{App, Bounds, BoxShadow, Corners, Div, IntoElement, Styled, canvas, div, fill, point, prelude::*, px, size};
 
 use crate::design::{Face, Pattern, Radius, tokens};
 
@@ -15,7 +15,12 @@ pub fn pop(cx: &App) -> Div {
 }
 
 fn face(face: &Face) -> Div {
-    div().border_1().border_color(face.stroke).bg(face.fill).shadow(face.shadows.clone())
+    div()
+        .border_1()
+        .border_color(face.stroke)
+        .bg(face.fill)
+        .shadow(face.shadows.clone())
+        .when_some(face.backdrop, |div, filter| div.backdrop_filter(filter.blur, filter.saturation))
 }
 
 /// The page's background: its color, the accent's soft blobs and a dot or line pattern; fills its parent.

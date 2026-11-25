@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{Background, BoxShadow, Hsla, Pixels, linear_color_stop, linear_gradient, px, solid_background};
+use gpui_kit::{BackdropFilter, Background, BoxShadow, Hsla, Pixels, linear_color_stop, linear_gradient, px, solid_background};
 
 use super::{
     color::{BLACK, Oklch, WHITE, over},
@@ -72,9 +72,7 @@ pub struct Face {
     pub fill: Background,
     pub stroke: Hsla,
     pub shadows: Vec<BoxShadow>,
-    /// Backdrop blur, px; 0 is none.
-    #[expect(dead_code, reason = "read by the renderer's backdrop pass, step 2")]
-    pub blur: f32,
+    pub backdrop: Option<BackdropFilter>,
 }
 
 #[derive(Clone, Debug)]
@@ -210,26 +208,23 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         hover: over.alpha(if dark { 0.07 } else { 0.045 }).into(),
         thumb: WHITE.into(),
     };
-    let (mut blur, mut pop_blur, mut glass) = (0., 0., None);
+    let mut glass = None;
     match (knobs.surface, dark) {
         (Surface::Flat, _) => {}
         (Surface::Subtle, true) => {
             color.surf = WHITE.alpha(0.035).into();
             color.surf_hi = WHITE.alpha(0.065).into();
             color.surf_pop = WHITE.alpha(0.).into();
-            (blur, pop_blur) = (6., 24.);
         }
         (Surface::Subtle, false) => {
             color.surf = BLACK.alpha(0.022).into();
             color.surf_hi = BLACK.alpha(0.045).into();
-            blur = 6.;
         }
         (Surface::Glass, true) => {
             color.surf = WHITE.alpha(0.06).into();
             color.surf_hi = WHITE.alpha(0.1).into();
             color.stroke_1 = WHITE.alpha(0.1).into();
             color.surf_pop = tinted(0.2).alpha(0.7).into();
-            (blur, pop_blur) = (28., 32.);
             glass = Some(Glass {
                 sheen: WHITE.alpha(0.07).into(),
                 edge: (WHITE.alpha(0.13).into(), WHITE.alpha(0.08).into()),
@@ -242,7 +237,6 @@ pub fn resolve(knobs: Knobs) -> Tokens {
             color.surf_hi = WHITE.alpha(0.75).into();
             color.stroke_1 = BLACK.alpha(0.07).into();
             color.surf_pop = WHITE.alpha(0.8).into();
-            (blur, pop_blur) = (28., 32.);
             glass = Some(Glass {
                 sheen: WHITE.alpha(0.45).into(),
                 edge: (WHITE.alpha(0.7).into(), BLACK.alpha(0.05).into()),
@@ -251,18 +245,31 @@ pub fn resolve(knobs: Knobs) -> Tokens {
             });
         }
     }
+    let (backdrop, pop_backdrop) = match knobs.surface {
+        Surface::Flat => (None, None),
+        // A light subtle pop is opaque.
+        Surface::Subtle => (filter(6., 1.), if dark { filter(24., 1.) } else { None }),
+        Surface::Glass => (filter(28., 1.6), filter(32., 1.8)),
+    };
     let elevation = Elevation { pop: shadow(0., 16., 40., -12., 0.45), thumb: shadow(0., 1., 2., 0., 0.2) };
     let sheen = glass.as_ref().map(|glass| glass.sheen);
     let (edge, pop_edge) = (glass.as_ref().map(|glass| glass.edge), glass.as_ref().map(|glass| glass.pop_edge));
     let material = Material {
-        panel: face(color.surf, color.stroke_1, blur, sheen, edge, glass.map(|glass| glass.shadow)),
-        pop: face(color.surf_pop, color.stroke_2, pop_blur, sheen, pop_edge, Some(elevation.pop.clone())),
+        panel: face(color.surf, color.stroke_1, backdrop, sheen, edge, glass.map(|glass| glass.shadow)),
+        pop: face(color.surf_pop, color.stroke_2, pop_backdrop, sheen, pop_edge, Some(elevation.pop.clone())),
     };
     let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark));
     Tokens { knobs, color, material, elevation, stage }
 }
 
-fn face(fill: Hsla, stroke: Hsla, blur: f32, sheen: Option<Hsla>, edge: Option<(Hsla, Hsla)>, shadow: Option<BoxShadow>) -> Face {
+fn face(
+    fill: Hsla,
+    stroke: Hsla,
+    backdrop: Option<BackdropFilter>,
+    sheen: Option<Hsla>,
+    edge: Option<(Hsla, Hsla)>,
+    shadow: Option<BoxShadow>,
+) -> Face {
     // GPUI has no gradient border: the lit edge is an inset band on the top and left, the border takes the shade.
     let (stroke, lit) = match edge {
         Some((lit, shade)) => (shade, Some(BoxShadow::new(px(1.), px(1.), lit).inset())),
@@ -273,7 +280,11 @@ fn face(fill: Hsla, stroke: Hsla, blur: f32, sheen: Option<Hsla>, edge: Option<(
         Some(sheen) => linear_gradient(135., linear_color_stop(over(sheen, fill), 0.), linear_color_stop(fill, 0.45)),
         None => solid_background(fill),
     };
-    Face { fill, stroke, shadows: shadow.into_iter().chain(lit).collect(), blur }
+    Face { fill, stroke, shadows: shadow.into_iter().chain(lit).collect(), backdrop }
+}
+
+fn filter(blur: f32, saturation: f32) -> Option<BackdropFilter> {
+    Some(BackdropFilter { blur: px(blur), saturation })
 }
 
 fn status(base: Oklch, soft: f32) -> Tone {
