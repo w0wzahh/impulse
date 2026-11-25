@@ -31,7 +31,8 @@ patch the user wrote, never the resolved result: a value left out keeps followin
 | `accent` | `"#RRGGBB"` or OKLCH `l`, `c`, `h`; later `auto`: from the stage image or a game's art | PoC |
 | `mode` | `dark`, `light`, `system` | PoC, no `system` |
 | `contrast` | how strongly text, strokes and washes stand off the page: 1 the web's, 0.8 Impulse's, more for readability | PoC |
-| `ground` | the page's lightness within its mode (OLED black to dim) | new |
+| `ground` | the page's lightness within its mode (OLED black to dim); every layer is a step off it | PoC |
+| `lift` | how far panels stand off the page: 1 the web's cards, 0.25 Impulse's hairline panels | PoC |
 | `tint` | 0 to 1: how much of the accent's hue the greys take | PoC |
 | `surface` | `flat`, `subtle`, `glass` | PoC |
 | `stage` | `plain`, `clean`, `noisy`, `grid`, `image`, `video`; `animated` for blobs that drift | PoC, no image or video |

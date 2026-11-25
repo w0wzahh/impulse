@@ -12,6 +12,10 @@ pub struct Knobs {
     pub mode: Mode,
     /// How strongly text, strokes and washes stand off the page: 1 is the web's.
     pub contrast: f32,
+    /// The page's lightness off the mode's default: below 0 toward black in dark, white in light.
+    pub ground: f32,
+    /// How far panels stand off the page: 1 is the web's, 0 a panel the page's own color.
+    pub lift: f32,
     /// How much of the accent's hue the greys take, 0 to 1.
     pub tint: f32,
     pub surface: Surface,
@@ -32,6 +36,8 @@ impl Default for Knobs {
             accent: Oklch::from_hex(ACCENTS[0]),
             mode: Mode::Dark,
             contrast: 1.,
+            ground: 0.,
+            lift: 1.,
             tint: 1.,
             surface: Surface::Flat,
             density: Density::Comfortable,
@@ -51,6 +57,8 @@ pub const ACCENTS: [u32; 6] = [0x7C86F8, 0x22D3EE, 0xF59E0B, 0x34D399, 0xF43F5E,
 pub const RADIUS: (f32, f32) = (0., 28.);
 pub const TEXT: (f32, f32) = (12., 19.);
 pub const CONTRAST: (f32, f32) = (0.6, 1.4);
+pub const GROUND: (f32, f32) = (-0.1, 0.15);
+pub const LIFT: (f32, f32) = (0., 1.5);
 
 /// The options of a knob in the order a picker shows them.
 pub trait Choices: Copy + PartialEq + 'static {

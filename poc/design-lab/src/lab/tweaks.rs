@@ -6,7 +6,7 @@ use super::{PRESETS, apply, merge, tweak};
 use crate::design::{
     Knobs, Role,
     color::Oklch,
-    knobs::{ACCENTS, CONTRAST, Choices, RADIUS, TEXT},
+    knobs::{ACCENTS, CONTRAST, Choices, GROUND, LIFT, RADIUS, TEXT},
     tokens,
     widgets::{Size, Variant, button, eyebrow, hint, pop, segmented, slider, swatch, title},
 };
@@ -44,6 +44,8 @@ pub fn panel(cx: &App) -> impl IntoElement {
         )
         .child(group("MODE", cx).child(pick("mode", knobs.mode, |k, v| k.mode = v, cx)))
         .child(range("Contrast", knobs.contrast, CONTRAST, 2, |k, v| k.contrast = v, cx))
+        .child(range("Ground: the page's lightness", knobs.ground, GROUND, 3, |k, v| k.ground = v, cx))
+        .child(range("Lift: panels off the page", knobs.lift, LIFT, 2, |k, v| k.lift = v, cx))
         .child(range("Tint: the accent's hue in the greys", knobs.tint, (0., 1.), 2, |k, v| k.tint = v, cx))
         .child(group("STYLE", cx).child(pick("style", knobs.style, |k, v| k.style = v, cx)))
         .child(group("SURFACE", cx).child(pick("surface", knobs.surface, |k, v| k.surface = v, cx)))

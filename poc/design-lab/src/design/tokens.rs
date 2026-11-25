@@ -8,7 +8,7 @@ use gpui_kit::{
 
 use super::{
     color::{BLACK, Oklch, WHITE, over},
-    knobs::{CONTRAST, Knobs, Mode, Stage, Style, Surface},
+    knobs::{CONTRAST, GROUND, Knobs, LIFT, Mode, Stage, Style, Surface},
 };
 
 /// A color role of a control: its fill, the fill on hover, the text on the fill, the text on the page, a wash, an outline.
@@ -189,7 +189,17 @@ pub fn resolve(knobs: Knobs) -> Tokens {
     } else {
         Oklch::new((0.22 + (1. - k) * 0.35).max(0.), 0.005, 260.)
     };
-    let bg_base = tinted(if dark { 0.155 } else { 0.978 });
+    // Every layer is a step off the page, so `ground` moves them all.
+    let page = (if dark { 0.155 } else { 0.978 } + knobs.ground.clamp(GROUND.0, GROUND.1) * if dark { 1. } else { -1. }).clamp(0., 1.);
+    // White stays white: no tint survives at full lightness.
+    let step = |delta: f32| match (page + delta).clamp(0., 1.) {
+        1. => WHITE,
+        l => tinted(l),
+    };
+    // A panel's and a pop's rise off the page; only panels follow `lift`.
+    let rise = if dark { 0.05 } else { 0.022 };
+    let lift = knobs.lift.clamp(LIFT.0, LIFT.1);
+    let bg_base = step(0.);
 
     let mut color = Palette {
         accent: Tone {
@@ -207,7 +217,7 @@ pub fn resolve(knobs: Knobs) -> Tokens {
             hover: text_1.alpha(0.88).into(),
             fg: bg_base.into(),
             ink: text_1.into(),
-            soft: tinted(if dark { 0.245 } else { 0.955 }).into(),
+            soft: step(if dark { 0.09 } else { -0.023 }).into(),
             soft_hover: ink(if dark { 0.12 } else { 0.08 }),
             edge: ink(if dark { 0.15 } else { 0.14 }),
         },
@@ -215,8 +225,8 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         warning: status(if dark { Oklch::new(0.82, 0.16, 75.) } else { Oklch::new(0.72, 0.16, 70.) }, 0.14, k),
         danger: status(if dark { Oklch::new(0.68, 0.2, 25.) } else { Oklch::new(0.56, 0.22, 25.) }, 0.16, k),
         info: status(if dark { Oklch::new(0.74, 0.14, 235.) } else { Oklch::new(0.58, 0.19, 250.) }, 0.16, k),
-        surf: if dark { tinted(0.205) } else { WHITE }.into(),
-        surf_pop: if dark { tinted(0.205) } else { WHITE }.into(),
+        surf: step(lift * rise).into(),
+        surf_pop: step(rise).into(),
         text_1: text_1.into(),
         text_2: ink(if dark { 0.72 } else { 0.66 }),
         text_3: ink(if dark { 0.5 } else { 0.54 }),
@@ -237,27 +247,25 @@ pub fn resolve(knobs: Knobs) -> Tokens {
     };
     let (sheen, (backdrop, pop_backdrop), panel_shadows) = match (knobs.surface, dark) {
         (Surface::Flat, _) => (None, (None, None), resting),
-        (Surface::Subtle, true) => {
-            color.surf = WHITE.alpha(0.035).into();
-            color.surf_pop = WHITE.alpha(0.).into();
-            (None, (blur(6.), blur(24.)), resting)
-        }
         // A light subtle pop is opaque.
-        (Surface::Subtle, false) => {
-            color.surf = BLACK.alpha(0.022).into();
-            (None, (blur(6.), None), resting)
+        (Surface::Subtle, _) => {
+            color.surf = over.alpha(lift * if dark { 0.035 } else { 0.022 }).into();
+            if dark {
+                color.surf_pop = WHITE.alpha(0.).into();
+            }
+            (None, (blur(6.), if dark { blur(24.) } else { None }), resting)
         }
         (Surface::Glass, true) => {
             color.surf = WHITE.alpha(0.06).into();
             color.stroke_1 = ink(0.06);
-            color.surf_pop = tinted(0.2).alpha(0.7).into();
+            color.surf_pop = step(0.045).alpha(0.7).into();
             (Some(WHITE.alpha(0.07).into()), liquid(10., 0.12, 0.16), vec![shadow(0., 12., 32., -12., 0.55)])
         }
         // Thinner than the web's 55%: liquid glass shows the stage it bends.
         (Surface::Glass, false) => {
-            color.surf = WHITE.alpha(0.3).into();
+            color.surf = step(rise).alpha(0.3).into();
             color.stroke_1 = ink(0.06);
-            color.surf_pop = WHITE.alpha(0.6).into();
+            color.surf_pop = step(rise).alpha(0.6).into();
             (Some(WHITE.alpha(0.35).into()), liquid(12., 0.4, 0.5), vec![contact, shadow(0., 12., 32., -12., 0.16)])
         }
     };
@@ -266,7 +274,7 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         panel: face(color.surf, color.stroke_1, backdrop, sheen, panel_shadows),
         pop: face(color.surf_pop, color.stroke_2, pop_backdrop, sheen, vec![elevation.pop.clone()]),
     };
-    let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark));
+    let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark, k));
     let hud = knobs.style == Style::Hud;
     let character = Character { caps: hud, mono_meta: hud, solid_pick: hud, pills: !hud };
     Tokens { knobs, character, color, material, elevation, stage }
@@ -302,9 +310,9 @@ fn shadow(x: f32, y: f32, blur: f32, spread: f32, alpha: f32) -> BoxShadow {
     BoxShadow::new(px(x), px(y), BLACK.alpha(alpha).into()).blur_radius(px(blur)).spread_radius(px(spread))
 }
 
-fn stage(stage: Stage, accent: Oklch, text_1: Oklch, base: Oklch, dark: bool) -> StageLook {
+fn stage(stage: Stage, accent: Oklch, text_1: Oklch, base: Oklch, dark: bool, contrast: f32) -> StageLook {
     let blob = |at, radii, strength: f32| Blob { at, radii, color: accent.alpha(strength).into() };
-    let dots = Pattern::Dots { step: 22., color: text_1.alpha(0.08).into() };
+    let dots = Pattern::Dots { step: 22., color: wash(text_1, 0.08, contrast) };
     let (pattern, blobs) = match stage {
         Stage::Plain => (None, vec![]),
         Stage::Clean => (Some(dots), vec![blob((0.5, 0.), (0.8, 0.6), 0.1)]),
@@ -313,7 +321,7 @@ fn stage(stage: Stage, accent: Oklch, text_1: Oklch, base: Oklch, dark: bool) ->
             vec![blob((0.2, 0.1), (0.6, 0.5), 0.28), blob((0.85, 0.8), (0.55, 0.45), 0.22), blob((0.6, 0.5), (0.4, 0.4), 0.12)],
         ),
         Stage::Grid => (
-            Some(Pattern::Grid { step: 32., color: text_1.alpha(if dark { 0.05 } else { 0.06 }).into() }),
+            Some(Pattern::Grid { step: 32., color: wash(text_1, if dark { 0.05 } else { 0.06 }, contrast) }),
             vec![blob((0.5, 0.), (0.8, 0.6), 0.08)],
         ),
     };
@@ -378,6 +386,15 @@ mod tests {
             };
             assert!(gap(0.7) < gap(1.) && gap(1.) < gap(1.3), "{mode:?}");
         }
+    }
+
+    #[test]
+    fn ground_moves_the_page_and_lift_the_panels() {
+        let tokens = |ground, lift| resolve(Knobs { ground, lift, surface: Surface::Flat, ..Knobs::default() });
+        let (base, darker, flat) = (tokens(0., 1.), tokens(-0.05, 1.), tokens(0., 0.));
+        assert!(luma(darker.stage.base) < luma(base.stage.base));
+        assert!(luma(darker.color.surf) < luma(base.color.surf));
+        assert!((luma(flat.color.surf) - luma(flat.stage.base)).abs() < 1e-4);
     }
 
     #[test]
