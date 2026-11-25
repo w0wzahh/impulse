@@ -748,9 +748,9 @@ pub trait Styled: Sized {
         self
     }
 
-    /// Blurs and saturates what lies behind the element, under its fill: CSS `backdrop-filter: blur() saturate()`.
-    fn backdrop_filter(mut self, blur: crate::Pixels, saturation: f32) -> Self {
-        self.style().backdrop_filter = Some(crate::BackdropFilter { blur, saturation });
+    /// Filters what lies behind the element, under its fill: CSS `backdrop-filter`, and liquid glass's edge.
+    fn backdrop_filter(mut self, filter: crate::BackdropFilter) -> Self {
+        self.style().backdrop_filter = Some(filter);
         self
     }
 

@@ -347,15 +347,25 @@ pub enum Visibility {
     Hidden,
 }
 
-/// CSS `backdrop-filter: blur() saturate()`. With one, the element's drop shadows are left out of its own box, as CSS's
-/// always are, since its fill no longer hides them. The backdrop is read at half resolution at most: a blur under a
-/// pixel still softens it.
+/// CSS `backdrop-filter: blur() saturate()`, and liquid glass's edge beyond CSS. The backdrop is read at half
+/// resolution at most: a blur under a pixel still softens it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct BackdropFilter {
     /// The blur's standard deviation, as CSS `blur()`.
     pub blur: Pixels,
     /// 1 keeps the colors, as CSS `saturate()`.
     pub saturation: f32,
+    /// How far in from beyond the edge the backdrop bends at the edge, fading over twice that; 0 for none.
+    pub refraction: Pixels,
+    /// The white of a 1px highlight on the edge, lit from the top left; 0 for none.
+    pub rim: f32,
+}
+
+impl Default for BackdropFilter {
+    /// Changes nothing.
+    fn default() -> Self {
+        Self { blur: Pixels::ZERO, saturation: 1., refraction: Pixels::ZERO, rim: 0. }
+    }
 }
 
 /// The possible values of the box-shadow property
@@ -722,14 +732,12 @@ impl Style {
             .to_pixels(rem_size)
             .clamp_radii_for_quad_size(bounds.size);
 
-        match self.backdrop_filter {
-            // The backdrop first: it shows what was there before this element, its own shadow aside.
-            Some(filter) => {
-                window.paint_backdrop(bounds, corner_radii, filter);
-                window.paint_outer_shadows(bounds, corner_radii, &self.box_shadow);
-            }
-            None => window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow),
+        // The backdrop first: it shows what was there before this element, its own shadow aside.
+        if let Some(filter) = self.backdrop_filter {
+            window.paint_backdrop(bounds, corner_radii, filter);
         }
+        // Outside the box only, as CSS's: a translucent fill does not show its own shadow.
+        window.paint_outer_shadows(bounds, corner_radii, &self.box_shadow);
 
         let background_color = self.background.as_ref().and_then(Fill::color);
         if background_color.is_some_and(|color| !color.is_transparent()) {

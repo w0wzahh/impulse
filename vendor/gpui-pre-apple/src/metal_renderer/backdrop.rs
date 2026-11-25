@@ -25,10 +25,13 @@ pub struct BackdropPass {
     /// A blur's direction and standard deviation, texels.
     pub step: Point<f32>,
     pub sigma: f32,
-    /// The composite's shape, saturation (CSS `saturate()`) and opacity.
+    /// The composite's shape, saturation (CSS `saturate()`), liquid edge, px, and opacity.
     pub bounds: Bounds<ScaledPixels>,
     pub corner_radii: Corners<ScaledPixels>,
     pub saturation: f32,
+    pub refraction: f32,
+    pub rim: f32,
+    pub rim_width: f32,
     pub opacity: f32,
 }
 
@@ -112,6 +115,9 @@ impl Backdrops {
             bounds: backdrop.bounds,
             corner_radii: backdrop.corner_radii,
             saturation: backdrop.saturation,
+            refraction: backdrop.refraction.0,
+            rim: backdrop.rim,
+            rim_width: backdrop.rim_width.0,
             opacity: backdrop.opacity,
             ..plain_pass(target, shown, blurred, source, rect)
         };
@@ -156,6 +162,9 @@ fn plain_pass(
         bounds: Bounds::default(),
         corner_radii: Corners::default(),
         saturation: 1.,
+        refraction: 0.,
+        rim: 0.,
+        rim_width: 0.,
         opacity: 1.,
     }
 }

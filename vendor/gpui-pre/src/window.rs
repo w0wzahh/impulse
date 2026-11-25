@@ -4827,8 +4827,8 @@ impl Window {
         self.drop_shadows(bounds, corner_radii, shadows, false);
     }
 
-    /// Paints the drop shadows from `shadows` outside `bounds` only, as CSS does: an element whose fill lets the
-    /// backdrop through does not show its own shadow. A renderer that ignores `Shadow::outside` draws them whole.
+    /// Paints the drop shadows from `shadows` outside `bounds` only, as CSS does: a translucent element does not show
+    /// its own shadow. A renderer that ignores `Shadow::outside` draws them whole.
     ///
     /// This method should only be called as part of the paint phase of element drawing.
     pub fn paint_outer_shadows(
@@ -4854,15 +4854,22 @@ impl Window {
 
         let scale_factor = self.scale_factor();
         let content_mask = self.snapped_content_mask();
+        // Snapped as a quad is, so it ends where the fill does.
+        let shown = self.snap_bounds(bounds);
+        if shown.intersect(&content_mask.bounds).is_empty() {
+            return;
+        }
         let opacity = self.element_opacity();
         self.next_frame.scene.insert_primitive(crate::Backdrop {
             order: 0,
             blur_radius: filter.blur.scale(scale_factor),
             saturation: filter.saturation,
+            refraction: filter.refraction.scale(scale_factor),
+            rim: filter.rim,
+            rim_width: px(1.).scale(scale_factor),
             opacity,
-            // Snapped as a quad is, so it ends where the fill does.
-            bounds: self.snap_bounds(bounds),
-            reach: self.cover_bounds(bounds.dilate(filter.blur * 3.)),
+            bounds: shown,
+            reach: self.cover_bounds(bounds.dilate(filter.blur * 3. + filter.refraction)),
             corner_radii: corner_radii.scale(scale_factor),
             content_mask,
         });

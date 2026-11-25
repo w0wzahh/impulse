@@ -88,9 +88,11 @@ impl Scene {
 
     pub fn insert_primitive(&mut self, primitive: impl Into<Primitive>) {
         let mut primitive = primitive.into();
-        let clipped_bounds = primitive
-            .bounds()
-            .intersect(&primitive.content_mask().bounds);
+        let clipped_bounds = match &primitive {
+            // Impulse: a backdrop reads past its clip, so all it reads orders it.
+            Primitive::Backdrop(backdrop) => backdrop.reach,
+            primitive => primitive.bounds().intersect(&primitive.content_mask().bounds),
+        };
 
         if clipped_bounds.is_empty() {
             return;
@@ -638,6 +640,10 @@ pub struct Backdrop {
     pub blur_radius: ScaledPixels,
     /// 1 keeps the colors, as CSS `saturate()`.
     pub saturation: f32,
+    /// `BackdropFilter`'s liquid glass edge.
+    pub refraction: ScaledPixels,
+    pub rim: f32,
+    pub rim_width: ScaledPixels,
     pub opacity: f32,
     pub bounds: Bounds<ScaledPixels>,
     /// What the blur reads, whole pixels: it orders the backdrop after what is drawn there before it.
