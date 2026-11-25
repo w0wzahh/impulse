@@ -17,7 +17,7 @@ Three layers, each partial, each over the one before:
 3. Overrides: a semantic role set by hand when a knob is not enough (`"text_1": "#F2F5EE"`).
 
 ```json
-{ "extends": "impulse", "text": 16, "contrast": "high", "overrides": { "bg": "#1A1D19" } }
+{ "extends": "impulse", "text": 16, "contrast": 1.2, "overrides": { "bg": "#1A1D19" } }
 ```
 
 A missing key is the layer below; a bad value is skipped with a log, never the whole file. What is saved is the
@@ -30,7 +30,7 @@ patch the user wrote, never the resolved result: a value left out keeps followin
 | --- | --- | --- |
 | `accent` | `"#RRGGBB"` or OKLCH `l`, `c`, `h`; later `auto`: from the stage image or a game's art | PoC |
 | `mode` | `dark`, `light`, `system` | PoC, no `system` |
-| `contrast` | `normal`, `high`: text and strokes stronger | new |
+| `contrast` | how strongly text, strokes and washes stand off the page: 1 the web's, 0.8 Impulse's, more for readability | PoC |
 | `ground` | the page's lightness within its mode (OLED black to dim) | new |
 | `tint` | 0 to 1: how much of the accent's hue the greys take | PoC |
 | `surface` | `flat`, `subtle`, `glass` | PoC |
@@ -67,6 +67,8 @@ Resolution runs on a change only, in three steps, before any adapter reads the r
 ## Component model
 
 GPUI already is the reactive layer (`Entity`, `notify`, `Render`); the kit adds conventions, not a second framework.
+A view is a function of a view model: the owner's logic projects its state into plain data, the view renders it and
+sends commands back, nothing else.
 
 1. Primitives: functions that return a styled `Div` (a surface's face, a text role). Visual only; the caller
    chains anything.
@@ -118,9 +120,10 @@ A tour is a view over the window that owns its input while it runs.
 - Anchors: a component opts in with `.anchor(id)` and publishes its visible bounds at prepaint. The region holding the
   current target is not cached during the tour, so its bounds are this frame's; the spotlight and the tip are placed
   after it. A target not published this frame, or clipped away, is missing: its step is skipped.
-- Spotlight on Metal: a box on the target's bounds with an outer shadow `0 0 0 9999px` of the dim. `Shadow::outside`
-  cuts the hole in the target's shape, crisp; a feathered edge is later. D3D11 does not cut yet: four dim quads
-  around a rectangular hole, until it does.
+- Spotlight: a box on the target's bounds, a few px larger, with an outer shadow `0 0 0 9999px` of the dim.
+  `Shadow::outside` cuts the hole in the box's shape, corners included. It becomes a feather width: 1 px is today's
+  crisp edge, a wider one a soft hole, as the theme says. D3D11 gets the same clip first (the same SDF in HLSL), so
+  both platforms cut the same rounded hole.
 - Input: the overlay blocks everything outside the hole; the tip has its own hitbox and keyboard scope (next, back,
   escape). The target takes clicks; focus comes back to where it was when the tour ends.
 - Steps are data: anchor, text key, side. The tip is `anchored()` with `attach_tracked`, so it follows the target in
@@ -128,12 +131,18 @@ A tour is a view over the window that owns its input while it runs.
 
 ## Motion
 
+Controls are what moves: hover, press and focus fade; a switch's thumb and a segmented pick slide; a check draws; a
+chevron turns; dialogs, popovers, toasts and the tour enter and leave.
+
 - One policy, made in the app's adapter: the OS's reduce-motion and the user's choice, the stricter wins. It feeds
-  GPUI's `set_reduce_motion` and every scheduler of ours (stage, video, tweens).
-- First, a few overlays move: dialog, popover, toast, tour (GPUI's `with_animation`, and a presence wrapper that keeps
-  an element mounted until its exit ends).
-- Control states (hover, press) snap at first. If many controls animate, their owning view schedules one frame for
-  all of them; measured before any general machinery or fork change.
+  GPUI's `set_reduce_motion` and every scheduler of ours (controls, stage, video).
+- Durations and curves are tokens, scaled by the policy; `none` snaps.
+- A control keeps its transitions (`from`, `to`, start) under its own id, made once. GPUI's `.hover(style)` switches
+  at once, so an animated control tracks hover itself (`on_hover`). A pick that slides keeps its options' bounds of
+  the last frame.
+- While any transition runs, its owning view asks for one frame for all of them; a settled control costs nothing and
+  allocates nothing.
+- Enter and exit: GPUI's `with_animation`, and a presence wrapper that keeps an element mounted until its exit ends.
 - Theme changes snap. A circular reveal, as the web's, needs the old frame as a texture: a fork change, later.
 
 ## GPUI fork
@@ -147,16 +156,17 @@ Next, by need:
 2. D3D11: backdrops and outer shadows.
 3. A radial gradient (stage blobs, now blurred shadows), several backgrounds (sheen over fill), a gradient border.
 4. Shadows as `Arc<[BoxShadow]>`: a styled element clones a `Vec` per frame now.
-5. A feathered and an inverted backdrop (spotlight edge and blur), the previous frame as a texture (reveal).
+5. A feathered `Shadow::outside`, an inverted backdrop (spotlight blur), the previous frame as a texture (reveal).
 
 Each change stays small and is listed in `vendor/README.md`; a new release is copied over and the diff replayed.
 
 ## Kit layout
 
-A separate repository, later:
+`tweak-ui`, a separate repository, later:
 
-- `theme`: knobs, the file, presets, resolution. No GPUI.
-- `kit`: GPUI. The adapter (tokens as a global, gpui-component's theme, fonts, the motion policy), primitives,
+- `tweak-theme`: knobs, the file, presets, resolution. No GPUI. It also writes the web's `theme.css`: one source for
+  both.
+- `tweak-ui`: GPUI. The adapter (tokens as a global, gpui-component's theme, fonts, the motion policy), primitives,
   components, stage, overlays (tour, dialog, menu, toast).
 - `vendor/`: the GPUI fork. gpui-kit pulls `gpui-pre` from crates.io, so each app repeats the kit's
   `[patch.crates-io]` lines.
@@ -165,7 +175,7 @@ A separate repository, later:
 ## Impulse
 
 1. Preset `impulse` here matches today's look.
-2. The kit is cut out.
+2. The kit is cut out; D3D11 draws backdrops and outer shadows, since Impulse ships on Windows.
 3. `shell`: about 350 color constants in about 40 files become tokens; `ui/widgets` sit on the kit's components;
    `tracked()` and `to_uppercase()` become text roles.
 4. `Settings` stays the one writer of the user's look. The theme patch is a `Stored` file in `client::storage::Paths`;
@@ -173,8 +183,12 @@ A separate repository, later:
    `Look`, gpui-component's theme and the kit's tokens are projections of it. A preset picker in the settings; a
    user's readability file (brighter text, a lighter page, a bigger font) is a few keys over `impulse`.
 
+## Decided
+
+- The theme crate knows no GPUI and writes the web's `theme.css` too.
+- Plugin UI is data, in `sdk`.
+- The kit is `tweak-ui`.
+
 ## Open
 
-- The theme crate without GPUI (recommended) or on GPUI's types (less code now, no `theme.css`).
-- Plugin UI as data (recommended), or none.
-- The kit's repository and name.
+- The web's live tweaks: the theme crate as WASM in the browser, or the static `theme.css` plus the web's own runtime.

@@ -8,7 +8,7 @@ use gpui_kit::{
 
 use super::{
     color::{BLACK, Oklch, WHITE, over},
-    knobs::{Knobs, Mode, Stage, Style, Surface},
+    knobs::{CONTRAST, Knobs, Mode, Stage, Style, Surface},
 };
 
 /// A color role of a control: its fill, the fill on hover, the text on the fill, the text on the page, a wash, an outline.
@@ -180,9 +180,15 @@ pub fn resolve(knobs: Knobs) -> Tokens {
     let accent = Oklch { a: 1., ..knobs.accent };
     let tint = knobs.tint.clamp(0., 1.) * if dark { (accent.c * 0.25).min(0.035) } else { (accent.c * 0.06).min(0.008) };
     let tinted = |l: f32| Oklch::new(l, tint, accent.h);
-    // White on dark, black on light: the overlays that lift or sink a layer.
+    // White on dark, black on light: the overlays that lift or sink a layer, as strong as the contrast asks.
     let over = if dark { WHITE } else { BLACK };
-    let text_1 = if dark { Oklch::new(0.97, 0.004, 260.) } else { Oklch::new(0.22, 0.005, 260.) };
+    let k = knobs.contrast.clamp(CONTRAST.0, CONTRAST.1);
+    let ink = |alpha| wash(over, alpha, k);
+    let text_1 = if dark {
+        Oklch::new((0.97 - (1. - k) * 0.35).min(1.), 0.004, 260.)
+    } else {
+        Oklch::new((0.22 + (1. - k) * 0.35).max(0.), 0.005, 260.)
+    };
     let bg_base = tinted(if dark { 0.155 } else { 0.978 });
 
     let mut color = Palette {
@@ -192,9 +198,9 @@ pub fn resolve(knobs: Knobs) -> Tokens {
             fg: accent.ink().into(),
             // Readable on the page whatever the knob's lightness.
             ink: accent.with_l(if dark { accent.l.max(0.65) } else { accent.l.min(0.52) }).into(),
-            soft: accent.alpha(if dark { 0.2 } else { 0.14 }).into(),
-            soft_hover: accent.alpha(0.26).into(),
-            edge: accent.alpha(0.4).into(),
+            soft: wash(accent, if dark { 0.2 } else { 0.14 }, k),
+            soft_hover: wash(accent, 0.26, k),
+            edge: wash(accent, 0.4, k),
         },
         neutral: Tone {
             base: text_1.into(),
@@ -202,22 +208,22 @@ pub fn resolve(knobs: Knobs) -> Tokens {
             fg: bg_base.into(),
             ink: text_1.into(),
             soft: tinted(if dark { 0.245 } else { 0.955 }).into(),
-            soft_hover: over.alpha(if dark { 0.12 } else { 0.08 }).into(),
-            edge: over.alpha(if dark { 0.15 } else { 0.14 }).into(),
+            soft_hover: ink(if dark { 0.12 } else { 0.08 }),
+            edge: ink(if dark { 0.15 } else { 0.14 }),
         },
-        success: status(if dark { Oklch::new(0.74, 0.16, 152.) } else { Oklch::new(0.6, 0.17, 152.) }, 0.16),
-        warning: status(if dark { Oklch::new(0.82, 0.16, 75.) } else { Oklch::new(0.72, 0.16, 70.) }, 0.14),
-        danger: status(if dark { Oklch::new(0.68, 0.2, 25.) } else { Oklch::new(0.56, 0.22, 25.) }, 0.16),
-        info: status(if dark { Oklch::new(0.74, 0.14, 235.) } else { Oklch::new(0.58, 0.19, 250.) }, 0.16),
+        success: status(if dark { Oklch::new(0.74, 0.16, 152.) } else { Oklch::new(0.6, 0.17, 152.) }, 0.16, k),
+        warning: status(if dark { Oklch::new(0.82, 0.16, 75.) } else { Oklch::new(0.72, 0.16, 70.) }, 0.14, k),
+        danger: status(if dark { Oklch::new(0.68, 0.2, 25.) } else { Oklch::new(0.56, 0.22, 25.) }, 0.16, k),
+        info: status(if dark { Oklch::new(0.74, 0.14, 235.) } else { Oklch::new(0.58, 0.19, 250.) }, 0.16, k),
         surf: if dark { tinted(0.205) } else { WHITE }.into(),
         surf_pop: if dark { tinted(0.205) } else { WHITE }.into(),
         text_1: text_1.into(),
-        text_2: over.alpha(if dark { 0.72 } else { 0.66 }).into(),
-        text_3: over.alpha(if dark { 0.5 } else { 0.54 }).into(),
-        stroke_1: over.alpha(0.08).into(),
-        stroke_2: over.alpha(if dark { 0.15 } else { 0.14 }).into(),
-        stroke_3: over.alpha(0.22).into(),
-        hover: over.alpha(if dark { 0.07 } else { 0.045 }).into(),
+        text_2: ink(if dark { 0.72 } else { 0.66 }),
+        text_3: ink(if dark { 0.5 } else { 0.54 }),
+        stroke_1: ink(0.08),
+        stroke_2: ink(if dark { 0.15 } else { 0.14 }),
+        stroke_3: ink(0.22),
+        hover: ink(if dark { 0.07 } else { 0.045 }),
         thumb: WHITE.into(),
     };
     // Depth: light panels lift off the page instead of resting on a hairline; glass floats.
@@ -243,14 +249,14 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         }
         (Surface::Glass, true) => {
             color.surf = WHITE.alpha(0.06).into();
-            color.stroke_1 = WHITE.alpha(0.06).into();
+            color.stroke_1 = ink(0.06);
             color.surf_pop = tinted(0.2).alpha(0.7).into();
             (Some(WHITE.alpha(0.07).into()), liquid(10., 0.12, 0.16), vec![shadow(0., 12., 32., -12., 0.55)])
         }
         // Thinner than the web's 55%: liquid glass shows the stage it bends.
         (Surface::Glass, false) => {
             color.surf = WHITE.alpha(0.3).into();
-            color.stroke_1 = BLACK.alpha(0.06).into();
+            color.stroke_1 = ink(0.06);
             color.surf_pop = WHITE.alpha(0.6).into();
             (Some(WHITE.alpha(0.35).into()), liquid(12., 0.4, 0.5), vec![contact, shadow(0., 12., 32., -12., 0.16)])
         }
@@ -275,16 +281,21 @@ fn face(fill: Hsla, stroke: Hsla, backdrop: Option<BackdropFilter>, sheen: Optio
     Face { fill, stroke, shadows, backdrop }
 }
 
-fn status(base: Oklch, soft: f32) -> Tone {
+fn status(base: Oklch, soft: f32, contrast: f32) -> Tone {
     Tone {
         base: base.into(),
         hover: base.with_l(base.l + 0.04).into(),
         fg: base.ink().into(),
         ink: base.into(),
-        soft: base.alpha(soft).into(),
-        soft_hover: base.alpha(0.26).into(),
-        edge: base.alpha(0.4).into(),
+        soft: wash(base, soft, contrast),
+        soft_hover: wash(base, 0.26, contrast),
+        edge: wash(base, 0.4, contrast),
     }
+}
+
+/// A translucent `color` as strong as the contrast asks.
+fn wash(color: Oklch, alpha: f32, contrast: f32) -> Hsla {
+    color.alpha((alpha * contrast).min(1.)).into()
 }
 
 fn shadow(x: f32, y: f32, blur: f32, spread: f32, alpha: f32) -> BoxShadow {
@@ -356,6 +367,17 @@ mod tests {
         assert_eq!(tokens.u(4.), px(20.));
         assert_eq!(tokens.radius(Radius::Base), px(10.));
         assert_eq!(tokens.text(15.), px(18.));
+    }
+
+    #[test]
+    fn contrast_moves_text_off_the_page() {
+        for mode in [Mode::Dark, Mode::Light] {
+            let gap = |contrast| {
+                let tokens = resolve(Knobs { mode, contrast, ..Knobs::default() });
+                (luma(tokens.color.text_1) - luma(tokens.stage.base)).abs()
+            };
+            assert!(gap(0.7) < gap(1.) && gap(1.) < gap(1.3), "{mode:?}");
+        }
     }
 
     #[test]
