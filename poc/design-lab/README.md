@@ -14,7 +14,7 @@ LAB_SHOT=out.png cargo run --features shot  # saves the first frames and quits
 ## Steps
 
 1. Done: accent in OKLCH, mode, tint, surface, stage, density, radius, text scale; live tweaks, copy and paste of the JSON.
-2. Renderer: on Metal, done: backdrop blur and saturate for glass and subtle, a panel's shadow only outside it. Left: the gradient edge; the same on D3D11.
+2. Renderer: on Metal, done: backdrop blur and saturate for glass and subtle, liquid glass's edge (refraction, rim), a panel's shadow only outside it. Left: the same on D3D11.
 3. Theme reveal, motion levels, the rest of the widgets.
 
-GPUI gaps worked around now: no radial gradient (a stage blob is a blurred shadow), one background per element (the sheen is folded into the fill), no gradient border (an inset band).
+GPUI gaps worked around now: no radial gradient (a stage blob is a blurred shadow), one background per element (the sheen is folded into the fill), no gradient border (glass's lit edge is the backdrop's rim).

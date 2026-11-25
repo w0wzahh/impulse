@@ -4,13 +4,13 @@ use gpui_kit::{App, Div, ElementId, FontWeight, Hsla, Stateful, Window, div, pre
 
 use crate::design::{Radius, knobs::Choices, tokens};
 
-/// One of a knob's options, the current one raised.
+/// One of a knob's options, the current one in the accent's soft tone (the web's `ToggleGroup`).
 pub fn segmented<T: Choices>(id: &'static str, current: T, on_pick: impl Fn(T, &mut Window, &mut App) + 'static, cx: &App) -> Div {
     let t = tokens(cx);
     let c = t.color;
-    let thumb = &t.elevation.thumb;
     let on_pick = Rc::new(on_pick);
-    div().flex().p(px(2.)).gap(px(2.)).rounded(t.radius(Radius::Base)).bg(c.hover).children(T::ALL.iter().enumerate().map(
+    // The track is a well: the hover wash reads on every surface.
+    div().flex().p(px(3.)).gap(px(2.)).rounded(t.radius(Radius::Base)).bg(c.hover).children(T::ALL.iter().enumerate().map(
         |(index, &option)| {
             let on_pick = on_pick.clone();
             div()
@@ -19,15 +19,15 @@ pub fn segmented<T: Choices>(id: &'static str, current: T, on_pick: impl Fn(T, &
                 .flex_1()
                 .justify_center()
                 .items_center()
-                .h(px(26.))
+                .h(px(28.))
                 .px(t.u(3.))
                 .rounded(t.radius(Radius::Sm))
                 .text_size(t.text(12.5))
                 .font_weight(FontWeight::MEDIUM)
                 .cursor_pointer()
                 .map(|item| match option == current {
-                    true => item.bg(c.surf_hi).text_color(c.text_1).shadow(vec![thumb.clone()]),
-                    false => item.text_color(c.text_3).hover(move |style| style.text_color(c.text_2)),
+                    true => item.bg(c.accent.soft).text_color(c.accent.ink),
+                    false => item.text_color(c.text_2).hover(move |style| style.text_color(c.text_1)),
                 })
                 .on_click(move |_, window, cx| on_pick(option, window, cx))
                 .child(option.label())

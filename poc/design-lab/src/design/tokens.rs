@@ -40,7 +40,6 @@ pub struct Palette {
     pub danger: Tone,
     pub info: Tone,
     pub surf: Hsla,
-    pub surf_hi: Hsla,
     pub surf_pop: Hsla,
     pub text_1: Hsla,
     pub text_2: Hsla,
@@ -79,15 +78,6 @@ pub struct Face {
 pub struct Material {
     pub panel: Face,
     pub pop: Face,
-}
-
-/// Glass's extras over a plain face: a sheen from the top left, an edge lit from there (its first and last stops) and,
-/// on panels, a shadow.
-struct Glass {
-    sheen: Hsla,
-    edge: (Hsla, Hsla),
-    pop_edge: (Hsla, Hsla),
-    shadow: BoxShadow,
 }
 
 #[derive(Clone, Debug)]
@@ -178,7 +168,8 @@ pub fn resolve(knobs: Knobs) -> Tokens {
             base: accent.into(),
             hover: accent.mix(if dark { WHITE } else { BLACK }, 0.1).into(),
             fg: accent.ink().into(),
-            ink: if dark { accent } else { accent.with_l(accent.l.min(0.52)) }.into(),
+            // Readable on the page whatever the knob's lightness.
+            ink: accent.with_l(if dark { accent.l.max(0.65) } else { accent.l.min(0.52) }).into(),
             soft: accent.alpha(if dark { 0.2 } else { 0.14 }).into(),
             soft_hover: accent.alpha(0.26).into(),
             edge: accent.alpha(0.4).into(),
@@ -197,7 +188,6 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         danger: status(if dark { Oklch::new(0.68, 0.2, 25.) } else { Oklch::new(0.56, 0.22, 25.) }, 0.16),
         info: status(if dark { Oklch::new(0.74, 0.14, 235.) } else { Oklch::new(0.58, 0.19, 250.) }, 0.16),
         surf: if dark { tinted(0.205) } else { WHITE }.into(),
-        surf_hi: tinted(if dark { 0.245 } else { 0.955 }).into(),
         surf_pop: if dark { tinted(0.205) } else { WHITE }.into(),
         text_1: text_1.into(),
         text_2: over.alpha(if dark { 0.72 } else { 0.66 }).into(),
@@ -208,83 +198,57 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         hover: over.alpha(if dark { 0.07 } else { 0.045 }).into(),
         thumb: WHITE.into(),
     };
-    let mut glass = None;
-    match (knobs.surface, dark) {
-        (Surface::Flat, _) => {}
+    // Depth: light panels lift off the page instead of resting on a hairline; glass floats.
+    let contact = shadow(0., 1., 2., 0., 0.04);
+    let resting = if dark { vec![] } else { vec![contact.clone(), shadow(0., 6., 16., -6., 0.08)] };
+    let blur = |blur| Some(BackdropFilter { blur: px(blur), ..Default::default() });
+    // A glass pop blurs and saturates more, under a brighter rim.
+    let liquid = |refraction, rim, pop_rim| {
+        let edge = |blur, saturation, rim| Some(BackdropFilter { blur: px(blur), saturation, refraction: px(refraction), rim });
+        (edge(28., 1.6, rim), edge(32., 1.8, pop_rim))
+    };
+    let (sheen, (backdrop, pop_backdrop), panel_shadows) = match (knobs.surface, dark) {
+        (Surface::Flat, _) => (None, (None, None), resting),
         (Surface::Subtle, true) => {
             color.surf = WHITE.alpha(0.035).into();
-            color.surf_hi = WHITE.alpha(0.065).into();
             color.surf_pop = WHITE.alpha(0.).into();
+            (None, (blur(6.), blur(24.)), resting)
         }
+        // A light subtle pop is opaque.
         (Surface::Subtle, false) => {
             color.surf = BLACK.alpha(0.022).into();
-            color.surf_hi = BLACK.alpha(0.045).into();
+            (None, (blur(6.), None), resting)
         }
         (Surface::Glass, true) => {
             color.surf = WHITE.alpha(0.06).into();
-            color.surf_hi = WHITE.alpha(0.1).into();
-            color.stroke_1 = WHITE.alpha(0.1).into();
+            color.stroke_1 = WHITE.alpha(0.06).into();
             color.surf_pop = tinted(0.2).alpha(0.7).into();
-            glass = Some(Glass {
-                sheen: WHITE.alpha(0.07).into(),
-                edge: (WHITE.alpha(0.13).into(), WHITE.alpha(0.08).into()),
-                pop_edge: (WHITE.alpha(0.22).into(), WHITE.alpha(0.12).into()),
-                shadow: shadow(0., 12., 32., -12., 0.55),
-            });
+            (Some(WHITE.alpha(0.07).into()), liquid(10., 0.12, 0.16), vec![shadow(0., 12., 32., -12., 0.55)])
         }
+        // Thinner than the web's 55%: liquid glass shows the stage it bends.
         (Surface::Glass, false) => {
-            color.surf = WHITE.alpha(0.55).into();
-            color.surf_hi = WHITE.alpha(0.75).into();
-            color.stroke_1 = BLACK.alpha(0.07).into();
-            color.surf_pop = WHITE.alpha(0.8).into();
-            glass = Some(Glass {
-                sheen: WHITE.alpha(0.45).into(),
-                edge: (WHITE.alpha(0.7).into(), BLACK.alpha(0.05).into()),
-                pop_edge: (WHITE.into(), BLACK.alpha(0.1).into()),
-                shadow: shadow(0., 12., 32., -12., 0.16),
-            });
+            color.surf = WHITE.alpha(0.3).into();
+            color.stroke_1 = BLACK.alpha(0.06).into();
+            color.surf_pop = WHITE.alpha(0.6).into();
+            (Some(WHITE.alpha(0.35).into()), liquid(12., 0.4, 0.5), vec![contact, shadow(0., 12., 32., -12., 0.16)])
         }
-    }
-    let (backdrop, pop_backdrop) = match knobs.surface {
-        Surface::Flat => (None, None),
-        // A light subtle pop is opaque.
-        Surface::Subtle => (filter(6., 1.), if dark { filter(24., 1.) } else { None }),
-        Surface::Glass => (filter(28., 1.6), filter(32., 1.8)),
     };
     let elevation = Elevation { pop: shadow(0., 16., 40., -12., 0.45), thumb: shadow(0., 1., 2., 0., 0.2) };
-    let sheen = glass.as_ref().map(|glass| glass.sheen);
-    let (edge, pop_edge) = (glass.as_ref().map(|glass| glass.edge), glass.as_ref().map(|glass| glass.pop_edge));
     let material = Material {
-        panel: face(color.surf, color.stroke_1, backdrop, sheen, edge, glass.map(|glass| glass.shadow)),
-        pop: face(color.surf_pop, color.stroke_2, pop_backdrop, sheen, pop_edge, Some(elevation.pop.clone())),
+        panel: face(color.surf, color.stroke_1, backdrop, sheen, panel_shadows),
+        pop: face(color.surf_pop, color.stroke_2, pop_backdrop, sheen, vec![elevation.pop.clone()]),
     };
     let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark));
     Tokens { knobs, color, material, elevation, stage }
 }
 
-fn face(
-    fill: Hsla,
-    stroke: Hsla,
-    backdrop: Option<BackdropFilter>,
-    sheen: Option<Hsla>,
-    edge: Option<(Hsla, Hsla)>,
-    shadow: Option<BoxShadow>,
-) -> Face {
-    // GPUI has no gradient border: the lit edge is an inset band on the top and left, the border takes the shade.
-    let (stroke, lit) = match edge {
-        Some((lit, shade)) => (shade, Some(BoxShadow::new(px(1.), px(1.), lit).inset())),
-        None => (stroke, None),
-    };
+fn face(fill: Hsla, stroke: Hsla, backdrop: Option<BackdropFilter>, sheen: Option<Hsla>, shadows: Vec<BoxShadow>) -> Face {
     // One background per element: the sheen is folded into the fill as its first stop.
     let fill = match sheen {
         Some(sheen) => linear_gradient(135., linear_color_stop(over(sheen, fill), 0.), linear_color_stop(fill, 0.45)),
         None => solid_background(fill),
     };
-    Face { fill, stroke, shadows: shadow.into_iter().chain(lit).collect(), backdrop }
-}
-
-fn filter(blur: f32, saturation: f32) -> Option<BackdropFilter> {
-    Some(BackdropFilter { blur: px(blur), saturation })
+    Face { fill, stroke, shadows, backdrop }
 }
 
 fn status(base: Oklch, soft: f32) -> Tone {
@@ -304,8 +268,7 @@ fn shadow(x: f32, y: f32, blur: f32, spread: f32, alpha: f32) -> BoxShadow {
 }
 
 fn stage(stage: Stage, accent: Oklch, text_1: Oklch, base: Oklch, dark: bool) -> StageLook {
-    let k = if dark { 1. } else { 0.6 };
-    let blob = |at, radii, strength: f32| Blob { at, radii, color: accent.alpha(strength * k).into() };
+    let blob = |at, radii, strength: f32| Blob { at, radii, color: accent.alpha(strength).into() };
     let dots = Pattern::Dots { step: 22., color: text_1.alpha(0.08).into() };
     let (pattern, blobs) = match stage {
         Stage::Plain => (None, vec![]),
@@ -356,10 +319,10 @@ mod tests {
     }
 
     #[test]
-    fn only_glass_lights_a_panel_edge() {
+    fn only_glass_has_a_liquid_edge() {
         for surface in [Surface::Flat, Surface::Subtle, Surface::Glass] {
             let panel = resolve(Knobs { surface, ..Knobs::default() }).material.panel;
-            assert_eq!(panel.shadows.iter().any(|shadow| shadow.inset), surface == Surface::Glass);
+            assert_eq!(panel.backdrop.is_some_and(|filter| filter.rim > 0.), surface == Surface::Glass);
         }
     }
 

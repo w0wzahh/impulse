@@ -77,7 +77,11 @@ impl Lab {
                         lab.picked_row = index;
                         cx.notify();
                     }))
-                    .child(div().size(px(22.)).flex_none().rounded(t.radius(Radius::Sm)).bg(if picked { c.accent.base } else { c.surf_hi }))
+                    .child(div().size(px(22.)).flex_none().rounded(t.radius(Radius::Sm)).bg(if picked {
+                        c.accent.base
+                    } else {
+                        c.stroke_2
+                    }))
                     .child(div().flex_1().min_w_0().truncate().text_size(t.text(13.5)).child(name))
                     .child(hint(mods, cx))
             }))

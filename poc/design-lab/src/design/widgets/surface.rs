@@ -20,7 +20,7 @@ fn face(face: &Face) -> Div {
         .border_color(face.stroke)
         .bg(face.fill)
         .shadow(face.shadows.clone())
-        .when_some(face.backdrop, |div, filter| div.backdrop_filter(filter.blur, filter.saturation))
+        .when_some(face.backdrop, |div, filter| div.backdrop_filter(filter))
 }
 
 /// The page's background: its color, the accent's soft blobs and a dot or line pattern; fills its parent.
