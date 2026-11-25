@@ -4824,6 +4824,57 @@ impl Window {
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
     ) {
+        self.drop_shadows(bounds, corner_radii, shadows, false);
+    }
+
+    /// Paints the drop shadows from `shadows` outside `bounds` only, as CSS does: an element whose fill lets the
+    /// backdrop through does not show its own shadow. A renderer that ignores `Shadow::outside` draws them whole.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_outer_shadows(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        shadows: &[BoxShadow],
+    ) {
+        self.drop_shadows(bounds, corner_radii, shadows, true);
+    }
+
+    /// Paints what was drawn under `bounds` so far, blurred and saturated within `corner_radii`: CSS
+    /// `backdrop-filter`. What is painted next lies over it. A renderer without a backdrop pass paints nothing.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_backdrop(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        filter: crate::BackdropFilter,
+    ) {
+        self.invalidator.debug_assert_paint();
+
+        let scale_factor = self.scale_factor();
+        let content_mask = self.snapped_content_mask();
+        let opacity = self.element_opacity();
+        self.next_frame.scene.insert_primitive(crate::Backdrop {
+            order: 0,
+            blur_radius: filter.blur.scale(scale_factor),
+            saturation: filter.saturation,
+            opacity,
+            // Snapped as a quad is, so it ends where the fill does.
+            bounds: self.snap_bounds(bounds),
+            reach: self.cover_bounds(bounds.dilate(filter.blur * 3.)),
+            corner_radii: corner_radii.scale(scale_factor),
+            content_mask,
+        });
+    }
+
+    fn drop_shadows(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        shadows: &[BoxShadow],
+        outside: bool,
+    ) {
         self.invalidator.debug_assert_paint();
 
         let scale_factor = self.scale_factor();
@@ -4846,7 +4897,7 @@ impl Window {
                 element_bounds,
                 element_corner_radii,
                 inset: 0,
-                pad: 0,
+                outside: outside.into(),
             });
         }
     }
@@ -4891,7 +4942,7 @@ impl Window {
                 element_bounds,
                 element_corner_radii,
                 inset: 1,
-                pad: 0,
+                outside: 0,
             });
         }
     }

@@ -542,13 +542,16 @@ fragment float4 shadow_fragment(ShadowFragmentInput input [[stage_in]],
     }
   }
 
-  if (shadow.inset != 0u) {
-    // The inset shadow is the complement of the (blurred) hole rect, clipped to the element.
-    // `saturate(0.5 - d)` gives a 1-pixel antialiased edge: d <= -0.5 -> 1, d >= 0.5 -> 0.
-    alpha = 1. - alpha;
+  // The inset shadow is the complement of the (blurred) hole rect, clipped to the element; an `outside` one, as
+  // CSS's drop shadows, is clipped out of it. `saturate(0.5 + d)` gives a 1-pixel antialiased edge.
+  if (shadow.inset != 0u || shadow.outside != 0u) {
     float element_distance = quad_sdf(input.position.xy, shadow.element_bounds,
                                       shadow.element_corner_radii);
-    alpha *= saturate(0.5 - element_distance);
+    if (shadow.inset != 0u) {
+      alpha = 1. - alpha;
+      element_distance = -element_distance;
+    }
+    alpha *= saturate(0.5 + element_distance);
   }
 
   return input.color * float4(1., 1., 1., alpha);
@@ -1276,4 +1279,75 @@ float4 fill_color(Background background,
   }
 
   return color;
+}
+
+// Backdrops (CSS `backdrop-filter`), drawn by `metal_renderer/backdrop.rs`: every pass maps its target rect onto a
+// source rect in texels.
+
+struct BackdropPassFragmentInput {
+  float4 position [[position]];
+  float2 source;
+};
+
+vertex BackdropPassFragmentInput backdrop_pass_vertex(uint vertex_id [[vertex_id]],
+                                                      constant float2 *unit_vertices [[buffer(0)]],
+                                                      constant BackdropPass *pass [[buffer(1)]]) {
+  float2 unit = unit_vertices[vertex_id];
+  float2 target = float2(pass->target.origin.x, pass->target.origin.y) +
+                  unit * float2(pass->target.size.width, pass->target.size.height);
+  BackdropPassFragmentInput output;
+  output.position = float4(target / float2(pass->target_size.width, pass->target_size.height) * float2(2., -2.) +
+                               float2(-1., 1.), 0., 1.);
+  output.source = float2(pass->source.origin.x, pass->source.origin.y) +
+                  unit * float2(pass->source.size.width, pass->source.size.height);
+  return output;
+}
+
+float4 backdrop_tap(texture2d<float> source, constant BackdropPass *pass, float2 at) {
+  constexpr sampler linear(filter::linear, address::clamp_to_edge);
+  float2 clamp_min = float2(pass->clamp.origin.x, pass->clamp.origin.y);
+  float2 clamp_max = clamp_min + float2(pass->clamp.size.width, pass->clamp.size.height);
+  at = clamp(at, clamp_min + 0.5, clamp_max - 0.5);
+  return source.sample(linear, at / float2(pass->source_size.width, pass->source_size.height));
+}
+
+// Kawase's down tap: a target pixel's 2x2 source block, weighted over the four blocks around it.
+fragment float4 backdrop_downsample_fragment(BackdropPassFragmentInput input [[stage_in]],
+                                             constant BackdropPass *pass [[buffer(1)]],
+                                             texture2d<float> source [[texture(0)]]) {
+  float2 at = input.source;
+  return (backdrop_tap(source, pass, at) * 4. + backdrop_tap(source, pass, at + float2(-1., -1.)) +
+          backdrop_tap(source, pass, at + float2(1., -1.)) + backdrop_tap(source, pass, at + float2(-1., 1.)) +
+          backdrop_tap(source, pass, at + float2(1., 1.))) / 8.;
+}
+
+fragment float4 backdrop_blur_fragment(BackdropPassFragmentInput input [[stage_in]],
+                                       constant BackdropPass *pass [[buffer(1)]],
+                                       texture2d<float> source [[texture(0)]]) {
+  float sigma = max(pass->sigma, 0.5);
+  int radius = int(ceil(sigma * 3.));
+  float2 step = float2(pass->step.x, pass->step.y);
+  float4 sum = 0.;
+  float total = 0.;
+  for (int i = -radius; i <= radius; i++) {
+    float weight = exp(-float(i * i) / (2. * sigma * sigma));
+    sum += backdrop_tap(source, pass, input.source + step * float(i)) * weight;
+    total += weight;
+  }
+  return sum / total;
+}
+
+fragment float4 backdrop_composite_fragment(BackdropPassFragmentInput input [[stage_in]],
+                                            constant BackdropPass *pass [[buffer(1)]],
+                                            texture2d<float> source [[texture(0)]]) {
+  float4 blurred = backdrop_tap(source, pass, input.source);
+  // Unpremultiplied, so a clear backdrop in a transparent window stays clear.
+  float3 c = blurred.a > 0. ? blurred.rgb / blurred.a : float3(0.);
+  // CSS `saturate()`: feColorMatrix's weights, on the encoded values as browsers apply them.
+  float s = pass->saturation;
+  float3 color = saturate(float3(dot(c, float3(0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s)),
+                                 dot(c, float3(0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s)),
+                                 dot(c, float3(0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s))));
+  float distance = quad_sdf(input.position.xy, pass->bounds, pass->corner_radii);
+  return float4(color, blurred.a * saturate(0.5 - distance) * pass->opacity);
 }

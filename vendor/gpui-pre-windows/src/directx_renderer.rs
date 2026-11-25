@@ -479,6 +479,8 @@ impl DirectXRenderer {
                 PrimitiveBatch::Surfaces(range) => {
                     self.draw_surfaces(range.start, &scene.surfaces[range])
                 }
+                // No backdrop pass here yet: the fill over a backdrop shows alone.
+                PrimitiveBatch::Backdrops(_) => Ok(()),
             }
             .with_context(|| {
                 format!(

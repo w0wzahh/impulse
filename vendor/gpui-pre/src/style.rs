@@ -291,6 +291,9 @@ pub struct Style {
     /// Box shadow of the element
     pub box_shadow: Vec<BoxShadow>,
 
+    /// What lies behind the element, filtered under its fill: CSS `backdrop-filter`.
+    pub backdrop_filter: Option<BackdropFilter>,
+
     /// The text style of this element
     #[refineable]
     pub text: TextStyleRefinement,
@@ -342,6 +345,17 @@ pub enum Visibility {
     Visible,
     /// The element should not be drawn, but should still take up space in the layout.
     Hidden,
+}
+
+/// CSS `backdrop-filter: blur() saturate()`. With one, the element's drop shadows are left out of its own box, as CSS's
+/// always are, since its fill no longer hides them. The backdrop is read at half resolution at most: a blur under a
+/// pixel still softens it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BackdropFilter {
+    /// The blur's standard deviation, as CSS `blur()`.
+    pub blur: Pixels,
+    /// 1 keeps the colors, as CSS `saturate()`.
+    pub saturation: f32,
 }
 
 /// The possible values of the box-shadow property
@@ -708,7 +722,14 @@ impl Style {
             .to_pixels(rem_size)
             .clamp_radii_for_quad_size(bounds.size);
 
-        window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow);
+        match self.backdrop_filter {
+            // The backdrop first: it shows what was there before this element, its own shadow aside.
+            Some(filter) => {
+                window.paint_backdrop(bounds, corner_radii, filter);
+                window.paint_outer_shadows(bounds, corner_radii, &self.box_shadow);
+            }
+            None => window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow),
+        }
 
         let background_color = self.background.as_ref().and_then(Fill::color);
         if background_color.is_some_and(|color| !color.is_transparent()) {
@@ -806,6 +827,7 @@ impl Default for Style {
             border_style: BorderStyle::default(),
             corner_radii: Corners::default(),
             box_shadow: Default::default(),
+            backdrop_filter: None,
             text: TextStyleRefinement::default(),
             mouse_cursor: None,
             opacity: None,

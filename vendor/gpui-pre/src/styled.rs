@@ -748,6 +748,12 @@ pub trait Styled: Sized {
         self
     }
 
+    /// Blurs and saturates what lies behind the element, under its fill: CSS `backdrop-filter: blur() saturate()`.
+    fn backdrop_filter(mut self, blur: crate::Pixels, saturation: f32) -> Self {
+        self.style().backdrop_filter = Some(crate::BackdropFilter { blur, saturation });
+        self
+    }
+
     /// Sets the grid columns of this element.
     fn grid_cols(mut self, cols: u16) -> Self {
         self.style().grid_cols = Some(GridTemplate {
