@@ -4,13 +4,43 @@ use gpui_kit::{Hsla, Rgba};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Written")]
 pub struct Oklch {
     pub l: f32,
     pub c: f32,
     /// Degrees.
     pub h: f32,
-    #[serde(default = "opaque")]
     pub a: f32,
+}
+
+/// As a file writes it: `"#C6FF3D"` or `{ "l": 0.93, "c": 0.22, "h": 125 }`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Written {
+    Hex(String),
+    Lch {
+        l: f32,
+        c: f32,
+        h: f32,
+        #[serde(default = "opaque")]
+        a: f32,
+    },
+}
+
+impl TryFrom<Written> for Oklch {
+    type Error = String;
+
+    fn try_from(written: Written) -> Result<Self, String> {
+        match written {
+            Written::Lch { l, c, h, a } => Ok(Self { l, c, h, a }),
+            Written::Hex(hex) => {
+                match hex.strip_prefix('#').filter(|digits| digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit())) {
+                    Some(digits) => u32::from_str_radix(digits, 16).map(Self::from_hex).map_err(|error| error.to_string()),
+                    None => Err(format!("{hex} is not #RRGGBB")),
+                }
+            }
+        }
+    }
 }
 
 fn opaque() -> f32 {
@@ -169,6 +199,14 @@ fn to_srgb(color: Oklch) -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_writes_a_color_as_hex_or_lch() {
+        let read = |json| serde_json::from_str::<Oklch>(json);
+        assert_eq!(read(r##""#C6FF3D""##).unwrap(), Oklch::from_hex(0xC6FF3D));
+        assert_eq!(read(r#"{ "l": 0.5, "c": 0.1, "h": 30 }"#).unwrap(), Oklch::new(0.5, 0.1, 30.));
+        assert!(read(r#""C6FF3D""#).is_err() && read(r##""#C6FF3""##).is_err() && read(r##""#+12ABC""##).is_err());
+    }
 
     #[test]
     fn hex_survives_the_round_trip() {

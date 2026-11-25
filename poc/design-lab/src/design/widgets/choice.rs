@@ -1,44 +1,54 @@
 use std::rc::Rc;
 
-use gpui_kit::{App, Div, ElementId, FontWeight, Hsla, Stateful, Window, div, prelude::*, px};
+use gpui_kit::{App, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, Window, div, prelude::*, px};
 
-use crate::design::{Radius, knobs::Choices, tokens};
+use super::text::{cased, meta_font};
+use crate::design::{Radius, Tokens, knobs::Choices, tokens};
 
-/// One of a knob's options, the current one in the accent's soft tone (the web's `ToggleGroup`).
+/// One of a knob's options. Soft: the current one in the accent's wash, in a well (the web's `ToggleGroup`).
+/// Solid: filled with the accent, in a hairline frame (Impulse's).
 pub fn segmented<T: Choices>(id: &'static str, current: T, on_pick: impl Fn(T, &mut Window, &mut App) + 'static, cx: &App) -> Div {
     let t = tokens(cx);
     let c = t.color;
+    let solid = t.character.solid_pick;
     let on_pick = Rc::new(on_pick);
-    // The track is a well: the hover wash reads on every surface.
-    div().flex().p(px(3.)).gap(px(2.)).rounded(t.radius(Radius::Base)).bg(c.hover).children(T::ALL.iter().enumerate().map(
-        |(index, &option)| {
-            let on_pick = on_pick.clone();
-            div()
-                .id((id, index))
-                .flex()
-                .flex_1()
-                .justify_center()
-                .items_center()
-                .h(px(28.))
-                .px(t.u(3.))
-                .rounded(t.radius(Radius::Sm))
-                .text_size(t.text(12.5))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .map(|item| match option == current {
-                    true => item.bg(c.accent.soft).text_color(c.accent.ink),
-                    false => item.text_color(c.text_2).hover(move |style| style.text_color(c.text_1)),
-                })
-                .on_click(move |_, window, cx| on_pick(option, window, cx))
-                .child(option.label())
-        },
-    ))
+    let track = div().flex().rounded(t.radius(Radius::Base)).map(|track| match solid {
+        true => track.border_1().border_color(c.stroke_2),
+        // The hover wash reads on every surface.
+        false => track.p(px(3.)).gap(px(2.)).bg(c.hover),
+    });
+    track.children(T::ALL.iter().enumerate().map(|(index, &option)| {
+        let on_pick = on_pick.clone();
+        let lit = (option == current).then_some(if solid { (c.accent.base, c.accent.fg) } else { (c.accent.soft, c.accent.ink) });
+        cell(option.label(), lit, t)
+            .id((id, index))
+            .flex_1()
+            .h(px(28.))
+            .cursor_pointer()
+            .when(lit.is_none(), |cell| cell.hover(move |style| style.text_color(c.text_1)))
+            .on_click(move |_, window, cx| on_pick(option, window, cx))
+    }))
 }
 
 /// The caller adds the click.
 pub fn switch(id: impl Into<ElementId>, on: bool, cx: &App) -> Stateful<Div> {
     let t = tokens(cx);
     let c = t.color;
+    if t.character.solid_pick {
+        // An off-on pair, as Impulse's.
+        let pair = |text, lit| cell(text, lit, t).w(px(34.)).h_full().px_0();
+        return div()
+            .id(id)
+            .flex()
+            .flex_none()
+            .h(px(24.))
+            .border_1()
+            .border_color(c.stroke_2)
+            .rounded(t.radius(Radius::Sm))
+            .cursor_pointer()
+            .child(pair("Off", (!on).then_some((c.neutral.soft, c.text_1))))
+            .child(pair("On", on.then_some((c.accent.base, c.accent.fg))));
+    }
     div()
         .id(id)
         .flex()
@@ -67,4 +77,23 @@ pub fn swatch(id: impl Into<ElementId>, color: impl Into<Hsla>, picked: bool, cx
         .border_color(if picked { ring } else { ring.opacity(0.) })
         .cursor_pointer()
         .child(div().size_full().rounded(px(9.)).bg(color.into()))
+}
+
+/// An option's box: `lit` is its fill and ink, else it is muted.
+fn cell(text: impl Into<SharedString>, lit: Option<(Hsla, Hsla)>, t: &Tokens) -> Div {
+    let mono = t.character.mono_meta;
+    div()
+        .flex()
+        .justify_center()
+        .items_center()
+        .px(t.u(3.))
+        .rounded(t.radius(Radius::Sm))
+        .text_size(t.text(if mono { 11.5 } else { 12.5 }))
+        .font_weight(if mono { FontWeight::BOLD } else { FontWeight::MEDIUM })
+        .map(|cell| meta_font(cell, t))
+        .map(|cell| match lit {
+            Some((fill, ink)) => cell.bg(fill).text_color(ink),
+            None => cell.text_color(t.color.text_2),
+        })
+        .child(cased(text, t))
 }

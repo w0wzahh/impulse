@@ -6,7 +6,7 @@ mod tweaks;
 use std::{fs, path::PathBuf};
 
 use gpui_kit::{App, Context, Global, IntoElement, ParentElement, Render, Styled, Window, div};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::design::{self, Knobs, tokens, widgets::stage};
 
@@ -23,12 +23,16 @@ impl Render for Lab {
         div()
             .size_full()
             .relative()
+            .font_family(t.font().clone())
             .text_size(t.text(15.))
             .text_color(t.color.text_2)
             .child(stage(cx))
             .child(div().absolute().size_full().flex().child(self.showcase(cx)).child(tweaks::panel(cx)))
     }
 }
+
+/// Built-in looks, each a partial file over the defaults.
+pub const PRESETS: [(&str, &str); 2] = [("Web", "{}"), ("Impulse", include_str!("../../themes/impulse.json"))];
 
 /// Where the knobs are kept: `theme.json` in the working directory.
 pub struct ThemeFile(PathBuf);
@@ -42,23 +46,31 @@ impl ThemeFile {
 
     /// The saved knobs, then `LAB_KNOBS` over them; a missing or broken file is the defaults.
     pub fn load(&self) -> Knobs {
-        let mut knobs = fs::read_to_string(&self.0).ok().and_then(|json| serde_json::from_str(&json).ok()).unwrap_or_default();
+        let mut knobs = fs::read_to_string(&self.0).ok().and_then(|json| merge(&Knobs::default(), &json)).unwrap_or_default();
         if let Ok(over) = std::env::var("LAB_KNOBS") {
-            knobs = merge(knobs, &over).unwrap_or(knobs);
+            knobs = merge(&knobs, &over).unwrap_or(knobs);
         }
         knobs
     }
 }
 
 /// A partial JSON laid over `knobs`: only the keys it names change, nested ones too.
-fn merge(knobs: Knobs, json: &str) -> Option<Knobs> {
+fn merge(knobs: &Knobs, json: &str) -> Option<Knobs> {
     let mut value = serde_json::to_value(knobs).ok()?;
-    let over: Value = serde_json::from_str(json).ok()?;
-    if !over.is_object() {
-        return None;
-    }
-    patch(&mut value, over);
+    let Value::Object(mut over) = serde_json::from_str(json).ok()? else { return None };
+    upgrade(&mut over);
+    patch(&mut value, Value::Object(over));
     serde_json::from_value(value).ok()
+}
+
+/// The first version's keys: `tint` was on or off, `font` the body's size.
+fn upgrade(over: &mut Map<String, Value>) {
+    if let Some(on) = over.get("tint").and_then(Value::as_bool) {
+        over.insert("tint".into(), Value::from(if on { 1. } else { 0. }));
+    }
+    if let Some(size) = over.remove("font").filter(Value::is_number) {
+        over.entry("text").or_insert(size);
+    }
 }
 
 /// Objects merge key by key; anything else replaces.
@@ -75,7 +87,7 @@ fn patch(into: &mut Value, over: Value) {
 
 /// Every knob change: applied at once, then kept.
 pub fn tweak(cx: &mut App, edit: impl FnOnce(&mut Knobs)) {
-    let mut knobs = tokens(cx).knobs;
+    let mut knobs = tokens(cx).knobs.clone();
     edit(&mut knobs);
     apply(cx, knobs);
 }
@@ -85,8 +97,9 @@ pub fn apply(cx: &mut App, knobs: Knobs) {
     if tokens(cx).knobs == knobs {
         return;
     }
+    let json = serde_json::to_string_pretty(&knobs);
     design::set(cx, knobs);
-    if let Ok(json) = serde_json::to_string_pretty(&knobs) {
+    if let Ok(json) = json {
         let _ = fs::write(&cx.global::<ThemeFile>().0, json);
     }
 }
@@ -109,19 +122,35 @@ pub fn shoot(window: gpui_kit::AnyWindowHandle, path: PathBuf, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::design::knobs::{Mode, Surface};
+    use crate::design::knobs::{Mode, Style, Surface};
+
+    #[test]
+    fn every_preset_parses_whole() {
+        for (name, json) in PRESETS {
+            assert!(merge(&Knobs::default(), json).is_some(), "{name}");
+        }
+        let impulse = merge(&Knobs::default(), PRESETS[1].1).unwrap();
+        assert_eq!((impulse.style, impulse.radius), (Style::Hud, 0.));
+    }
 
     #[test]
     fn a_partial_json_changes_only_its_keys() {
         let knobs = Knobs { mode: Mode::Light, ..Knobs::default() };
-        let merged = merge(knobs, r#"{ "surface": "glass" }"#).unwrap();
+        let merged = merge(&knobs, r#"{ "surface": "glass" }"#).unwrap();
         assert_eq!(merged, Knobs { surface: Surface::Glass, ..knobs });
+    }
+
+    #[test]
+    fn a_first_version_file_keeps_its_look() {
+        let knobs = merge(&Knobs::default(), r#"{ "mode": "light", "tint": false, "font": 18 }"#).unwrap();
+        assert_eq!((knobs.mode, knobs.tint, knobs.text), (Mode::Light, 0., 18.));
+        assert_eq!(knobs.font, Knobs::default().font);
     }
 
     #[test]
     fn a_nested_key_keeps_its_siblings() {
         let knobs = Knobs::default();
-        let merged = merge(knobs, r#"{ "accent": { "h": 30 }, "mode": "light" }"#).unwrap();
+        let merged = merge(&knobs, r#"{ "accent": { "h": 30 }, "mode": "light" }"#).unwrap();
         assert_eq!(merged.mode, Mode::Light);
         assert_eq!((merged.accent.h, merged.accent.l, merged.accent.c), (30., knobs.accent.l, knobs.accent.c));
     }

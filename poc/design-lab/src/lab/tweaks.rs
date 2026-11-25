@@ -2,18 +2,18 @@
 
 use gpui_kit::{App, ClipboardItem, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
 
-use super::{apply, merge, tweak};
+use super::{PRESETS, apply, merge, tweak};
 use crate::design::{
     Knobs, Role,
     color::Oklch,
-    knobs::{ACCENTS, Choices, FONT, RADIUS},
+    knobs::{ACCENTS, Choices, RADIUS, TEXT},
     tokens,
-    widgets::{Size, Variant, button, eyebrow, hint, label, pop, segmented, slider, swatch, switch, title},
+    widgets::{Size, Variant, button, eyebrow, hint, pop, segmented, slider, swatch, title},
 };
 
 pub fn panel(cx: &App) -> impl IntoElement {
     let t = tokens(cx);
-    let knobs = t.knobs;
+    let knobs = &t.knobs;
     let (accent, picked) = (knobs.accent, knobs.accent.hex());
     let (gap, pad) = (t.u(5.), t.u(4.));
     pop(cx)
@@ -27,6 +27,11 @@ pub fn panel(cx: &App) -> impl IntoElement {
         .gap(gap)
         .overflow_y_scroll()
         .child(title("Tweaks", cx))
+        .child(group("PRESET", cx).child(div().flex().gap(px(6.)).children(PRESETS.iter().map(|&(name, json)| {
+            button(name, name, Variant::Outline, Role::Neutral, Size::Sm, cx).on_click(move |_, _, cx| {
+                apply(cx, merge(&Knobs::default(), json).expect("presets parse"));
+            })
+        }))))
         .child(
             group("ACCENT", cx)
                 .child(div().flex().flex_wrap().gap(px(6.)).children(ACCENTS.iter().enumerate().map(|(index, &hex)| {
@@ -38,23 +43,17 @@ pub fn panel(cx: &App) -> impl IntoElement {
                 .child(range("Hue", accent.h, (0., 360.), 0, |k, v| k.accent.h = v, cx)),
         )
         .child(group("MODE", cx).child(pick("mode", knobs.mode, |k, v| k.mode = v, cx)))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(div().flex().flex_col().child(label("Tinted backgrounds", cx)).child(hint("The accent's hue in the greys", cx)))
-                .child(switch("tint", knobs.tint, cx).on_click(|_, _, cx| tweak(cx, |knobs| knobs.tint = !knobs.tint))),
-        )
+        .child(range("Tint: the accent's hue in the greys", knobs.tint, (0., 1.), 2, |k, v| k.tint = v, cx))
+        .child(group("STYLE", cx).child(pick("style", knobs.style, |k, v| k.style = v, cx)))
         .child(group("SURFACE", cx).child(pick("surface", knobs.surface, |k, v| k.surface = v, cx)))
         .child(group("STAGE", cx).child(pick("stage", knobs.stage, |k, v| k.stage = v, cx)))
         .child(group("DENSITY", cx).child(pick("density", knobs.density, |k, v| k.density = v, cx)))
         .child(group("SHAPE", cx).child(range("Radius", knobs.radius, RADIUS, 0, |k, v| k.radius = v, cx)).child(range(
             "Text",
-            knobs.font,
-            FONT,
+            knobs.text,
+            TEXT,
             1,
-            |k, v| k.font = v,
+            |k, v| k.text = v,
             cx,
         )))
         .child(
@@ -70,14 +69,10 @@ pub fn panel(cx: &App) -> impl IntoElement {
                     }))
                     .child(button("paste", "Paste", Variant::Outline, Role::Neutral, Size::Sm, cx).on_click(|_, _, cx| {
                         let pasted = cx.read_from_clipboard().and_then(|item| item.text());
-                        if let Some(knobs) = pasted.and_then(|json| merge(tokens(cx).knobs, &json)) {
+                        if let Some(knobs) = pasted.and_then(|json| merge(&tokens(cx).knobs, &json)) {
                             apply(cx, knobs);
                         }
-                    }))
-                    .child(
-                        button("reset", "Reset", Variant::Ghost, Role::Danger, Size::Sm, cx)
-                            .on_click(|_, _, cx| apply(cx, Knobs::default())),
-                    ),
+                    })),
             ),
         )
 }

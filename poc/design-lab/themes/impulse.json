@@ -1,0 +1,13 @@
+{
+  "accent": "#C6FF3D",
+  "mode": "dark",
+  "tint": 0.15,
+  "surface": "subtle",
+  "stage": "grid",
+  "density": "compact",
+  "radius": 0,
+  "text": 14,
+  "font": "Chakra Petch",
+  "mono": "JetBrains Mono",
+  "style": "hud"
+}

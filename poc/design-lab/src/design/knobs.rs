@@ -1,22 +1,26 @@
 //! What a user turns: the whole theme is these few values, kept as JSON.
 
+use gpui_kit::SharedString;
 use serde::{Deserialize, Serialize};
 
 use super::color::Oklch;
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Knobs {
     pub accent: Oklch,
     pub mode: Mode,
-    /// Backgrounds take a little of the accent's hue.
-    pub tint: bool,
+    /// How much of the accent's hue the greys take, 0 to 1.
+    pub tint: f32,
     pub surface: Surface,
     pub density: Density,
     /// Radius of the largest step, px; every other step is a fraction of it.
     pub radius: f32,
     /// Body text, px; every other text step scales with it.
-    pub font: f32,
+    pub text: f32,
+    pub font: SharedString,
+    pub mono: SharedString,
+    pub style: Style,
     pub stage: Stage,
 }
 
@@ -25,11 +29,14 @@ impl Default for Knobs {
         Self {
             accent: Oklch::from_hex(ACCENTS[0]),
             mode: Mode::Dark,
-            tint: true,
+            tint: 1.,
             surface: Surface::Flat,
             density: Density::Comfortable,
             radius: 16.,
-            font: 15.,
+            text: 15.,
+            font: ".SystemUIFont".into(),
+            mono: "JetBrains Mono".into(),
+            style: Style::Soft,
             stage: Stage::Clean,
         }
     }
@@ -39,7 +46,7 @@ impl Default for Knobs {
 pub const ACCENTS: [u32; 6] = [0x7C86F8, 0x22D3EE, 0xF59E0B, 0x34D399, 0xF43F5E, 0xC6FF3D];
 
 pub const RADIUS: (f32, f32) = (0., 28.);
-pub const FONT: (f32, f32) = (12., 19.);
+pub const TEXT: (f32, f32) = (12., 19.);
 
 /// The options of a knob in the order a picker shows them.
 pub trait Choices: Copy + PartialEq + 'static {
@@ -65,6 +72,7 @@ macro_rules! choices {
 choices!(Mode { Dark => "Dark", Light => "Light" });
 choices!(Surface { Flat => "Flat", Subtle => "Subtle", Glass => "Glass" });
 choices!(Density { Compact => "Compact", Comfortable => "Comfy", Spacious => "Spacious" });
+choices!(Style { Soft => "Soft", Hud => "HUD" });
 choices!(Stage { Plain => "Plain", Clean => "Clean", Noisy => "Noisy", Grid => "Grid" });
 
 impl Density {

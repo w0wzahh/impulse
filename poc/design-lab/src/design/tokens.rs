@@ -2,11 +2,13 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{BackdropFilter, Background, BoxShadow, Hsla, Pixels, linear_color_stop, linear_gradient, px, solid_background};
+use gpui_kit::{
+    BackdropFilter, Background, BoxShadow, Hsla, Pixels, SharedString, linear_color_stop, linear_gradient, px, solid_background,
+};
 
 use super::{
     color::{BLACK, Oklch, WHITE, over},
-    knobs::{Knobs, Mode, Stage, Surface},
+    knobs::{Knobs, Mode, Stage, Style, Surface},
 };
 
 /// A color role of a control: its fill, the fill on hover, the text on the fill, the text on the page, a wash, an outline.
@@ -116,9 +118,23 @@ pub enum Radius {
     Full,
 }
 
+/// The widgets' character: `style` resolved.
+#[derive(Clone, Copy, Debug)]
+pub struct Character {
+    /// Titles, labels, buttons and options in capitals.
+    pub caps: bool,
+    /// Badges, options and figures in the mono font.
+    pub mono_meta: bool,
+    /// The current option filled with the accent, not washed in it; a switch is an off-on pair.
+    pub solid_pick: bool,
+    /// Badges are pills, else they take the radius.
+    pub pills: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct Tokens {
     pub knobs: Knobs,
+    pub character: Character,
     pub color: Palette,
     pub material: Material,
     pub elevation: Elevation,
@@ -127,6 +143,14 @@ pub struct Tokens {
 }
 
 impl Tokens {
+    pub fn font(&self) -> &SharedString {
+        &self.knobs.font
+    }
+
+    pub fn mono(&self) -> &SharedString {
+        &self.knobs.mono
+    }
+
     /// `n` density units: paddings and gaps.
     pub fn u(&self, n: f32) -> Pixels {
         px(n * self.knobs.density.unit())
@@ -134,7 +158,7 @@ impl Tokens {
 
     /// A text step named by its size at the default 15 px body.
     pub fn text(&self, step: f32) -> Pixels {
-        px(step / 15. * self.knobs.font)
+        px(step / 15. * self.knobs.text)
     }
 
     pub fn radius(&self, step: Radius) -> Pixels {
@@ -143,7 +167,8 @@ impl Tokens {
             Radius::Base => 0.5,
             Radius::Lg => 0.75,
             Radius::Xl => 1.,
-            Radius::Full => return px(9999.),
+            Radius::Full if self.character.pills => return px(9999.),
+            Radius::Full => 1.,
         };
         px(self.knobs.radius * k)
     }
@@ -151,12 +176,9 @@ impl Tokens {
 
 pub fn resolve(knobs: Knobs) -> Tokens {
     let dark = knobs.mode == Mode::Dark;
-    let accent = knobs.accent;
-    let tint = match (knobs.tint, dark) {
-        (false, _) => 0.,
-        (true, true) => (accent.c * 0.25).min(0.035),
-        (true, false) => (accent.c * 0.06).min(0.008),
-    };
+    // Opaque: a fill and the ink on it are picked as a pair.
+    let accent = Oklch { a: 1., ..knobs.accent };
+    let tint = knobs.tint.clamp(0., 1.) * if dark { (accent.c * 0.25).min(0.035) } else { (accent.c * 0.06).min(0.008) };
     let tinted = |l: f32| Oklch::new(l, tint, accent.h);
     // White on dark, black on light: the overlays that lift or sink a layer.
     let over = if dark { WHITE } else { BLACK };
@@ -239,7 +261,9 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         pop: face(color.surf_pop, color.stroke_2, pop_backdrop, sheen, vec![elevation.pop.clone()]),
     };
     let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark));
-    Tokens { knobs, color, material, elevation, stage }
+    let hud = knobs.style == Style::Hud;
+    let character = Character { caps: hud, mono_meta: hud, solid_pick: hud, pills: !hud };
+    Tokens { knobs, character, color, material, elevation, stage }
 }
 
 fn face(fill: Hsla, stroke: Hsla, backdrop: Option<BackdropFilter>, sheen: Option<Hsla>, shadows: Vec<BoxShadow>) -> Face {
@@ -307,7 +331,7 @@ mod tests {
 
     #[test]
     fn without_tint_the_backgrounds_are_grey() {
-        let Rgba { r, g, b, .. } = resolve(Knobs { tint: false, ..Knobs::default() }).stage.base.into();
+        let Rgba { r, g, b, .. } = resolve(Knobs { tint: 0., ..Knobs::default() }).stage.base.into();
         assert!((r - g).abs() < 1e-3 && (g - b).abs() < 1e-3);
     }
 
@@ -328,9 +352,16 @@ mod tests {
 
     #[test]
     fn sizes_follow_their_knobs() {
-        let tokens = resolve(Knobs { density: Density::Spacious, radius: 20., font: 18., ..Knobs::default() });
+        let tokens = resolve(Knobs { density: Density::Spacious, radius: 20., text: 18., ..Knobs::default() });
         assert_eq!(tokens.u(4.), px(20.));
         assert_eq!(tokens.radius(Radius::Base), px(10.));
         assert_eq!(tokens.text(15.), px(18.));
+    }
+
+    #[test]
+    fn a_hud_has_no_pills() {
+        let radius = |style| resolve(Knobs { style, radius: 4., ..Knobs::default() }).radius(Radius::Full);
+        assert_eq!(radius(Style::Hud), px(4.));
+        assert!(radius(Style::Soft) > px(999.));
     }
 }

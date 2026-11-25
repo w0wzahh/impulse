@@ -5,7 +5,7 @@ use gpui_kit::{App, Context, Div, FontWeight, IntoElement, ParentElement, Styled
 use super::Lab;
 use crate::design::{
     Radius, Role, tokens,
-    widgets::{Size, Variant, badge, button, eyebrow, hint, label, panel, pop, switch, title},
+    widgets::{Size, Variant, badge, button, eyebrow, figure, hint, label, panel, pop, switch, title},
 };
 
 const GAMES: [(&str, &str); 6] = [
@@ -134,10 +134,7 @@ fn card(name: &'static str, cx: &App) -> Div {
 }
 
 fn stat_card((name, value, note, role): (&'static str, &'static str, &'static str, Role), cx: &App) -> Div {
-    let t = tokens(cx);
-    card(name, cx)
-        .child(div().text_size(t.text(28.)).font_weight(FontWeight(650.)).text_color(t.color.text_1).child(value))
-        .child(div().flex().child(badge(note, role, cx)))
+    card(name, cx).child(figure(value, cx)).child(div().flex().child(badge(note, role, cx)))
 }
 
 fn buttons(cx: &App) -> Div {
