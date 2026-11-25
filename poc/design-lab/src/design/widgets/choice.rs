@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui_kit::{App, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, Window, div, prelude::*, px};
 
-use super::text::{cased, meta_font};
+use super::text::{meta_font, voiced};
 use crate::design::{Radius, Tokens, knobs::Choices, tokens};
 
 /// One of a knob's options. Soft: the current one in the accent's wash, in a well (the web's `ToggleGroup`).
@@ -95,5 +95,6 @@ fn cell(text: impl Into<SharedString>, lit: Option<(Hsla, Hsla)>, t: &Tokens) ->
             Some((fill, ink)) => cell.bg(fill).text_color(ink),
             None => cell.text_color(t.color.text_2),
         })
-        .child(cased(text, t))
+        .map(|cell| voiced(cell, t))
+        .child(text.into())
 }

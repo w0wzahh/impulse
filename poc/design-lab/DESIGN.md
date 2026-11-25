@@ -148,16 +148,16 @@ chevron turns; dialogs, popovers, toasts and the tour enter and leave.
 
 ## GPUI fork
 
-Done, Metal: `backdrop-filter` (blur, saturate, a liquid edge), drop shadows outside their box.
+Done, Metal: `backdrop-filter` (blur, saturate, a liquid edge), drop shadows outside their box. Every platform:
+`letter_spacing` and `text_transform` (uppercase), applied once per cache miss of the line layout; exact on a label,
+approximate across a ligature, a wrap or a reordered script.
 
 Next, by need:
 
-1. Text: `letter_spacing` and `text_transform` in shaping, kept by the line layout cache. Today Impulse lays one
-   element per letter for tracking and uppercases its data; the PoC uppercases per frame.
-2. D3D11: backdrops and outer shadows.
-3. A radial gradient (stage blobs, now blurred shadows), several backgrounds (sheen over fill), a gradient border.
-4. Shadows as `Arc<[BoxShadow]>`: a styled element clones a `Vec` per frame now.
-5. A feathered `Shadow::outside`, an inverted backdrop (spotlight blur), the previous frame as a texture (reveal).
+1. D3D11: backdrops and outer shadows.
+2. A radial gradient (stage blobs, now blurred shadows), several backgrounds (sheen over fill), a gradient border.
+3. Shadows as `Arc<[BoxShadow]>`: a styled element clones a `Vec` per frame now.
+4. A feathered `Shadow::outside`, an inverted backdrop (spotlight blur), the previous frame as a texture (reveal).
 
 Each change stays small and is listed in `vendor/README.md`; a new release is copied over and the diff replayed.
 

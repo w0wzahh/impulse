@@ -121,8 +121,9 @@ pub enum Radius {
 /// The widgets' character: `style` resolved.
 #[derive(Clone, Copy, Debug)]
 pub struct Character {
-    /// Titles, labels, buttons and options in capitals.
+    /// Titles, labels, buttons and options in capitals, spaced by `tracking` ems.
     pub caps: bool,
+    pub tracking: f32,
     /// Badges, options and figures in the mono font.
     pub mono_meta: bool,
     /// The current option filled with the accent, not washed in it; a switch is an off-on pair.
@@ -276,7 +277,7 @@ pub fn resolve(knobs: Knobs) -> Tokens {
     };
     let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark, k));
     let hud = knobs.style == Style::Hud;
-    let character = Character { caps: hud, mono_meta: hud, solid_pick: hud, pills: !hud };
+    let character = Character { caps: hud, tracking: if hud { 0.08 } else { 0. }, mono_meta: hud, solid_pick: hud, pills: !hud };
     Tokens { knobs, character, color, material, elevation, stage }
 }
 

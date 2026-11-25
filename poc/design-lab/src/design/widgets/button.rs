@@ -1,6 +1,8 @@
-use gpui_kit::{App, BoxShadow, Div, ElementId, FontWeight, InteractiveElement, ParentElement, SharedString, Stateful, Styled, div, px};
+use gpui_kit::{
+    App, BoxShadow, Div, ElementId, FontWeight, InteractiveElement, ParentElement, SharedString, Stateful, Styled, div, prelude::*, px,
+};
 
-use super::text::cased;
+use super::text::voiced;
 use crate::design::{Radius, Role, tokens};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +52,8 @@ pub fn button(
         .text_size(t.text(text_step))
         .font_weight(if t.character.caps { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
         .cursor_pointer()
-        .child(cased(text, t));
+        .map(|base| voiced(base, t))
+        .child(text.into());
     match variant {
         Variant::Solid => base.bg(tone.base).text_color(tone.fg).font_weight(FontWeight::SEMIBOLD).hover(move |style| style.bg(tone.hover)),
         Variant::Soft => base.bg(tone.soft).text_color(tone.ink).hover(move |style| style.bg(tone.soft_hover)),
