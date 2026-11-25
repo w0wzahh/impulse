@@ -1,0 +1,96 @@
+//! What a user turns: the whole theme is these few values, kept as JSON.
+
+use serde::{Deserialize, Serialize};
+
+use super::color::Oklch;
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Knobs {
+    pub accent: Oklch,
+    pub mode: Mode,
+    /// Backgrounds take a little of the accent's hue.
+    pub tint: bool,
+    pub surface: Surface,
+    pub density: Density,
+    /// Radius of the largest step, px; every other step is a fraction of it.
+    pub radius: f32,
+    /// Body text, px; every other text step scales with it.
+    pub font: f32,
+    pub stage: Stage,
+}
+
+impl Default for Knobs {
+    fn default() -> Self {
+        Self {
+            accent: Oklch::from_hex(ACCENTS[0]),
+            mode: Mode::Dark,
+            tint: true,
+            surface: Surface::Flat,
+            density: Density::Comfortable,
+            radius: 16.,
+            font: 15.,
+            stage: Stage::Clean,
+        }
+    }
+}
+
+/// Periwinkle, cyan, amber, emerald, rose, lime.
+pub const ACCENTS: [u32; 6] = [0x7C86F8, 0x22D3EE, 0xF59E0B, 0x34D399, 0xF43F5E, 0xC6FF3D];
+
+pub const RADIUS: (f32, f32) = (0., 28.);
+pub const FONT: (f32, f32) = (12., 19.);
+
+/// The options of a knob in the order a picker shows them.
+pub trait Choices: Copy + PartialEq + 'static {
+    const ALL: &'static [Self];
+    fn label(self) -> &'static str;
+}
+
+macro_rules! choices {
+    ($name:ident { $($variant:ident => $label:literal),+ $(,)? }) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+        #[serde(rename_all = "lowercase")]
+        pub enum $name { $($variant),+ }
+
+        impl Choices for $name {
+            const ALL: &'static [Self] = &[$(Self::$variant),+];
+            fn label(self) -> &'static str {
+                match self { $(Self::$variant => $label),+ }
+            }
+        }
+    };
+}
+
+choices!(Mode { Dark => "Dark", Light => "Light" });
+choices!(Surface { Flat => "Flat", Subtle => "Subtle", Glass => "Glass" });
+choices!(Density { Compact => "Compact", Comfortable => "Comfy", Spacious => "Spacious" });
+choices!(Stage { Plain => "Plain", Clean => "Clean", Noisy => "Noisy", Grid => "Grid" });
+
+impl Density {
+    /// px of one spacing unit: paddings and gaps follow it, control heights do not.
+    pub fn unit(self) -> f32 {
+        match self {
+            Self::Compact => 3.,
+            Self::Comfortable => 4.,
+            Self::Spacious => 5.,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_partial_file_fills_the_rest_with_defaults() {
+        let knobs: Knobs = serde_json::from_str(r#"{ "mode": "light", "radius": 4 }"#).unwrap();
+        assert_eq!(knobs, Knobs { mode: Mode::Light, radius: 4., ..Knobs::default() });
+    }
+
+    #[test]
+    fn knobs_survive_json() {
+        let knobs = Knobs { surface: Surface::Glass, stage: Stage::Grid, ..Knobs::default() };
+        assert_eq!(serde_json::from_str::<Knobs>(&serde_json::to_string(&knobs).unwrap()).unwrap(), knobs);
+    }
+}
