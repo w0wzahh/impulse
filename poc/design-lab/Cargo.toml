@@ -19,6 +19,7 @@ serde_json = "1"
 
 [patch.crates-io]
 gpui-pre = { path = "../../vendor/gpui-pre" }
+gpui-pre-apple = { path = "../../vendor/gpui-pre-apple" }
 gpui-pre-windows = { path = "../../vendor/gpui-pre-windows" }
 
 [profile.dev.package."*"]

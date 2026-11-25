@@ -100,6 +100,7 @@ allow_attributes_without_reason = "warn"
 
 [patch.crates-io]
 gpui-pre = { path = "vendor/gpui-pre" }
+gpui-pre-apple = { path = "vendor/gpui-pre-apple" }
 gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
 
 # Unoptimized GPUI and image decoding make debug builds too slow to judge the UI.
