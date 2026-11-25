@@ -1,4 +1,4 @@
-use crate::{FontId, Pixels, SharedString, TextRun, TextSystem, px};
+use crate::{Font, FontId, Pixels, SharedString, TextRun, TextSystem, TextTransform, px};
 use collections::HashMap;
 use std::{borrow::Cow, iter, sync::Arc};
 use unicode_segmentation::UnicodeSegmentation;
@@ -33,6 +33,9 @@ pub struct LineWrapper {
     pub(crate) font_size: Pixels,
     char_widths: CharWidthCache,
     text_buffer: String,
+    /// Impulse: the font's letter spacing in px and case, so a truncated label is measured as shown.
+    letter_spacing: Pixels,
+    text_transform: TextTransform,
 }
 
 /// Cached character widths for one font and size.
@@ -66,7 +69,16 @@ impl LineWrapper {
             font_size,
             char_widths,
             text_buffer: String::new(),
+            letter_spacing: px(0.),
+            text_transform: TextTransform::None,
         }
+    }
+
+    /// Impulse: measures letters as `font` shows them.
+    pub(crate) fn shown_as(mut self, font: &Font) -> Self {
+        self.letter_spacing = self.font_size * font.letter_spacing.0;
+        self.text_transform = font.text_transform;
+        self
     }
 
     pub(crate) fn into_char_widths(self) -> CharWidthCache {
@@ -87,12 +99,14 @@ impl LineWrapper {
         let mut last_candidate_width = px(0.);
         let mut last_wrap_ix = 0;
         let mut index = 0;
+        // Raw widths: an editor's wrap knows no spacing or case.
         let Self {
             text_buffer: text,
             char_widths,
             text_system,
             font_id,
             font_size,
+            ..
         } = self;
         text.clear();
         for fragment in fragments {
@@ -353,6 +367,8 @@ impl LineWrapper {
         runs: &'a [TextRun],
         truncate_from: TruncateFrom,
     ) -> (SharedString, Cow<'a, [TextRun]>) {
+        // Impulse: each letter is measured with its spacing, but none follows the last.
+        let truncate_width = truncate_width + self.letter_spacing;
         if truncate_from == TruncateFrom::Middle {
             if let Some((front_end_ix, back_start_ix)) =
                 self.should_truncate_line_middle(&line, truncate_width, truncation_affix)
@@ -551,11 +567,11 @@ impl LineWrapper {
     fn width_for_char(&mut self, c: char) -> Pixels {
         width_for_char(
             &mut self.char_widths,
-            c,
+            self.text_transform.apply(c),
             &self.text_system,
             self.font_id,
             self.font_size,
-        )
+        ) + self.letter_spacing
     }
 }
 
@@ -932,6 +948,7 @@ mod tests {
                     fallbacks: None,
                     weight: FontWeight::default(),
                     style: FontStyle::Normal,
+                    ..Default::default()
                 },
                 ..Default::default()
             })

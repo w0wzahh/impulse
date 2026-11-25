@@ -520,7 +520,8 @@ impl TextSystem {
             .or_default()
             .pop()
             .unwrap_or_default();
-        let wrapper = LineWrapper::new(font_id, font_size, self.clone(), char_widths);
+        let wrapper =
+            LineWrapper::new(font_id, font_size, self.clone(), char_widths).shown_as(&font);
 
         LineWrapperHandle {
             wrapper: Some(wrapper),
@@ -567,6 +568,15 @@ impl TextSystem {
     }
 
     fn resolve_font_uncached(&self, font: &Font) -> FontId {
+        // Impulse: the face's id, kept under the whole font too: platforms cache faces, not spacing or case.
+        if let Some(face) = font.face() {
+            let font_id = self.resolve_font(&face);
+            let mut font_ids = self.font_ids_by_font.write();
+            if let Some(cached) = font_ids.get(&face).cloned() {
+                font_ids.insert(font.clone(), cached);
+            }
+            return font_id;
+        }
         let mut font_error = None;
         let font_id = {
             let mut font_ids = self.font_ids_by_font.upgradable_read();
@@ -633,7 +643,7 @@ impl TextSystem {
 #[derive(Deref)]
 pub struct WindowTextSystem {
     line_layout_cache: LineLayoutCache,
-    font_runs_buffer: Cell<Vec<FontRun>>,
+    font_runs_buffer: Cell<Vec<LayoutRun>>,
     #[deref]
     text_system: Arc<TextSystem>,
 }
@@ -762,15 +772,12 @@ impl WindowTextSystem {
 
                 let font_id = self.resolve_font(&run.font);
                 if let Some(font_run) = font_runs.last_mut()
-                    && font_id == font_run.font_id
+                    && font_run.continues(font_id, &run.font)
                     && !decoration_changed
                 {
-                    font_run.len += run_len_within_line;
+                    font_run.font.len += run_len_within_line;
                 } else {
-                    font_runs.push(FontRun {
-                        len: run_len_within_line,
-                        font_id,
-                    });
+                    font_runs.push(LayoutRun::new(run_len_within_line, font_id, &run.font));
                 }
 
                 // Preserve the remainder of the run for the next line
@@ -876,15 +883,12 @@ impl WindowTextSystem {
 
             let font_id = self.resolve_font(&run.font);
             if let Some(font_run) = font_runs.last_mut()
-                && font_id == font_run.font_id
+                && font_run.continues(font_id, &run.font)
                 && !decoration_changed
             {
-                font_run.len += run.len;
+                font_run.font.len += run.len;
             } else {
-                font_runs.push(FontRun {
-                    len: run.len,
-                    font_id,
-                });
+                font_runs.push(LayoutRun::new(run.len, font_id, &run.font));
             }
         }
 
@@ -908,10 +912,10 @@ impl WindowTextSystem {
             .layout_line(
                 buffer,
                 font_size,
-                &[FontRun {
+                &[LayoutRun::from(FontRun {
                     len: buffer.len(),
                     font_id,
-                }],
+                })],
                 None,
             )
             .width
@@ -1129,6 +1133,46 @@ impl Hash for RenderGlyphParams {
     }
 }
 
+/// Impulse: extra space between letters, in ems of the font size, as CSS `letter-spacing`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(transparent)]
+pub struct LetterSpacing(pub f32);
+
+impl Eq for LetterSpacing {}
+
+impl Hash for LetterSpacing {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        // -0 and 0 are equal, so they hash alike.
+        state.write_u32((self.0 + 0.).to_bits());
+    }
+}
+
+/// Impulse: the letters' case as shown, as CSS `text-transform`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Serialize, Deserialize, JsonSchema)]
+pub enum TextTransform {
+    /// As written.
+    #[default]
+    None,
+    /// In capitals.
+    Uppercase,
+}
+
+impl TextTransform {
+    /// A letter as shown, changed only when it keeps its UTF-8 length, so byte indices hold ('ß' stays).
+    pub fn apply(self, c: char) -> char {
+        match self {
+            Self::None => c,
+            Self::Uppercase => {
+                let mut upper = c.to_uppercase();
+                match (upper.next(), upper.next()) {
+                    (Some(upper), None) if upper.len_utf8() == c.len_utf8() => upper,
+                    _ => c,
+                }
+            }
+        }
+    }
+}
+
 /// The configuration details for identifying a specific font.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct Font {
@@ -1148,6 +1192,12 @@ pub struct Font {
 
     /// The font style.
     pub style: FontStyle,
+
+    /// Impulse: shown, not a face: resolution ignores it.
+    pub letter_spacing: LetterSpacing,
+
+    /// Impulse: shown, not a face: resolution ignores it.
+    pub text_transform: TextTransform,
 }
 
 impl Default for Font {
@@ -1164,10 +1214,23 @@ pub fn font(family: impl Into<SharedString>) -> Font {
         weight: FontWeight::default(),
         style: FontStyle::default(),
         fallbacks: None,
+        letter_spacing: LetterSpacing::default(),
+        text_transform: TextTransform::default(),
     }
 }
 
 impl Font {
+    /// Impulse: the face alone, when this font also says how its letters are shown.
+    fn face(&self) -> Option<Font> {
+        let plain = self.letter_spacing == LetterSpacing::default()
+            && self.text_transform == TextTransform::None;
+        (!plain).then(|| Font {
+            letter_spacing: LetterSpacing::default(),
+            text_transform: TextTransform::None,
+            ..self.clone()
+        })
+    }
+
     /// Set this Font to be bold
     pub fn bold(mut self) -> Self {
         self.weight = FontWeight::BOLD;

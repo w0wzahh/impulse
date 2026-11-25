@@ -1,4 +1,7 @@
-use crate::{FontId, GlyphId, Pixels, PlatformTextSystem, Point, SharedString, Size, point, px};
+use crate::{
+    Font, FontId, GlyphId, LetterSpacing, Pixels, PlatformTextSystem, Point, SharedString, Size,
+    TextTransform, point, px,
+};
 use collections::{FxHashMap, FxHashSet};
 use itertools::Itertools;
 use smallvec::SmallVec;
@@ -12,6 +15,7 @@ use std::{
         atomic::{AtomicUsize, Ordering},
     },
 };
+use unicode_segmentation::UnicodeSegmentation;
 
 use super::LineWrapper;
 
@@ -598,7 +602,7 @@ impl LineLayoutCache {
         &self,
         text: Text,
         font_size: Pixels,
-        runs: &[FontRun],
+        runs: &[LayoutRun],
         wrap_width: Option<Pixels>,
         max_lines: Option<usize>,
     ) -> Arc<WrappedLineLayout>
@@ -672,7 +676,7 @@ impl LineLayoutCache {
         &self,
         text: Text,
         font_size: Pixels,
-        runs: &[FontRun],
+        runs: &[LayoutRun],
         force_width: Option<Pixels>,
     ) -> Arc<LineLayout>
     where
@@ -705,13 +709,21 @@ impl LineLayoutCache {
             layout
         } else {
             let text = SharedString::from(text);
-            let mut layout = self
-                .platform_text_system
-                .layout_line(&text, font_size, runs);
+            let font_runs = runs
+                .iter()
+                .map(|run| run.font)
+                .collect::<SmallVec<[FontRun; 8]>>();
+            let shown = cased(&text, runs);
+            let mut layout = self.platform_text_system.layout_line(
+                shown.as_deref().unwrap_or(&text),
+                font_size,
+                &font_runs,
+            );
 
             if let Some(force_width) = force_width {
                 apply_force_width_to_layout(&mut layout, force_width);
             }
+            track(&mut layout, &text, font_size, runs);
 
             let key = Arc::new(CacheKey {
                 text,
@@ -783,6 +795,95 @@ pub struct FontRun {
     pub font_id: FontId,
 }
 
+/// Impulse: a `FontRun` and how its letters are shown. The layout cache's key: the platform shapes the `FontRun`s.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+pub(crate) struct LayoutRun {
+    pub font: FontRun,
+    pub letter_spacing: LetterSpacing,
+    pub text_transform: TextTransform,
+}
+
+impl LayoutRun {
+    pub fn new(len: usize, font_id: FontId, font: &Font) -> Self {
+        Self {
+            font: FontRun { len, font_id },
+            letter_spacing: font.letter_spacing,
+            text_transform: font.text_transform,
+        }
+    }
+
+    /// Whether text in `font` extends this run.
+    pub fn continues(&self, font_id: FontId, font: &Font) -> bool {
+        self.font.font_id == font_id
+            && self.letter_spacing == font.letter_spacing
+            && self.text_transform == font.text_transform
+    }
+}
+
+impl From<FontRun> for LayoutRun {
+    fn from(font: FontRun) -> Self {
+        Self {
+            font,
+            letter_spacing: LetterSpacing::default(),
+            text_transform: TextTransform::None,
+        }
+    }
+}
+
+/// The text as shown, when a run changes its case; byte indices stay those of `text`.
+fn cased(text: &str, runs: &[LayoutRun]) -> Option<String> {
+    if runs
+        .iter()
+        .all(|run| run.text_transform == TextTransform::None)
+    {
+        return None;
+    }
+    let mut shown = String::with_capacity(text.len());
+    let mut start = 0;
+    for run in runs {
+        let end = (start + run.font.len).min(text.len());
+        shown.extend(
+            text.get(start..end)?
+                .chars()
+                .map(|c| run.text_transform.apply(c)),
+        );
+        start = end;
+    }
+    shown.push_str(text.get(start..)?);
+    Some(shown)
+}
+
+/// Letter spacing between letters, none after the last, so a centered label stays centered: a glyph that starts a
+/// grapheme moves by the spacing of every letter before it. Exact on one line of simple text; a ligature, a wrap and a
+/// reordered script are approximated.
+fn track(layout: &mut LineLayout, text: &str, font_size: Pixels, runs: &[LayoutRun]) {
+    if runs.iter().all(|run| run.letter_spacing.0 == 0.) {
+        return;
+    }
+    let starts = text
+        .grapheme_indices(true)
+        .map(|(index, _)| index)
+        .collect::<SmallVec<[usize; 64]>>();
+    let spacing_after = |index: usize| {
+        let mut end = 0;
+        let run = runs.iter().find(|run| {
+            end += run.font.len;
+            index < end
+        });
+        font_size * run.map_or(0., |run| run.letter_spacing.0)
+    };
+    let (mut offset, mut pending, mut letter) = (px(0.), px(0.), None);
+    for glyph in layout.runs.iter_mut().flat_map(|run| run.glyphs.iter_mut()) {
+        if letter != Some(glyph.index) && starts.binary_search(&glyph.index).is_ok() {
+            offset += pending;
+            pending = spacing_after(glyph.index);
+            letter = Some(glyph.index);
+        }
+        glyph.position.x += offset;
+    }
+    layout.width += offset;
+}
+
 trait AsCacheKeyRef {
     fn as_cache_key_ref(&self) -> CacheKeyRef<'_>;
 }
@@ -791,7 +892,7 @@ trait AsCacheKeyRef {
 struct CacheKey {
     text: SharedString,
     font_size: Pixels,
-    runs: SmallVec<[FontRun; 1]>,
+    runs: SmallVec<[LayoutRun; 1]>,
     wrap_width: Option<Pixels>,
     force_width: Option<Pixels>,
 }
@@ -800,7 +901,7 @@ struct CacheKey {
 struct CacheKeyRef<'a> {
     text: &'a str,
     font_size: Pixels,
-    runs: &'a [FontRun],
+    runs: &'a [LayoutRun],
     wrap_width: Option<Pixels>,
     force_width: Option<Pixels>,
 }

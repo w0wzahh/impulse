@@ -716,7 +716,19 @@ pub trait Styled: Sized {
         self
     }
 
-    /// Sets the font of this element and its children.
+    /// Impulse: extra space between letters, in ems of the font size, as CSS `letter-spacing`.
+    fn letter_spacing(mut self, ems: f32) -> Self {
+        self.text_style().letter_spacing = Some(crate::LetterSpacing(ems));
+        self
+    }
+
+    /// Impulse: the letters' case as shown, as CSS `text-transform`.
+    fn text_transform(mut self, transform: crate::TextTransform) -> Self {
+        self.text_style().text_transform = Some(transform);
+        self
+    }
+
+    /// Sets the font of this element and its children: its face; spacing and case stay.
     fn font(mut self, font: Font) -> Self {
         let Font {
             family,
@@ -724,6 +736,7 @@ pub trait Styled: Sized {
             fallbacks,
             weight,
             style,
+            ..
         } = font;
 
         let text_style = self.text_style();

@@ -7,9 +7,9 @@ use std::{
 use crate::{
     AbsoluteLength, App, Background, BackgroundTag, BorderStyle, Bounds, ContentMask, Corners,
     CornersRefinement, CursorStyle, DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font,
-    FontFallbacks, FontFeatures, FontStyle, FontWeight, GridLocation, Hsla, Length, Pixels, Point,
-    PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun, Window, black, phi,
-    point, px, quad, rems, size,
+    FontFallbacks, FontFeatures, FontStyle, FontWeight, GridLocation, Hsla, Length, LetterSpacing,
+    Pixels, Point, PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun,
+    TextTransform, Window, black, phi, point, px, quad, rems, size,
 };
 use collections::HashSet;
 use refineable::Refineable;
@@ -364,7 +364,12 @@ pub struct BackdropFilter {
 impl Default for BackdropFilter {
     /// Changes nothing.
     fn default() -> Self {
-        Self { blur: Pixels::ZERO, saturation: 1., refraction: Pixels::ZERO, rim: 0. }
+        Self {
+            blur: Pixels::ZERO,
+            saturation: 1.,
+            refraction: Pixels::ZERO,
+            rim: 0.,
+        }
     }
 }
 
@@ -504,6 +509,12 @@ pub struct TextStyle {
 
     /// The number of lines to display before truncating the text
     pub line_clamp: Option<usize>,
+
+    /// Impulse: extra space between letters, as CSS `letter-spacing`
+    pub letter_spacing: LetterSpacing,
+
+    /// Impulse: the letters' case as shown, as CSS `text-transform`
+    pub text_transform: TextTransform,
 }
 
 impl Default for TextStyle {
@@ -525,6 +536,8 @@ impl Default for TextStyle {
             text_overflow: None,
             text_align: TextAlign::default(),
             line_clamp: None,
+            letter_spacing: LetterSpacing::default(),
+            text_transform: TextTransform::default(),
         }
     }
 }
@@ -571,6 +584,8 @@ impl TextStyle {
             fallbacks: self.font_fallbacks.clone(),
             weight: self.font_weight,
             style: self.font_style,
+            letter_spacing: self.letter_spacing,
+            text_transform: self.text_transform,
         }
     }
 
@@ -583,13 +598,7 @@ impl TextStyle {
     pub fn to_run(&self, len: usize) -> TextRun {
         TextRun {
             len,
-            font: Font {
-                family: self.font_family.clone(),
-                features: self.font_features.clone(),
-                fallbacks: self.font_fallbacks.clone(),
-                weight: self.font_weight,
-                style: self.font_style,
-            },
+            font: self.font(),
             color: self.color,
             background_color: self.background_color,
             underline: self.underline,
