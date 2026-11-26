@@ -23,7 +23,7 @@ Where it goes: `DESIGN.md`.
 
 1. Done: accent in OKLCH, mode, tint, surface, stage, density, radius, text scale; live tweaks, copy and paste of the JSON.
 2. Renderer: on Metal, done: backdrop blur and saturate for glass and subtle, liquid glass's edge (refraction, rim), a panel's shadow only outside it. Left: the same on D3D11.
-3. Done: presets (web, impulse), the widgets' style (soft, hud), font and mono, contrast, ground, lift, tint strength, colors as hex, tracking and capitals.
+3. Done: presets (web, impulse), the widgets' style (soft, hud), font and mono, contrast, ground, lift, tint strength, colors as hex, tracking and capitals; a translucent surface's veil, frost and lens.
 4. Done: Impulse's main window in the lab, from the kit only; text roles per style, control heights, bars, wells, list rows, keycaps, fields, a dropdown, a stepped slider (Impulse's ticks); the tweaks in a popup.
 5. The rest, in `DESIGN.md`'s order.
 

@@ -35,6 +35,9 @@ patch the user wrote, never the resolved result: a value left out keeps followin
 | `lift` | how far panels stand off the page: 1 the web's cards, 0.25 Impulse's hairline panels | PoC |
 | `tint` | 0 to 1: how much of the accent's hue the greys take | PoC |
 | `surface` | `flat`, `subtle`, `glass` | PoC |
+| `veil` | how much a translucent face's own color (`lift`'s step) covers the stage: a dim in dark, a mist in light | PoC |
+| `frost` | px of blur behind a translucent face | PoC |
+| `lens` | px glass bends at its edge | PoC |
 | `stage` | `plain`, `clean`, `noisy`, `grid`, `image`, `video`; `animated` for blobs that drift | PoC, no image or video |
 | `density` | `compact`, `comfortable`, `spacious`: paddings and gaps | PoC |
 | `scale` | the whole UI's zoom, controls included | new |

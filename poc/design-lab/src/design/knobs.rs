@@ -19,6 +19,12 @@ pub struct Knobs {
     /// How much of the accent's hue the greys take, 0 to 1.
     pub tint: f32,
     pub surface: Surface,
+    /// How much a translucent face's own color covers the stage behind it, 0 to 1: a dim in dark, a mist in light.
+    pub veil: f32,
+    /// px of blur behind a translucent face.
+    pub frost: f32,
+    /// px glass bends at its edge.
+    pub lens: f32,
     pub density: Density,
     /// Radius of the largest step, px; every other step is a fraction of it.
     pub radius: f32,
@@ -40,6 +46,9 @@ impl Default for Knobs {
             lift: 1.,
             tint: 1.,
             surface: Surface::Flat,
+            veil: 0.4,
+            frost: 4.,
+            lens: 12.,
             density: Density::Comfortable,
             radius: 16.,
             text: 15.,
@@ -59,6 +68,9 @@ pub const TEXT: (f32, f32) = (12., 19.);
 pub const CONTRAST: (f32, f32) = (0.6, 1.4);
 pub const GROUND: (f32, f32) = (-0.1, 0.15);
 pub const LIFT: (f32, f32) = (0., 1.5);
+pub const VEIL: (f32, f32) = (0., 1.);
+pub const FROST: (f32, f32) = (0., 32.);
+pub const LENS: (f32, f32) = (0., 40.);
 
 /// The options of a knob in the order a picker shows them.
 pub trait Choices: Copy + PartialEq + 'static {

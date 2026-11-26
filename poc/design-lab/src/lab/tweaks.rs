@@ -6,7 +6,7 @@ use super::{Lab, PRESETS, Screen, apply, icons::Icon, merge, tweak};
 use crate::design::{
     Knobs, Role,
     color::Oklch,
-    knobs::{ACCENTS, CONTRAST, Choices, GROUND, LIFT, RADIUS, TEXT},
+    knobs::{ACCENTS, CONTRAST, Choices, FROST, GROUND, LENS, LIFT, RADIUS, Surface, TEXT, VEIL},
     tokens,
     widgets::{Size, Slider, Variant, button, eyebrow, hint, icon_button, pop, segmented, swatch, title},
 };
@@ -85,7 +85,22 @@ fn knobs(cx: &App) -> Vec<Div> {
         range("Lift: panels off the page", knobs.lift, LIFT, 2, |k, v| k.lift = v, cx),
         range("Tint: the accent's hue in the greys", knobs.tint, (0., 1.), 2, |k, v| k.tint = v, cx),
         group("STYLE", cx).child(pick("style", knobs.style, |k, v| k.style = v, cx)),
-        group("SURFACE", cx).child(pick("surface", knobs.surface, |k, v| k.surface = v, cx)),
+        // Translucent faces are tuned to what lies behind them.
+        group("SURFACE", cx)
+            .child(pick("surface", knobs.surface, |k, v| k.surface = v, cx))
+            .when(knobs.surface != Surface::Flat, |group| {
+                group.child(range("Veil: its own color over the stage", knobs.veil, VEIL, 2, |k, v| k.veil = v, cx)).child(range(
+                    "Frost: the blur behind",
+                    knobs.frost,
+                    FROST,
+                    0,
+                    |k, v| k.frost = v,
+                    cx,
+                ))
+            })
+            .when(knobs.surface == Surface::Glass, |group| {
+                group.child(range("Lens: the edge's bend", knobs.lens, LENS, 0, |k, v| k.lens = v, cx))
+            }),
         group("STAGE", cx).child(pick("stage", knobs.stage, |k, v| k.stage = v, cx)),
         group("DENSITY", cx).child(pick("density", knobs.density, |k, v| k.density = v, cx)),
         group("SHAPE", cx).child(range("Radius", knobs.radius, RADIUS, 0, |k, v| k.radius = v, cx)).child(range(

@@ -6,7 +6,7 @@ use gpui_kit::{BackdropFilter, Background, BoxShadow, Hsla, Pixels, SharedString
 
 use super::{
     color::{BLACK, Oklch, WHITE},
-    knobs::{CONTRAST, GROUND, Knobs, LIFT, Mode, Stage, Surface},
+    knobs::{CONTRAST, FROST, GROUND, Knobs, LENS, LIFT, Mode, Stage, Surface, VEIL},
     style::{Character, Type},
 };
 
@@ -239,43 +239,38 @@ pub fn resolve(knobs: Knobs) -> Tokens {
     // Depth: light panels lift off the page instead of resting on a hairline; glass floats.
     let contact = shadow(0., 1., 2., 0., 0.04);
     let resting = if dark { vec![] } else { vec![contact.clone(), shadow(0., 6., 16., -6., 0.08)] };
-    let blur = |blur| Some(BackdropFilter { blur: px(blur), ..Default::default() });
-    // Clear liquid glass: the stage shows sharp through it and bends at the edge, whose glint is the outline. A pop
-    // frosts more: its text sits over anything.
-    let liquid = |rim| {
-        let glass = |blur| Some(BackdropFilter { blur: px(blur), saturation: 1.5, refraction: px(12.), rim });
-        (glass(3.), glass(14.))
+    // A translucent face is its tone (`lift`) over the frosted stage, as much as `veil` asks; glass also bends its edge,
+    // whose glint is the outline. A pop is at least 70% opaque and frosts more: its text sits over anything.
+    let (tone, pop_tone) = (step(lift * rise), step(rise));
+    let veil = knobs.veil.clamp(VEIL.0, VEIL.1);
+    let frost = knobs.frost.clamp(FROST.0, FROST.1);
+    let behind = |blur: f32| match knobs.surface {
+        Surface::Flat => None,
+        Surface::Subtle => (blur > 0.).then(|| BackdropFilter { blur: px(blur), ..Default::default() }),
+        Surface::Glass => Some(BackdropFilter {
+            blur: px(blur),
+            saturation: 1.5,
+            refraction: px(knobs.lens.clamp(LENS.0, LENS.1)),
+            rim: if dark { 0.3 } else { 0.6 },
+        }),
     };
-    let (mut surf, mut surf_pop): (Hsla, Hsla) = (step(lift * rise).into(), step(rise).into());
-    let ((backdrop, pop_backdrop), panel_shadows) = match (knobs.surface, dark) {
-        (Surface::Flat, _) => ((None, None), resting),
-        // A light subtle pop is opaque.
-        (Surface::Subtle, _) => {
-            surf = over.alpha(lift * if dark { 0.035 } else { 0.022 }).into();
-            if dark {
-                surf_pop = WHITE.alpha(0.).into();
-            }
-            ((blur(6.), if dark { blur(24.) } else { None }), resting)
-        }
-        (Surface::Glass, true) => {
-            // A dim, as Apple's clear glass: text reads over any picture.
-            surf = bg_base.alpha(0.4).into();
-            color.stroke_1 = ink(0.06);
-            surf_pop = step(0.045).alpha(0.7).into();
-            (liquid(0.3), vec![shadow(0., 8., 24., -8., 0.4)])
-        }
-        // Thinner than the web's 55%: liquid glass shows the stage it bends.
-        (Surface::Glass, false) => {
-            surf = step(rise).alpha(0.45).into();
-            color.stroke_1 = ink(0.06);
-            surf_pop = step(rise).alpha(0.6).into();
-            (liquid(0.6), vec![contact, shadow(0., 12., 32., -12., 0.16)])
-        }
+    let (backdrop, pop_backdrop) = (behind(frost), behind(frost + 10.));
+    let (surf, surf_pop): (Hsla, Hsla) = match knobs.surface {
+        Surface::Flat => (tone.into(), pop_tone.into()),
+        _ => (tone.alpha(veil).into(), pop_tone.alpha(0.7 + 0.3 * veil).into()),
     };
+    let panel_shadows = match (knobs.surface, dark) {
+        (Surface::Glass, true) => vec![shadow(0., 8., 24., -8., 0.4)],
+        (Surface::Glass, false) => vec![contact, shadow(0., 12., 32., -12., 0.16)],
+        _ => resting,
+    };
+    if knobs.surface == Surface::Glass {
+        color.stroke_1 = ink(0.06);
+    }
     let elevation = Elevation { pop: shadow(0., 16., 40., -12., 0.45), thumb: shadow(0., 1., 2., 0., 0.2) };
     let chrome = backdrop.map(|filter| BackdropFilter { refraction: px(0.), rim: 0., ..filter });
-    // Glass draws its own edge.
-    let outline = |stroke: Hsla| if knobs.surface == Surface::Glass { stroke.opacity(0.) } else { stroke };
+    // The fill covers glass's glint as much as the veil does; the outline shows as much.
+    let outline = |stroke: Hsla| if knobs.surface == Surface::Glass { stroke.opacity(veil) } else { stroke };
     let material = Material {
         panel: face(surf, outline(color.stroke_1), backdrop, panel_shadows),
         pop: face(surf_pop, outline(color.stroke_2), pop_backdrop, vec![elevation.pop.clone()]),
@@ -388,6 +383,16 @@ mod tests {
             let Material { panel, bar, .. } = resolve(Knobs { surface, ..Knobs::default() }).material;
             assert_eq!(bar.backdrop.map(|filter| filter.blur), panel.backdrop.map(|filter| filter.blur), "{surface:?}");
         }
+    }
+
+    #[test]
+    fn veil_and_frost_shape_a_translucent_face() {
+        let panel = |veil, frost| resolve(Knobs { surface: Surface::Glass, veil, frost, ..Knobs::default() }).material.panel;
+        let (thin, thick) = (panel(0.2, 2.), panel(0.8, 20.));
+        assert!(thin.fill.as_solid().unwrap().a < thick.fill.as_solid().unwrap().a);
+        assert!(thin.backdrop.unwrap().blur < thick.backdrop.unwrap().blur);
+        let flat = resolve(Knobs { veil: 0.2, ..Knobs::default() }).material.panel;
+        assert_eq!(flat.fill.as_solid().unwrap().a, 1.);
     }
 
     #[test]
