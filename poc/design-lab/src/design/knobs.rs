@@ -25,6 +25,9 @@ pub struct Knobs {
     pub frost: f32,
     /// px glass bends at its edge.
     pub lens: f32,
+    /// `veil` and `frost` of what opens over the page (menus, the tweaks, dialogs): their text sits over anything.
+    pub pop_veil: f32,
+    pub pop_frost: f32,
     pub density: Density,
     /// Radius of the largest step, px; every other step is a fraction of it.
     pub radius: f32,
@@ -49,6 +52,8 @@ impl Default for Knobs {
             veil: 0.4,
             frost: 4.,
             lens: 12.,
+            pop_veil: 0.82,
+            pop_frost: 14.,
             density: Density::Comfortable,
             radius: 16.,
             text: 15.,

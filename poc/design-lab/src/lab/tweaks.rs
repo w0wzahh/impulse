@@ -89,14 +89,11 @@ fn knobs(cx: &App) -> Vec<Div> {
         group("SURFACE", cx)
             .child(pick("surface", knobs.surface, |k, v| k.surface = v, cx))
             .when(knobs.surface != Surface::Flat, |group| {
-                group.child(range("Veil: its own color over the stage", knobs.veil, VEIL, 2, |k, v| k.veil = v, cx)).child(range(
-                    "Frost: the blur behind",
-                    knobs.frost,
-                    FROST,
-                    0,
-                    |k, v| k.frost = v,
-                    cx,
-                ))
+                group
+                    .child(range("Veil: its own color over the stage", knobs.veil, VEIL, 2, |k, v| k.veil = v, cx))
+                    .child(range("Frost: the blur behind", knobs.frost, FROST, 0, |k, v| k.frost = v, cx))
+                    .child(range("Pop veil: menus, dialogs", knobs.pop_veil, VEIL, 2, |k, v| k.pop_veil = v, cx))
+                    .child(range("Pop frost", knobs.pop_frost, FROST, 0, |k, v| k.pop_frost = v, cx))
             })
             .when(knobs.surface == Surface::Glass, |group| {
                 group.child(range("Lens: the edge's bend", knobs.lens, LENS, 0, |k, v| k.lens = v, cx))

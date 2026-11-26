@@ -240,10 +240,10 @@ pub fn resolve(knobs: Knobs) -> Tokens {
     let contact = shadow(0., 1., 2., 0., 0.04);
     let resting = if dark { vec![] } else { vec![contact.clone(), shadow(0., 6., 16., -6., 0.08)] };
     // A translucent face is its tone (`lift`) over the frosted stage, as much as `veil` asks; glass also bends its edge,
-    // whose glint is the outline. A pop is at least 70% opaque and frosts more: its text sits over anything.
+    // whose glint is the outline. A pop has its own veil and frost.
     let (tone, pop_tone) = (step(lift * rise), step(rise));
-    let veil = knobs.veil.clamp(VEIL.0, VEIL.1);
-    let frost = knobs.frost.clamp(FROST.0, FROST.1);
+    let (veil, pop_veil) = (knobs.veil.clamp(VEIL.0, VEIL.1), knobs.pop_veil.clamp(VEIL.0, VEIL.1));
+    let frost = |frost: f32| frost.clamp(FROST.0, FROST.1);
     let behind = |blur: f32| match knobs.surface {
         Surface::Flat => None,
         Surface::Subtle => (blur > 0.).then(|| BackdropFilter { blur: px(blur), ..Default::default() }),
@@ -254,10 +254,10 @@ pub fn resolve(knobs: Knobs) -> Tokens {
             rim: if dark { 0.3 } else { 0.6 },
         }),
     };
-    let (backdrop, pop_backdrop) = (behind(frost), behind(frost + 10.));
+    let (backdrop, pop_backdrop) = (behind(frost(knobs.frost)), behind(frost(knobs.pop_frost)));
     let (surf, surf_pop): (Hsla, Hsla) = match knobs.surface {
         Surface::Flat => (tone.into(), pop_tone.into()),
-        _ => (tone.alpha(veil).into(), pop_tone.alpha(0.7 + 0.3 * veil).into()),
+        _ => (tone.alpha(veil).into(), pop_tone.alpha(pop_veil).into()),
     };
     let panel_shadows = match (knobs.surface, dark) {
         (Surface::Glass, true) => vec![shadow(0., 8., 24., -8., 0.4)],
@@ -270,10 +270,10 @@ pub fn resolve(knobs: Knobs) -> Tokens {
     let elevation = Elevation { pop: shadow(0., 16., 40., -12., 0.45), thumb: shadow(0., 1., 2., 0., 0.2) };
     let chrome = backdrop.map(|filter| BackdropFilter { refraction: px(0.), rim: 0., ..filter });
     // The fill covers glass's glint as much as the veil does; the outline shows as much.
-    let outline = |stroke: Hsla| if knobs.surface == Surface::Glass { stroke.opacity(veil) } else { stroke };
+    let outline = |stroke: Hsla, veil| if knobs.surface == Surface::Glass { stroke.opacity(veil) } else { stroke };
     let material = Material {
-        panel: face(surf, outline(color.stroke_1), backdrop, panel_shadows),
-        pop: face(surf_pop, outline(color.stroke_2), pop_backdrop, vec![elevation.pop.clone()]),
+        panel: face(surf, outline(color.stroke_1, veil), backdrop, panel_shadows),
+        pop: face(surf_pop, outline(color.stroke_2, pop_veil), pop_backdrop, vec![elevation.pop.clone()]),
         bar: face(surf, color.stroke_1, chrome, vec![]),
     };
     let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark, k));
@@ -393,6 +393,11 @@ mod tests {
         assert!(thin.backdrop.unwrap().blur < thick.backdrop.unwrap().blur);
         let flat = resolve(Knobs { veil: 0.2, ..Knobs::default() }).material.panel;
         assert_eq!(flat.fill.as_solid().unwrap().a, 1.);
+        let pop = |veil, pop_veil| {
+            let pop = resolve(Knobs { surface: Surface::Glass, veil, pop_veil, ..Knobs::default() }).material.pop;
+            pop.fill.as_solid().unwrap().a
+        };
+        assert_eq!(pop(0.1, 0.9), pop(0.9, 0.9), "a pop's veil is its own");
     }
 
     #[test]

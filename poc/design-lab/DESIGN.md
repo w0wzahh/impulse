@@ -38,6 +38,7 @@ patch the user wrote, never the resolved result: a value left out keeps followin
 | `veil` | how much a translucent face's own color (`lift`'s step) covers the stage: a dim in dark, a mist in light | PoC |
 | `frost` | px of blur behind a translucent face | PoC |
 | `lens` | px glass bends at its edge | PoC |
+| `pop_veil`, `pop_frost` | the same for what opens over the page: menus, popovers, dialogs | PoC |
 | `stage` | `plain`, `clean`, `noisy`, `grid`, `image`, `video`; `animated` for blobs that drift | PoC, no image or video |
 | `density` | `compact`, `comfortable`, `spacious`: paddings and gaps | PoC |
 | `scale` | the whole UI's zoom, controls included | new |
