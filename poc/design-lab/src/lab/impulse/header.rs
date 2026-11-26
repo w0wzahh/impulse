@@ -46,8 +46,7 @@ impl ImpulseScreen {
             .child(text(Text::Body, "Player", cx).text_size(t.text(13.)).font_weight(FontWeight::SEMIBOLD).text_color(c.text_1));
         let caption = |id, name, glyph: Icon| icon_button(id, name, glyph.svg(12., c.text_3), 12., cx).w(px(44.)).h_full().rounded_none();
         bar(Edge::Bottom, cx)
-            .h(px(52.))
-            .flex_none()
+            .size_full()
             .flex()
             .items_center()
             .pl(t.u(5.))

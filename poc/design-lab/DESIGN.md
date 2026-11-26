@@ -20,6 +20,7 @@ Done in the PoC:
 - Style: `soft` and `hud` characters, text roles, control heights; Impulse's main window and the kit's gallery drawn
   from the kit alone; live tweaks, copy and paste of the file.
 - Fork, Metal: see GPUI fork.
+- Per-frame costs: the fork's and the kit's hot paths, cached parts of a view (see Measured).
 
 Next, in order:
 
@@ -127,6 +128,12 @@ sends commands back, nothing else.
 3. Components: `#[derive(IntoElement)]` structs with `RenderOnce` once a control keeps state between frames under its
    id: a segmented pick (its options' focus handles), a slider (its drag and the steps sent ahead of a frame).
 4. Views: an `Entity` that owns state (a select's open list, an input's text, a dialog, a tour).
+5. Parts: a region of a view that redraws apart, `part(cx, render)` drawn as `part.clone().cached(style)` by a view
+   that is not cached itself (a cached view drawn again redraws every cached view inside it): the style carries its
+   outer size, its root fills it. A hover in it redraws only it; its view's change reaches it because it read the
+   view (the fork dirties a view when an entity it read is notified). A list's rows of one height can be parts too.
+   Never change an entity in a render without `notify`; a global changes through `refresh_windows`; no
+   `group_hover` across a part's edge (its replayed listener keeps the group's hitbox of an older frame).
 
 Keyboard (PoC):
 
@@ -164,7 +171,9 @@ Impulse's host maps it to the kit's components, so the kit's props may change an
 
 ## Stage
 
-- `plain`, `clean`, `noisy`, `grid`: painted from tokens, static.
+- `plain`, `clean`, `noisy`, `grid`: painted from tokens, static. The base and blobs are one coarse picture, made
+  on the CPU once per look and size (the shadow shader's math), a texel beyond each edge; the dots or lines are
+  quads in one layer, ordered at once.
 - `image`: decoded and blurred once per change into a texture under a dim of the page color, never a live
   backdrop. `accent: auto` takes the accent from its palette (a 64 px thumbnail, OKLCH clusters).
 - `video`: the kit owns placement, dim and a poster; the app provides the frames. On Windows `crates/video` keeps
@@ -216,11 +225,14 @@ chevron turns; dialogs, popovers, toasts and the tour enter and leave.
 Done, Metal: `backdrop-filter` (blur, saturate, a liquid edge), drop shadows outside their box. Every platform:
 `letter_spacing` and `text_transform` (uppercase), applied once per cache miss of the line layout; exact on a label,
 approximate across a ligature, a wrap or a reordered script. A focus ring over everything (`focus_outline`).
+Per frame: tab stops as a log, a truncated text's measure cached, `BoundsTree`
+as a splitting R-tree. Cached views: an entity read dirties its readers; only the last frame's ranges replay; none
+while assistive tech is active.
 
 Next, by need:
 
 1. D3D11: backdrops and outer shadows.
-2. A radial gradient (stage blobs, now blurred shadows), a gradient border.
+2. A gradient border.
 3. Shadows as `Arc<[BoxShadow]>`: a styled element clones a `Vec` per frame now.
 4. A feathered `Shadow::outside`, an inverted backdrop (spotlight blur), the previous frame as a texture (reveal).
 
@@ -261,7 +273,9 @@ Each change stays small and is listed in `vendor/README.md`; a new release is co
 
 Release, Apple M4, 1280x800 at 2x, 60 Hz, the whole window re-rendered every frame (the worst case: GPUI redraws
 only on a change, but any change re-renders every view that is not `cached`). The stand is
-`/tmp/lab-shots/bench.patch` (not in Git).
+`/tmp/lab-shots/bench.patch` (not in Git): `LAB_HOT=n` times n draws back to back on a warm core (the CPU of a frame
+alone; 60 fps numbers run about 3x higher at low clocks), `LAB_HOVER="x,y x,y"` moves the pointer between two
+controls instead of a refresh.
 
 - The kit costs nothing measurable over hand-written GPUI: 300 buttons draw in 4.2-4.6 ms either way, and letter
   spacing and uppercase change nothing. About 13 us per button is GPUI's own; an empty window draws in 0.3 ms.
@@ -270,7 +284,13 @@ only on a change, but any change re-renders every view that is not `cached`). Th
   `glass` +3 ms; an open pop's own frost +3 ms more.
 - Footprint: an empty window 147 MB, of which 117 MB are the window's surfaces and GPU buffers; the Impulse screen
   +13 MB; a backdrop's textures +20 MB; `LAB_WALL`'s picture +45 MB.
-- Next by these: `cached` views before motion, so one animation does not rebuild the window.
+- After the per-frame work, warm: 300 buttons 1.93 -> 1.13 ms; the Impulse screen 1.18 -> 0.92 ms. A hover redraws
+  its part: the title bar 0.16 ms, the library 0.25 ms, the pane 0.73 ms, the tweaks popup 0.40 ms; a frame with
+  nothing dirty 0.14 ms.
+- The stage: blobs from +2 ms of GPU to none measurable; dots from 0.43 to 0.08 ms of CPU, GPU unchanged. The
+  picture costs a 1024 px atlas texture (4 MB) in a window with no image yet.
+- Next by these: the pane's rows as parts; the path intermediate texture (16 MB) made only when a path is drawn;
+  `Style` computed once per element and frame, not per phase.
 
 ## Open
 

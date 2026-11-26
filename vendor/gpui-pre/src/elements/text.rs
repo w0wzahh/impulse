@@ -691,17 +691,24 @@ impl TextLayout {
                 // 4. the cached layout was not truncated (a truncated layout answers an
                 //    unconstrained probe with the truncated size, which poisons intrinsic
                 //    sizing with whatever width some earlier measure pass happened to use)
+                // Impulse: 5. or it was truncated under these very constraints, so its lines are
+                // this probe's.
                 if let Some(text_layout) = element_state.0.borrow().as_ref()
                     && let Some(size) = text_layout.size
-                    && (wrap_width.is_none() || wrap_width == text_layout.wrap_width)
-                    && truncate_width.is_none()
-                    && text_layout.truncate_width.is_none()
+                    && ((wrap_width.is_none() || wrap_width == text_layout.wrap_width)
+                        && truncate_width.is_none()
+                        && text_layout.truncate_width.is_none()
+                        || truncate_width.is_some()
+                            && truncate_width == text_layout.truncate_width
+                            && wrap_width == text_layout.wrap_width)
                 {
                     return size;
                 }
 
-                let mut line_wrapper = cx.text_system().line_wrapper(text_style.font(), font_size);
                 let (text, runs) = if let Some(truncate_width) = truncate_width {
+                    // Impulse: from the pool only when truncating.
+                    let mut line_wrapper =
+                        cx.text_system().line_wrapper(text_style.font(), font_size);
                     if let Some(max_lines) = text_style.line_clamp
                         && let Some(wrap_width) = wrap_width
                     {

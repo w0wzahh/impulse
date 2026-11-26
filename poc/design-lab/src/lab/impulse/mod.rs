@@ -18,14 +18,14 @@ use std::{
 };
 
 use gpui_kit::{
-    App, Context, Div, Entity, IntoElement, Render, Task, Window,
+    App, Context, Div, Entity, IntoElement, Render, StyleRefinement, Task, Window,
     component::input::{InputEvent, InputState},
     div,
     prelude::*,
     px,
 };
 
-use crate::design::{Radius, tokens};
+use crate::design::{Part, Radius, part, tokens};
 use data::{CHEATS, GAMES, Kind, PINNED};
 
 /// Opens or closes the lab's tweaks: the title bar's gear.
@@ -53,6 +53,15 @@ pub struct ImpulseScreen {
     /// A number cheat's field, by cheat.
     fields: Vec<Option<Entity<InputState>>>,
     _clock: Option<Task<()>>,
+    parts: Parts,
+}
+
+/// The regions that redraw apart: a hover in one redraws only it.
+struct Parts {
+    header: Entity<Part>,
+    sidebar: Entity<Part>,
+    pane: Entity<Part>,
+    status: Entity<Part>,
 }
 
 impl ImpulseScreen {
@@ -88,6 +97,12 @@ impl ImpulseScreen {
                 Some(state)
             })
             .collect();
+        let parts = Parts {
+            header: part(cx, |screen, _, cx| screen.header(cx).into_any_element()),
+            sidebar: part(cx, |screen, _, cx| screen.sidebar(cx).into_any_element()),
+            pane: part(cx, |screen, _, cx| screen.pane(cx).into_any_element()),
+            status: part(cx, |screen, _, cx| screen.status(cx).into_any_element()),
+        };
         let mut screen = Self {
             tweaks,
             art: std::env::var_os("LAB_ART").map(|path| Path::new(&path).into()),
@@ -105,6 +120,7 @@ impl ImpulseScreen {
             cheat_filter,
             fields,
             _clock: None,
+            parts,
         };
         // `LAB_LIVE`: a run with a few mods on, for screenshots.
         if std::env::var_os("LAB_LIVE").is_some() {
@@ -181,11 +197,12 @@ impl ImpulseScreen {
 
     fn launch(&mut self, cx: &mut Context<Self>) {
         self.live = Some((self.open, Instant::now()));
-        // The session clock: one repaint a second while live.
-        self._clock = Some(cx.spawn(async move |this, cx| {
+        // The session clock: one repaint a second of the pane, which shows it.
+        let pane = self.parts.pane.downgrade();
+        self._clock = Some(cx.spawn(async move |_, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                if pane.update(cx, |_, cx| cx.notify()).is_err() {
                     break;
                 }
             }
@@ -203,19 +220,28 @@ impl ImpulseScreen {
         let gap = t.u(4.);
         let row = div().flex().items_stretch().gap(gap).child(self.map_panel(cx).flex_1().min_w_0()).child(self.session_panel(cx));
         let body = div().flex().flex_col().gap(t.u(5.)).px(t.u(6.)).pt(t.u(5.)).pb(t.u(7.)).child(row).child(self.cheats(cx));
-        div().id("pane").flex_1().min_w_0().h_full().flex().flex_col().overflow_y_scroll().child(self.hero(cx)).child(body)
+        div().id("pane").size_full().flex().flex_col().overflow_y_scroll().child(self.hero(cx)).child(body)
     }
 }
 
 impl Render for ImpulseScreen {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let Parts { header, sidebar, pane, status } = &self.parts;
+        let style = StyleRefinement::default;
         div()
             .size_full()
             .flex()
             .flex_col()
-            .child(self.header(cx))
-            .child(div().flex_1().min_h_0().flex().items_start().child(self.sidebar(cx)).child(self.pane(cx)))
-            .child(self.status(cx))
+            .child(header.clone().cached(style().h(px(52.)).flex_none()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .child(sidebar.clone().cached(style().w(px(sidebar::WIDTH)).flex_none().h_full()))
+                    .child(pane.clone().cached(style().flex_1().min_w_0().h_full())),
+            )
+            .child(status.clone().cached(style().h(px(30.)).flex_none()))
     }
 }
 

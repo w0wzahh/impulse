@@ -327,6 +327,8 @@ struct ViewElementState {
     /// The entities the view accessed while it was last drawn, in any phase,
     /// restored when its prepaint is reused so the window stays subscribed.
     accessed_entities: FxHashSet<EntityId>,
+    /// Impulse: the frame its ranges index; one replayed inside a reused ancestor keeps an older one.
+    frame: u64,
 }
 
 struct ViewElementCacheKey {
@@ -559,6 +561,9 @@ fn prepaint_view(
                     && element_state.cache_key.deferred_priority == window.deferred_priority
                     && !window.dirty_views.contains(&entity_id)
                     && !window.refreshing
+                    && element_state.frame + 1 == window.frame_number
+                    // Impulse: assistive tech's nodes come from prepaint, which a reuse skips.
+                    && !window.is_a11y_active()
                 {
                     let prepaint_start = window.prepaint_index();
                     window.reuse_prepaint(element_state.prepaint_range.clone());
@@ -586,6 +591,7 @@ fn prepaint_view(
                     Some(element),
                     ViewElementState {
                         accessed_entities,
+                        frame: 0,
                         prepaint_range: prepaint_start..prepaint_end,
                         paint_range: PaintIndex::default()..PaintIndex::default(),
                         cache_key: ViewElementCacheKey {
@@ -656,6 +662,10 @@ fn paint_view(
 
                     let paint_end = window.paint_index();
                     element_state.paint_range = paint_start..paint_end;
+                    element_state.frame = window.frame_number;
+                    window
+                        .next_frame
+                        .record_reads(entity_id, &element_state.accessed_entities);
 
                     ((), element_state)
                 },

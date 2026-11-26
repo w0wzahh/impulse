@@ -1,5 +1,6 @@
 //! The design engine's GPUI side: a resolved theme as the tokens widgets read, and gpui-component's theme from them.
 
+mod part;
 mod tokens;
 pub mod widgets;
 
@@ -8,8 +9,9 @@ use gpui_kit::{
     component::{Theme, ThemeMode},
 };
 
+pub use part::{Part, part};
 pub use tokens::{Face, Tokens, hsla};
-pub use tweak_theme::{Pattern, Radius, Role, Text};
+pub use tweak_theme::{Blob, Pattern, Radius, Role, StageLook, Text};
 
 struct Current(Tokens);
 

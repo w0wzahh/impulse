@@ -15,7 +15,7 @@ use crate::{
     lab::icons::Icon,
 };
 
-const WIDTH: f32 = 248.;
+pub(super) const WIDTH: f32 = 248.;
 
 impl ImpulseScreen {
     pub(super) fn sidebar(&self, cx: &Context<Self>) -> impl IntoElement {
@@ -57,9 +57,7 @@ impl ImpulseScreen {
             rows.push(text(Text::Meta, "No games match", cx).px(t.u(4.)).py(t.u(2.5)).text_color(c.text_3).into_any_element());
         }
         bar(Edge::Right, cx)
-            .w(px(WIDTH))
-            .flex_none()
-            .h_full()
+            .size_full()
             .flex()
             .flex_col()
             .child(

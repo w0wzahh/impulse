@@ -85,7 +85,7 @@ impl Render for Lab {
             .size_full()
             .relative()
             .text_color(t.color.text_2)
-            .child(stage(cx))
+            .child(stage("stage", cx))
             .when_some(self.wall.clone(), |root, wall| {
                 root.child(div().absolute().top_0().left_0().size_full().child(img(wall).size_full().object_fit(ObjectFit::Cover)))
             })

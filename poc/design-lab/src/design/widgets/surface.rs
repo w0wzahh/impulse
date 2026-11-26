@@ -1,8 +1,6 @@
-use gpui_kit::{
-    App, Bounds, BoxShadow, Corners, Deferred, Div, IntoElement, Styled, canvas, deferred, div, fill, point, prelude::*, px, size,
-};
+use gpui_kit::{App, Deferred, Div, IntoElement, Styled, deferred, div, prelude::*, px};
 
-use crate::design::{Face, Pattern, Radius, tokens};
+use crate::design::{Face, Radius, tokens};
 
 /// The side of a bar that meets the content.
 #[derive(Clone, Copy, Debug)]
@@ -67,56 +65,4 @@ fn face(face: &Face) -> Div {
 
 fn filled(face: &Face) -> Div {
     div().bg(face.fill).when_some(face.backdrop, |div, filter| div.backdrop_filter(filter))
-}
-
-/// The page's background: its color, the accent's soft blobs and a dot or line pattern; fills its parent.
-pub fn stage(cx: &App) -> impl IntoElement {
-    let look = tokens(cx).stage.clone();
-    canvas(
-        |_, _, _| (),
-        move |bounds: Bounds<gpui_kit::Pixels>, _, window, _| {
-            window.paint_quad(fill(bounds, look.base));
-            let (w, h) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
-            // GPUI has no radial gradient: a blob is the blurred shadow of an ellipse. A blur wider than its core
-            // spreads the color too thin to see, so the core keeps 0.4 of the radii and the blur the rest.
-            for blob in &look.blobs {
-                let (rx, ry) = (blob.radii.0 * w, blob.radii.1 * h);
-                let core = size(px(rx * 0.8), px(ry * 0.8));
-                let center = point(bounds.left() + px(blob.at.0 * w), bounds.top() + px(blob.at.1 * h));
-                let shape = Bounds::new(point(center.x - core.width / 2., center.y - core.height / 2.), core);
-                let blur = BoxShadow::new(px(0.), px(0.), blob.color).blur_radius(px(rx.min(ry) * 0.4));
-                window.paint_drop_shadows(shape, Corners::all(core.width.min(core.height) / 2.), &[blur]);
-            }
-            match look.pattern {
-                Some(Pattern::Dots { step, color }) => {
-                    let mut y = bounds.top() + px(step / 2. - 1.);
-                    while y < bounds.bottom() {
-                        let mut x = bounds.left() + px(step / 2. - 1.);
-                        while x < bounds.right() {
-                            window.paint_quad(fill(Bounds::new(point(x, y), size(px(2.), px(2.))), color).corner_radii(px(1.)));
-                            x += px(step);
-                        }
-                        y += px(step);
-                    }
-                }
-                Some(Pattern::Grid { step, color }) => {
-                    let mut x = bounds.left() + px(step - 1.);
-                    while x < bounds.right() {
-                        window.paint_quad(fill(Bounds::new(point(x, bounds.top()), size(px(1.), bounds.size.height)), color));
-                        x += px(step);
-                    }
-                    let mut y = bounds.top() + px(step - 1.);
-                    while y < bounds.bottom() {
-                        window.paint_quad(fill(Bounds::new(point(bounds.left(), y), size(bounds.size.width, px(1.))), color));
-                        y += px(step);
-                    }
-                }
-                None => {}
-            }
-        },
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full()
 }
