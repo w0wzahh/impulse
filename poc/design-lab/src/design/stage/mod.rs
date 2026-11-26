@@ -73,13 +73,12 @@ impl Stage {
         if !remake {
             return;
         }
-        // A video goes at once: the faces over it are flat only while the theme names it.
-        if self.media.is_none() || matches!(self.drawn, Drawn::Video(_)) {
-            self._load = None;
-            self.show(Drawn::Nothing, None, window, cx);
-        }
-        if let Some(media) = self.media.clone() {
-            self.load(media, window, cx);
+        match self.media.clone() {
+            Some(media) => self.load(media, window, cx),
+            None => {
+                self._load = None;
+                self.show(Drawn::Nothing, None, window, cx);
+            }
         }
     }
 

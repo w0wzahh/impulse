@@ -14,8 +14,6 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides, picked: Option<&Picked>) ->
     let dark = knobs.mode == Mode::Dark;
     // Opaque: a fill and the ink on it are picked as a pair.
     let accent = Oklch { a: 1., ..knobs.accent_color(picked) };
-    // Live glass over video waits for a measurement: its faces are opaque, the knob kept.
-    let surface = if knobs.stage == Stage::Video { Surface::Flat } else { knobs.surface };
     let opaque = |color: Oklch| Oklch { a: 1., ..color };
     // White on dark, black on light: the overlays that lift or sink a layer, as strong as the contrast asks.
     let over = if dark { WHITE } else { BLACK };
@@ -91,7 +89,7 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides, picked: Option<&Picked>) ->
     let (veil, pop_veil) = (knobs.veil.clamp(VEIL.0, VEIL.1), knobs.pop_veil.clamp(VEIL.0, VEIL.1));
     let behind = |frost: f32| {
         let blur = frost.clamp(FROST.0, FROST.1);
-        match surface {
+        match knobs.surface {
             Surface::Flat => None,
             Surface::Subtle => (blur > 0.).then_some(Backdrop { blur, saturation: 1., refraction: 0., rim: 0. }),
             Surface::Glass => {
@@ -100,21 +98,21 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides, picked: Option<&Picked>) ->
         }
     };
     let (backdrop, pop_backdrop) = (behind(knobs.frost), behind(knobs.pop_frost));
-    let (surf, surf_pop): (Rgba, Rgba) = match surface {
+    let (surf, surf_pop): (Rgba, Rgba) = match knobs.surface {
         Surface::Flat => (tone.into(), pop_tone.into()),
         _ => (tone.alpha(veil).into(), pop_tone.alpha(pop_veil).into()),
     };
-    let panel_shadows = match (surface, dark) {
+    let panel_shadows = match (knobs.surface, dark) {
         (Surface::Glass, true) => vec![shadow(0., 8., 24., -8., 0.4)],
         (Surface::Glass, false) => vec![contact, shadow(0., 12., 32., -12., 0.16)],
         _ => resting,
     };
-    if surface == Surface::Glass {
+    if knobs.surface == Surface::Glass {
         palette.stroke_1 = ink(0.06);
     }
     let chrome = backdrop.map(|filter| Backdrop { refraction: 0., rim: 0., ..filter });
     // The fill covers glass's glint as much as the veil does; the outline shows as much.
-    let outline = |stroke: Rgba, veil| match surface {
+    let outline = |stroke: Rgba, veil| match knobs.surface {
         Surface::Glass => Rgba { a: stroke.a * veil, ..stroke },
         _ => stroke,
     };
@@ -344,13 +342,6 @@ mod tests {
         assert!(stage.pattern.is_none() && stage.blobs.is_empty());
         assert!(of(Knobs { stage: Stage::Clean, media, ..Knobs::default() }).stage.media.is_none());
         assert!(of(Knobs { stage: Stage::Image, ..Knobs::default() }).stage.media.is_none());
-    }
-
-    #[test]
-    fn faces_over_video_are_opaque() {
-        let knobs = Knobs { stage: Stage::Video, surface: Surface::Glass, ..Knobs::default() };
-        let panel = of(knobs).material.panel;
-        assert!(panel.backdrop.is_none() && panel.fill.a == 1.);
     }
 
     #[test]

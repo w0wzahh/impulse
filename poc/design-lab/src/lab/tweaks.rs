@@ -186,11 +186,14 @@ fn media(knobs: &Knobs, group: Div, cx: &App) -> Div {
         .child(hint(name.unwrap_or_else(|| "No file".into()), cx).min_w_0().truncate())
         .child(button("media", "Choose file", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| choose(cx)));
     let video = knobs.stage == Stage::Video;
-    group
-        .child(file)
-        .when(!video, |group| group.child(range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx)))
-        .child(range("Dim: the page's color over it", knobs.dim, (0., 1.), 2, |k, v| k.dim = v, cx))
-        .when(video && knobs.surface != Surface::Flat, |group| group.child(hint("Over video the faces stay opaque.", cx)))
+    group.child(file).when(!video, |group| group.child(range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx))).child(range(
+        "Dim: the page's color over it",
+        knobs.dim,
+        (0., 1.),
+        2,
+        |k, v| k.dim = v,
+        cx,
+    ))
 }
 
 /// The stage's file, from the system's picker.

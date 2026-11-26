@@ -194,8 +194,7 @@ Impulse's host maps it to the kit's components, so the kit's props may change an
 GPUI lays out and paints the whole window each frame. A moving stage is a view of its own, a sibling of the cached
 foreground under a cheap root, never inside it: a dirty view dirties its ancestors, and a cached view replays its
 last paint only while none of its own is dirty. The cache saves CPU, not GPU: glass over a moving stage still blurs
-every frame. So over video the faces resolve as `flat`, the knob kept: glass over media costs about 3 ms of GPU a
-frame (Measured), 30 times a second under video.
+every frame: over video a translucent face blurs each of its frames (Measured); a theme for video picks `flat`.
 
 ## Tours
 
@@ -300,7 +299,9 @@ controls instead of a refresh.
   picture costs a 1024 px atlas texture (4 MB) in a window with no image yet.
 - Media stages (GPU at low clocks): an image stage +0.5-0.8 ms over the grid's (its dim is a second full-window
   layer); glass over it +3.3 ms a frame, `subtle` +2.4 ms. A 720p video at its own 30 fps under the Impulse screen: 0.68 ms of draw a frame (its parts replay;
-  0.31 ms over an empty screen), 9% of a core for the process, decoder included.
+  0.31 ms over an empty screen), 9% of a core for the process, decoder included. Over it `subtle` or `glass` takes
+  the GPU from 3 to about 7.4 ms a frame and the process from 10 to 14% of a core; the tweaks popup, not a part,
+  redraws with every video frame: 3.6 ms of draw, 21% of a core.
 - Next by these: see Later.
 
 ## Later
