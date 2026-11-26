@@ -257,6 +257,21 @@ Each change stays small and is listed in `vendor/README.md`; a new release is co
 - Plugin UI is data, in `sdk`.
 - The kit is `tweak-ui`.
 
+## Measured
+
+Release, Apple M4, 1280x800 at 2x, 60 Hz, the whole window re-rendered every frame (the worst case: GPUI redraws
+only on a change, but any change re-renders every view that is not `cached`). The stand is
+`/tmp/lab-shots/bench.patch` (not in Git).
+
+- The kit costs nothing measurable over hand-written GPUI: 300 buttons draw in 4.2-4.6 ms either way, and letter
+  spacing and uppercase change nothing. About 13 us per button is GPUI's own; an empty window draws in 0.3 ms.
+- The Impulse screen: 3.6-4.1 ms of draw, about 4.7 ms of process CPU per frame, the same on every surface.
+- GPU per frame (low clocks, so relative): an empty window 2.6 ms; the grid stage's blobs +2 ms; `subtle` +2.5 ms,
+  `glass` +3 ms; an open pop's own frost +3 ms more.
+- Footprint: an empty window 147 MB, of which 117 MB are the window's surfaces and GPU buffers; the Impulse screen
+  +13 MB; a backdrop's textures +20 MB; `LAB_WALL`'s picture +45 MB.
+- Next by these: `cached` views before motion, so one animation does not rebuild the window.
+
 ## Open
 
 - `frost` 0 on glass still blurs about 1 px: the backdrop is read at half size. A full-size path makes it sharp at
