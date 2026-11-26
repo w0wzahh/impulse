@@ -10,7 +10,7 @@ use super::{
 use crate::{
     design::{
         Role, Text, tokens,
-        widgets::{MenuEvent, Size, Slider, Variant, button, dropdown, input, switch, text, well},
+        widgets::{MenuEvent, Size, Slider, Variant, button, dropdown, frame, input, switch, text},
     },
     lab::icons::Icon,
 };
@@ -82,7 +82,7 @@ impl ImpulseScreen {
                 .into_any_element(),
             Kind::Selection(options) => {
                 let current = value as usize;
-                let trigger = well(cx)
+                let trigger = frame(cx)
                     .id(("select", index))
                     .w(px(112.))
                     .h(px(26.))
@@ -134,7 +134,7 @@ impl ImpulseScreen {
 
     fn field(&self, index: usize, cx: &Context<Self>) -> Div {
         let field = self.fields[index].as_ref().expect("a number cheat has a field");
-        well(cx)
+        frame(cx)
             .w(px(72.))
             .h(px(26.))
             .flex()

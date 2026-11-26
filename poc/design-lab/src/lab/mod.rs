@@ -6,9 +6,17 @@ mod impulse;
 mod showcase;
 mod tweaks;
 
-use std::{fs, path::PathBuf, rc::Rc};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::Arc,
+};
 
-use gpui_kit::{App, AppContext, Context, Entity, FocusHandle, Global, IntoElement, KeyBinding, Render, Window, actions, div, prelude::*};
+use gpui_kit::{
+    App, AppContext, Context, Entity, FocusHandle, Global, IntoElement, KeyBinding, ObjectFit, Render, Window, actions, div, img,
+    prelude::*,
+};
 use serde_json::{Map, Value};
 
 use crate::design::{
@@ -35,6 +43,8 @@ pub struct Lab {
     tweaks: bool,
     focus: FocusHandle,
     impulse: Entity<ImpulseScreen>,
+    /// `LAB_WALL`: a picture over the stage, to judge glass over something busy.
+    wall: Option<Arc<Path>>,
     // The gallery's sample state: what a real app would keep.
     picked_row: usize,
     toggles: [bool; 3],
@@ -49,7 +59,8 @@ impl Lab {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let tweaks = std::env::var_os("LAB_TWEAKS").is_some();
-        Self { screen: Screen::Impulse, tweaks, focus, impulse, picked_row: 0, toggles: [true, false, true] }
+        let wall = std::env::var_os("LAB_WALL").map(|path| Arc::from(Path::new(&path)));
+        Self { screen: Screen::Impulse, tweaks, focus, impulse, wall, picked_row: 0, toggles: [true, false, true] }
     }
 
     fn toggle_tweaks(&mut self, cx: &mut Context<Self>) {
@@ -80,6 +91,9 @@ impl Render for Lab {
             .relative()
             .text_color(t.color.text_2)
             .child(stage(cx))
+            .when_some(self.wall.clone(), |root, wall| {
+                root.child(div().absolute().top_0().left_0().size_full().child(img(wall).size_full().object_fit(ObjectFit::Cover)))
+            })
             .child(div().absolute().size_full().flex().child(screen))
             .when(self.tweaks, |root| root.child(self.tweaks_popup(cx)))
     }

@@ -142,17 +142,6 @@ impl From<Oklch> for Hsla {
     }
 }
 
-/// `top` laid over `bottom`, as the screen would show them.
-pub fn over(top: Hsla, bottom: Hsla) -> Hsla {
-    let (top, bottom) = (Rgba::from(top), Rgba::from(bottom));
-    let a = top.a + bottom.a * (1. - top.a);
-    if a <= 0. {
-        return Hsla::transparent_black();
-    }
-    let channel = |t: f32, b: f32| (t * top.a + b * bottom.a * (1. - top.a)) / a;
-    Rgba { r: channel(top.r, bottom.r), g: channel(top.g, bottom.g), b: channel(top.b, bottom.b), a }.into()
-}
-
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }

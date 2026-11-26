@@ -2,7 +2,7 @@
 //!
 //! `LAB_KNOBS='{"surface":"glass"}'` starts with those knobs over the saved ones; with the `shot` feature,
 //! `LAB_SHOT=out.png` saves the first frames to a PNG and quits; `LAB_TWEAKS=1` (the popup open),
-//! `LAB_LIVE=1` (a run on) and `LAB_ART=hero.jpg` set up a shot.
+//! `LAB_LIVE=1` (a run on), `LAB_ART=hero.jpg` and `LAB_WALL=wall.jpg` (a picture under everything) set up a shot.
 
 mod design;
 mod lab;

@@ -8,6 +8,7 @@ LAB_KNOBS='{"surface":"glass","stage":"noisy"}' cargo run
 LAB_KNOBS="$(cat themes/impulse.json)" cargo run
 LAB_SHOT=out.png cargo run --features shot  # saves the first frames and quits
 LAB_TWEAKS=1 LAB_LIVE=1 LAB_ART=hero.jpg    # a shot with the tweaks open, a run on, a hero picture
+LAB_WALL=wall.jpg cargo run                 # a picture under everything, to judge glass
 ```
 
 The gear in the title bar or Cmd+, opens the tweaks; Escape closes them. LAUNCH starts a fake run that unlocks the mods' controls.
@@ -26,4 +27,4 @@ Where it goes: `DESIGN.md`.
 4. Done: Impulse's main window in the lab, from the kit only; text roles per style, control heights, bars, wells, list rows, keycaps, fields, a dropdown, a stepped slider (Impulse's ticks); the tweaks in a popup.
 5. The rest, in `DESIGN.md`'s order.
 
-GPUI gaps worked around now: no radial gradient (a stage blob is a blurred shadow), one background per element (the sheen is folded into the fill), no gradient border (glass's lit edge is the backdrop's rim).
+GPUI gaps worked around now: no radial gradient (a stage blob is a blurred shadow), no gradient border (glass's lit edge is the backdrop's rim).

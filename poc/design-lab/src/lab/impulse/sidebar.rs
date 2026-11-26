@@ -10,7 +10,7 @@ use super::{
 use crate::{
     design::{
         Text, tokens,
-        widgets::{Edge, bar, input, list_row, text, well},
+        widgets::{Edge, bar, frame, input, list_row, text},
     },
     lab::icons::Icon,
 };
@@ -78,7 +78,7 @@ impl ImpulseScreen {
                     .child(text(Text::Meta, GAMES.len().to_string(), cx).text_color(c.text_2)),
             )
             .child(
-                well(cx)
+                frame(cx)
                     .h(px(34.))
                     .flex_none()
                     .mx(t.u(3.))

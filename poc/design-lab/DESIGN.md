@@ -55,7 +55,7 @@ Resolution runs on a change only, in three steps, before any adapter reads the r
 
 1. Knobs to semantic roles: page, surfaces, text levels, strokes, accent and status colors, fonts, sizes.
 2. The file's overrides replace roles. Only roles are in the file's schema.
-3. Everything derived from roles: tones (hover, soft, ink), faces (fill, sheen, stroke, shadows, backdrop), the
+3. Everything derived from roles: tones (hover, soft, ink), faces (fill, stroke, shadows, backdrop), the
    stage. An override therefore reaches every face that draws it.
 
 - Widgets read tokens, never knobs or literals; control heights follow `style` and `scale`, paddings and gaps
@@ -170,7 +170,7 @@ approximate across a ligature, a wrap or a reordered script.
 Next, by need:
 
 1. D3D11: backdrops and outer shadows.
-2. A radial gradient (stage blobs, now blurred shadows), several backgrounds (sheen over fill), a gradient border.
+2. A radial gradient (stage blobs, now blurred shadows), a gradient border.
 3. Shadows as `Arc<[BoxShadow]>`: a styled element clones a `Vec` per frame now.
 4. A feathered `Shadow::outside`, an inverted backdrop (spotlight blur), the previous frame as a texture (reveal).
 
@@ -194,8 +194,8 @@ Shortcuts of the PoC that go before the cut:
   inheritance. The patch is kept apart from the snapshot; copy, paste and save use the patch.
 - Overrides need a small source value (page, text, accent, status colors) that the palette, faces and stage derive
   from: the palette is output, and resolving the faces changes it.
-- `Face` and `Knobs` hold GPUI types (a background with the sheen folded in, `SharedString`). The theme crate keeps
-  plain data (fill and sheen apart); the adapter builds GPUI's once per change. Text roles already are plain data.
+- `Face` and `Knobs` hold GPUI types (`Background`, `SharedString`). The theme crate keeps plain data; the adapter
+  builds GPUI's once per change. Text roles already are plain data.
 
 ## Impulse
 

@@ -33,10 +33,10 @@ pub fn bar(edge: Edge, cx: &App) -> Div {
     }
 }
 
-/// Sunk under its face: a field, a search box.
-pub fn well(cx: &App) -> Div {
+/// A field's or a select's outline, over the face it sits on.
+pub fn frame(cx: &App) -> Div {
     let t = tokens(cx);
-    div().rounded(t.radius(Radius::Base)).bg(t.color.well).border_1().border_color(t.color.stroke_2)
+    div().rounded(t.radius(Radius::Base)).border_1().border_color(t.color.stroke_2)
 }
 
 /// Accent corners over a featured panel, which must be `relative`; none unless the style asks.

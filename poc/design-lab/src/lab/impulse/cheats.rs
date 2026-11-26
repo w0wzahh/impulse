@@ -64,7 +64,6 @@ impl ImpulseScreen {
             .pl(t.u(3.5))
             .pr(t.u(2.))
             .gap(t.u(2.5))
-            .bg(c.well)
             .border_b_1()
             .border_color(c.stroke_1)
             .child(text(Text::Field, "/", cx).font_weight(FontWeight::BOLD).text_color(c.accent.ink))

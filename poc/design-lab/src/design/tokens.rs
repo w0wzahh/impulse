@@ -2,12 +2,10 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{
-    BackdropFilter, Background, BoxShadow, Hsla, Pixels, SharedString, linear_color_stop, linear_gradient, px, solid_background,
-};
+use gpui_kit::{BackdropFilter, Background, BoxShadow, Hsla, Pixels, SharedString, px, solid_background};
 
 use super::{
-    color::{BLACK, Oklch, WHITE, over},
+    color::{BLACK, Oklch, WHITE},
     knobs::{CONTRAST, GROUND, Knobs, LIFT, Mode, Stage, Surface},
     style::{Character, Type},
 };
@@ -44,10 +42,6 @@ pub struct Palette {
     pub warning: Tone,
     pub danger: Tone,
     pub info: Tone,
-    pub surf: Hsla,
-    pub surf_pop: Hsla,
-    /// Sunk under its face: fields, a filter strip.
-    pub well: Hsla,
     /// The page under a control over art: media's one exception, opaque enough for its caption.
     pub scrim: Hsla,
     pub text_1: Hsla,
@@ -91,7 +85,7 @@ pub struct Face {
 pub struct Material {
     pub panel: Face,
     pub pop: Face,
-    /// The window's chrome: a panel's fill and backdrop, without its edge, sheen or shadow, so bars and panels are one
+    /// The window's chrome: a panel's fill and backdrop, without its liquid edge or shadow, so bars and panels are one
     /// material.
     pub bar: Face,
 }
@@ -230,9 +224,6 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         warning: status(if dark { Oklch::new(0.82, 0.16, 75.) } else { Oklch::new(0.72, 0.16, 70.) }, 0.14, k),
         danger: status(if dark { Oklch::new(0.68, 0.2, 25.) } else { Oklch::new(0.56, 0.22, 25.) }, 0.16, k),
         info: status(if dark { Oklch::new(0.74, 0.14, 235.) } else { Oklch::new(0.58, 0.19, 250.) }, 0.16, k),
-        surf: step(lift * rise).into(),
-        surf_pop: step(rise).into(),
-        well: wash(BLACK, if dark { 0.35 } else { 0.04 }, k),
         scrim: bg_base.alpha(0.75).into(),
         text_1: text_1.into(),
         text_2: ink(if dark { 0.72 } else { 0.66 }),
@@ -249,54 +240,54 @@ pub fn resolve(knobs: Knobs) -> Tokens {
     let contact = shadow(0., 1., 2., 0., 0.04);
     let resting = if dark { vec![] } else { vec![contact.clone(), shadow(0., 6., 16., -6., 0.08)] };
     let blur = |blur| Some(BackdropFilter { blur: px(blur), ..Default::default() });
-    // A glass pop blurs and saturates more, under a brighter rim.
-    let liquid = |refraction, rim, pop_rim| {
-        let edge = |blur, saturation, rim| Some(BackdropFilter { blur: px(blur), saturation, refraction: px(refraction), rim });
-        (edge(28., 1.6, rim), edge(32., 1.8, pop_rim))
+    // Clear liquid glass: the stage shows sharp through it and bends at the edge, whose glint is the outline. A pop
+    // frosts more: its text sits over anything.
+    let liquid = |rim| {
+        let glass = |blur| Some(BackdropFilter { blur: px(blur), saturation: 1.5, refraction: px(12.), rim });
+        (glass(3.), glass(14.))
     };
-    let (sheen, (backdrop, pop_backdrop), panel_shadows) = match (knobs.surface, dark) {
-        (Surface::Flat, _) => (None, (None, None), resting),
+    let (mut surf, mut surf_pop): (Hsla, Hsla) = (step(lift * rise).into(), step(rise).into());
+    let ((backdrop, pop_backdrop), panel_shadows) = match (knobs.surface, dark) {
+        (Surface::Flat, _) => ((None, None), resting),
         // A light subtle pop is opaque.
         (Surface::Subtle, _) => {
-            color.surf = over.alpha(lift * if dark { 0.035 } else { 0.022 }).into();
+            surf = over.alpha(lift * if dark { 0.035 } else { 0.022 }).into();
             if dark {
-                color.surf_pop = WHITE.alpha(0.).into();
+                surf_pop = WHITE.alpha(0.).into();
             }
-            (None, (blur(6.), if dark { blur(24.) } else { None }), resting)
+            ((blur(6.), if dark { blur(24.) } else { None }), resting)
         }
         (Surface::Glass, true) => {
-            color.surf = WHITE.alpha(0.06).into();
+            // A dim, as Apple's clear glass: text reads over any picture.
+            surf = bg_base.alpha(0.4).into();
             color.stroke_1 = ink(0.06);
-            color.surf_pop = step(0.045).alpha(0.7).into();
-            (Some(WHITE.alpha(0.07).into()), liquid(10., 0.12, 0.16), vec![shadow(0., 12., 32., -12., 0.55)])
+            surf_pop = step(0.045).alpha(0.7).into();
+            (liquid(0.3), vec![shadow(0., 8., 24., -8., 0.4)])
         }
         // Thinner than the web's 55%: liquid glass shows the stage it bends.
         (Surface::Glass, false) => {
-            color.surf = step(rise).alpha(0.3).into();
+            surf = step(rise).alpha(0.45).into();
             color.stroke_1 = ink(0.06);
-            color.surf_pop = step(rise).alpha(0.6).into();
-            (Some(WHITE.alpha(0.35).into()), liquid(12., 0.4, 0.5), vec![contact, shadow(0., 12., 32., -12., 0.16)])
+            surf_pop = step(rise).alpha(0.6).into();
+            (liquid(0.6), vec![contact, shadow(0., 12., 32., -12., 0.16)])
         }
     };
     let elevation = Elevation { pop: shadow(0., 16., 40., -12., 0.45), thumb: shadow(0., 1., 2., 0., 0.2) };
     let chrome = backdrop.map(|filter| BackdropFilter { refraction: px(0.), rim: 0., ..filter });
+    // Glass draws its own edge.
+    let outline = |stroke: Hsla| if knobs.surface == Surface::Glass { stroke.opacity(0.) } else { stroke };
     let material = Material {
-        panel: face(color.surf, color.stroke_1, backdrop, sheen, panel_shadows),
-        pop: face(color.surf_pop, color.stroke_2, pop_backdrop, sheen, vec![elevation.pop.clone()]),
-        bar: face(color.surf, color.stroke_1, chrome, None, vec![]),
+        panel: face(surf, outline(color.stroke_1), backdrop, panel_shadows),
+        pop: face(surf_pop, outline(color.stroke_2), pop_backdrop, vec![elevation.pop.clone()]),
+        bar: face(surf, color.stroke_1, chrome, vec![]),
     };
     let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark, k));
     let character = Character::of(knobs.style);
     Tokens { knobs, character, color, material, elevation, stage }
 }
 
-fn face(fill: Hsla, stroke: Hsla, backdrop: Option<BackdropFilter>, sheen: Option<Hsla>, shadows: Vec<BoxShadow>) -> Face {
-    // One background per element: the sheen is folded into the fill as its first stop.
-    let fill = match sheen {
-        Some(sheen) => linear_gradient(135., linear_color_stop(over(sheen, fill), 0.), linear_color_stop(fill, 0.45)),
-        None => solid_background(fill),
-    };
-    Face { fill, stroke, shadows, backdrop }
+fn face(fill: Hsla, stroke: Hsla, backdrop: Option<BackdropFilter>, shadows: Vec<BoxShadow>) -> Face {
+    Face { fill: solid_background(fill), stroke, shadows, backdrop }
 }
 
 fn status(base: Oklch, soft: f32, contrast: f32) -> Tone {
@@ -384,7 +375,7 @@ mod tests {
         for surface in [Surface::Flat, Surface::Subtle, Surface::Glass] {
             for mode in [Mode::Dark, Mode::Light] {
                 let c = resolve(Knobs { surface, mode, ..Knobs::default() }).color;
-                for wash in [c.well, c.hover, c.selected, c.neutral.soft, c.accent.soft, c.stroke_1] {
+                for wash in [c.hover, c.selected, c.neutral.soft, c.accent.soft, c.stroke_1] {
                     assert!(wash.a < 1., "{surface:?} {mode:?}");
                 }
             }
@@ -423,8 +414,9 @@ mod tests {
         let tokens = |ground, lift| resolve(Knobs { ground, lift, surface: Surface::Flat, ..Knobs::default() });
         let (base, darker, flat) = (tokens(0., 1.), tokens(-0.05, 1.), tokens(0., 0.));
         assert!(luma(darker.stage.base) < luma(base.stage.base));
-        assert!(luma(darker.color.surf) < luma(base.color.surf));
-        assert!((luma(flat.color.surf) - luma(flat.stage.base)).abs() < 1e-4);
+        let panel = |tokens: &Tokens| tokens.material.panel.fill.as_solid().unwrap();
+        assert!(luma(panel(&darker)) < luma(panel(&base)));
+        assert!((luma(panel(&flat)) - luma(flat.stage.base)).abs() < 1e-4);
     }
 
     #[test]

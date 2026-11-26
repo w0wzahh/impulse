@@ -7,7 +7,7 @@ use super::{ImpulseScreen, square};
 use crate::{
     design::{
         Radius, Text,
-        widgets::{Edge, bar, icon_button, keycap, text, well},
+        widgets::{Edge, bar, frame, icon_button, keycap, text},
     },
     lab::icons::Icon,
 };
@@ -25,7 +25,7 @@ impl ImpulseScreen {
             .text_transform(TextTransform::Uppercase)
             .text_color(c.text_1)
             .child("Impulse");
-        let search = well(cx)
+        let search = frame(cx)
             .id("search")
             .w(px(380.))
             .min_w(px(220.))
