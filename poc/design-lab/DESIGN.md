@@ -27,7 +27,7 @@ Next, in order:
 1. Component semantics: focus, focus ring, Tab, activation, roles and names, arrows in a radio group and a slider.
    Done for every control in the lab, the ring drawn over everything (a fork change); the rest is listed in the
    component model.
-2. Motion: postponed.
+2. Motion: postponed; its prerequisite, cached parts, is done.
 3. Stage `image` and `video`.
 4. Tours.
 5. D3D11.
@@ -289,8 +289,23 @@ controls instead of a refresh.
   nothing dirty 0.14 ms.
 - The stage: blobs from +2 ms of GPU to none measurable; dots from 0.43 to 0.08 ms of CPU, GPU unchanged. The
   picture costs a 1024 px atlas texture (4 MB) in a window with no image yet.
-- Next by these: the pane's rows as parts; the path intermediate texture (16 MB) made only when a path is drawn;
-  `Style` computed once per element and frame, not per phase.
+- Next by these: see Later.
+
+## Later
+
+Deferred on purpose: none changes how a control is written.
+
+- Performance:
+  - Impulse's sheet rows as parts, in `crates/shell` (the pane's hover is 0.73 ms, the most of any part).
+  - The Metal path intermediate texture (16 MB) made only when a path is drawn.
+  - `Style` computed once per element and frame, not per phase (about 3% of a frame).
+  - Shadows as `Arc<[BoxShadow]>` (GPUI fork, Next).
+- Cache limits found in review, upstream's own; fix when a screen needs one:
+  - `group_hover` across a part's edge: the part's replayed listener keeps the group's hitbox of an older frame.
+  - A reused cached child prepainted in a `Window::transact` that rolls back loses its key and action handlers:
+    `reuse_subtree` moves them out of the rendered frame.
+  - `rem_size` is not in the cache key: a zoom must go through `refresh_windows`, as the theme does.
+  - One view mounted twice in a frame: only its last mount is marked dirty.
 
 ## Open
 
