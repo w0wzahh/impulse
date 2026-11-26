@@ -6,15 +6,16 @@ pub mod icons;
 mod impulse;
 mod showcase;
 mod tweaks;
+mod video;
 
-use std::{path::Path, rc::Rc, sync::Arc};
+use std::rc::Rc;
 
 use crate::design::{
-    Text, tokens,
-    widgets::{navigable, overlay, stage, styled},
+    Picked, Stage, Text, tokens,
+    widgets::{navigable, overlay, styled},
 };
 use gpui_kit::{
-    App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, ObjectFit, Render, Window, actions, div, img, prelude::*,
+    App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div, prelude::*,
 };
 use impulse::ImpulseScreen;
 
@@ -33,12 +34,12 @@ enum Screen {
 
 pub struct Lab {
     screen: Screen,
-    /// The tweaks popup is open.
+    /// The tweaks popup is open, and its stage menu.
     tweaks: bool,
+    stage_menu: bool,
     focus: FocusHandle,
     impulse: Entity<ImpulseScreen>,
-    /// `LAB_WALL`: a picture over the stage, to judge glass over something busy.
-    wall: Option<Arc<Path>>,
+    stage: Entity<Stage>,
     // The gallery's sample state: what a real app would keep.
     picked_row: usize,
     toggles: [bool; 3],
@@ -47,20 +48,22 @@ pub struct Lab {
 impl Lab {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let lab = cx.weak_entity();
-        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| drop(lab.update(cx, |lab, cx| lab.toggle_tweaks(cx))));
+        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| drop(lab.update(cx, |lab, cx| lab.show_tweaks(!lab.tweaks, cx))));
         let impulse = cx.new(|cx| ImpulseScreen::new(toggle, window, cx));
+        let stage = cx.new(|cx| Stage::new(video::player(), window, cx));
+        cx.subscribe(&stage, |_, _, picked: &Picked, cx| document::suggest(cx, picked.clone())).detach();
         // Keys reach the lab's actions only through a focused element, so a control closed under focus hands it back.
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         cx.on_focus_lost(window, |lab, window, cx| lab.focus.focus(window, cx)).detach();
         let tweaks = std::env::var_os("LAB_TWEAKS").is_some();
-        let wall = std::env::var_os("LAB_WALL").map(|path| Arc::from(Path::new(&path)));
-        Self { screen: Screen::Impulse, tweaks, focus, impulse, wall, picked_row: 0, toggles: [true, false, true] }
+        Self { screen: Screen::Impulse, tweaks, stage_menu: false, focus, impulse, stage, picked_row: 0, toggles: [true, false, true] }
     }
 
-    fn toggle_tweaks(&mut self, cx: &mut Context<Self>) {
-        self.tweaks = !self.tweaks;
-        if self.tweaks {
+    /// Opens or closes the tweaks, their stage menu closed.
+    fn show_tweaks(&mut self, open: bool, cx: &mut Context<Self>) {
+        (self.tweaks, self.stage_menu) = (open, false);
+        if open {
             self.impulse.update(cx, |screen, cx| screen.close_menu(cx));
         }
         cx.notify();
@@ -77,18 +80,12 @@ impl Render for Lab {
         navigable(styled(div(), Text::Body, t))
             .track_focus(&self.focus)
             .key_context("Lab")
-            .on_action(cx.listener(|lab, _: &ToggleTweaks, _, cx| lab.toggle_tweaks(cx)))
-            .on_action(cx.listener(|lab, _: &CloseTweaks, _, cx| {
-                lab.tweaks = false;
-                cx.notify();
-            }))
+            .on_action(cx.listener(|lab, _: &ToggleTweaks, _, cx| lab.show_tweaks(!lab.tweaks, cx)))
+            .on_action(cx.listener(|lab, _: &CloseTweaks, _, cx| lab.show_tweaks(false, cx)))
             .size_full()
             .relative()
             .text_color(t.color.text_2)
-            .child(stage("stage", cx))
-            .when_some(self.wall.clone(), |root, wall| {
-                root.child(div().absolute().top_0().left_0().size_full().child(img(wall).size_full().object_fit(ObjectFit::Cover)))
-            })
+            .child(self.stage.clone().cached(StyleRefinement::default().absolute().top_0().left_0().size_full()))
             .child(div().absolute().size_full().flex().child(screen))
             .when(self.tweaks, |root| root.child(overlay(self.tweaks_popup(cx))))
     }

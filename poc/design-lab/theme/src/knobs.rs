@@ -4,12 +4,15 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::color::Oklch;
+use crate::{
+    accent::{Accent, Picked},
+    color::Oklch,
+};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Knobs {
-    pub accent: Oklch,
+    pub accent: Accent,
     pub mode: Mode,
     /// How strongly text, strokes and washes stand off the page: 1 is the web's.
     pub contrast: f32,
@@ -38,12 +41,18 @@ pub struct Knobs {
     pub mono: Arc<str>,
     pub style: Style,
     pub stage: Stage,
+    /// The file an `image` or `video` stage shows.
+    pub media: Option<Arc<str>>,
+    /// px of blur over an image stage.
+    pub blur: f32,
+    /// How much of the page's color covers the media, 0 to 1.
+    pub dim: f32,
 }
 
 impl Default for Knobs {
     fn default() -> Self {
         Self {
-            accent: Oklch::from_hex(ACCENTS[0]),
+            accent: Accent::default(),
             mode: Mode::Dark,
             contrast: 1.,
             ground: 0.,
@@ -62,6 +71,9 @@ impl Default for Knobs {
             mono: "JetBrains Mono".into(),
             style: Style::Soft,
             stage: Stage::Clean,
+            media: None,
+            blur: 24.,
+            dim: 0.5,
         }
     }
 }
@@ -82,9 +94,6 @@ pub struct Overrides {
 /// The platform's UI face, as CSS names it.
 pub const SYSTEM_FONT: &str = "system-ui";
 
-/// Periwinkle, cyan, amber, emerald, rose, lime.
-pub const ACCENTS: [u32; 6] = [0x7C86F8, 0x22D3EE, 0xF59E0B, 0x34D399, 0xF43F5E, 0xC6FF3D];
-
 pub const RADIUS: (f32, f32) = (0., 28.);
 pub const TEXT: (f32, f32) = (12., 19.);
 pub const CONTRAST: (f32, f32) = (0.6, 1.4);
@@ -93,6 +102,7 @@ pub const LIFT: (f32, f32) = (0., 1.5);
 pub const VEIL: (f32, f32) = (0., 1.);
 pub const FROST: (f32, f32) = (0., 32.);
 pub const LENS: (f32, f32) = (0., 40.);
+pub const BLUR: (f32, f32) = (0., 48.);
 
 /// The options of a knob in the order a picker shows them.
 pub trait Choices: Copy + PartialEq + 'static {
@@ -119,7 +129,19 @@ choices!(Mode { Dark => "Dark", Light => "Light" });
 choices!(Surface { Flat => "Flat", Subtle => "Subtle", Glass => "Glass" });
 choices!(Density { Compact => "Compact", Comfortable => "Comfy", Spacious => "Spacious" });
 choices!(Style { Soft => "Soft", Hud => "HUD" });
-choices!(Stage { Plain => "Plain", Clean => "Clean", Noisy => "Noisy", Grid => "Grid" });
+choices!(Stage { Plain => "Plain", Clean => "Clean", Noisy => "Noisy", Grid => "Grid", Image => "Image", Video => "Video" });
+
+impl Knobs {
+    /// The media on the stage: an `image` or `video` stage's file.
+    pub fn stage_media(&self) -> Option<&Arc<str>> {
+        self.media.as_ref().filter(|_| matches!(self.stage, Stage::Image | Stage::Video))
+    }
+
+    /// The accent drawn: `auto` takes what the media on the stage suggested.
+    pub fn accent_color(&self, picked: Option<&Picked>) -> Oklch {
+        self.accent.color(picked.filter(|picked| self.stage_media() == Some(&picked.media)).and_then(|picked| picked.accent))
+    }
+}
 
 impl Density {
     /// px of one spacing unit: paddings and gaps follow it, control heights do not.

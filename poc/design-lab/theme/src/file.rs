@@ -95,10 +95,15 @@ fn merge(into: &mut Value, over: Value) {
 }
 
 /// `key` laid on `into`, kept only if the whole still reads.
-fn trial<T: Serialize + DeserializeOwned>(into: &mut T, key: &str, value: &Value) {
+fn trial<T: Serialize + DeserializeOwned + Default>(into: &mut T, key: &str, value: &Value) {
     let mut whole = object(into);
     if let Value::Object(fields) = &mut whole {
-        merge(fields.entry(key).or_insert(Value::Null), value.clone());
+        let slot = fields.entry(key).or_insert(Value::Null);
+        // A partial object over a whole value (`"accent": "auto"`) lands on the default's.
+        if value.is_object() && !slot.is_object() {
+            *slot = object(&T::default()).get(key).cloned().unwrap_or(Value::Null);
+        }
+        merge(slot, value.clone());
     }
     match serde_json::from_value::<T>(whole) {
         // A number past f32 reads as infinity, which writes as null: only a round trip shows it.
@@ -117,6 +122,7 @@ fn object(data: &impl Serialize) -> Value {
 mod tests {
     use super::*;
     use crate::{
+        accent::Accent,
         color::Oklch,
         knobs::{Mode, Style, Surface},
     };
@@ -169,9 +175,15 @@ mod tests {
 
     #[test]
     fn a_nested_key_keeps_its_siblings() {
-        let accent = knobs(r#"{ "extends": "web", "accent": { "h": 30 } }"#).accent;
-        let before = Knobs::default().accent;
-        assert_eq!((accent.h, accent.l, accent.c), (30., before.l, before.c));
+        let before = Knobs::default().accent_color(None);
+        let hue = |layers: &[&Patch]| {
+            let accent = read(layers).0.accent_color(None);
+            (accent.h, accent.l, accent.c)
+        };
+        assert_eq!(hue(&[&parse(r#"{ "extends": "web", "accent": { "h": 30 } }"#).unwrap()]), (30., before.l, before.c));
+        let (auto, partial) = (parse(r#"{ "extends": "web", "accent": "auto" }"#).unwrap(), parse(r#"{ "accent": { "h": 30 } }"#).unwrap());
+        assert_eq!(read(&[&auto]).0.accent, Accent::AUTO);
+        assert_eq!(hue(&[&auto, &partial]), (30., before.l, before.c));
     }
 
     #[test]

@@ -1,10 +1,11 @@
 //! The theme being edited: `theme.json` as the user wrote it, `LAB_KNOBS` over it for this run. Only the file's patch
-//! is saved, so a key the user never touched keeps following its preset.
+//! is saved, so a key the user never touched keeps following its preset; what the stage's media suggested for
+//! `accent: auto` is kept for the session only.
 
 use std::{fs, path::PathBuf};
 
 use gpui_kit::{App, Global};
-use tweak_theme::{Knobs, Patch, base, changes, extending, parse, read, resolve, stored};
+use tweak_theme::{Accent, Knobs, Oklch, Patch, Picked, base, changes, extending, parse, read, resolve, stored};
 
 use crate::design;
 
@@ -13,6 +14,7 @@ struct Document {
     file: Patch,
     session: Patch,
     knobs: Knobs,
+    picked: Option<Picked>,
 }
 
 impl Global for Document {}
@@ -22,13 +24,31 @@ pub fn open(cx: &mut App) {
     let path = PathBuf::from("theme.json");
     let file = fs::read_to_string(&path).ok().and_then(|json| stored(&json)).unwrap_or_else(base);
     let session = std::env::var("LAB_KNOBS").ok().and_then(|json| parse(&json)).unwrap_or_default();
-    cx.set_global(Document { path, file, session, knobs: Knobs::default() });
+    cx.set_global(Document { path, file, session, knobs: Knobs::default(), picked: None });
     publish(cx);
 }
 
 /// The knobs on screen, file and session together.
 pub fn knobs(cx: &App) -> &Knobs {
     &cx.global::<Document>().knobs
+}
+
+/// The accent drawn, `auto` resolved.
+pub fn accent(cx: &App) -> Oklch {
+    let doc = cx.global::<Document>();
+    doc.knobs.accent_color(doc.picked.as_ref())
+}
+
+/// What the stage's media suggested; redraws only an `auto` accent.
+pub fn suggest(cx: &mut App, picked: Picked) {
+    let doc = cx.global_mut::<Document>();
+    if doc.picked.as_ref() == Some(&picked) {
+        return;
+    }
+    doc.picked = Some(picked);
+    if doc.knobs.accent == Accent::AUTO {
+        publish(cx);
+    }
 }
 
 /// The file as it is saved.
@@ -77,7 +97,7 @@ fn replace(cx: &mut App, file: Patch) {
 fn publish(cx: &mut App) {
     let doc = cx.global::<Document>();
     let (knobs, overrides) = read(&[&doc.file, &doc.session]);
-    design::set(cx, &resolve(&knobs, &overrides));
+    design::set(cx, &resolve(&knobs, &overrides, doc.picked.as_ref()));
     cx.global_mut::<Document>().knobs = knobs;
 }
 

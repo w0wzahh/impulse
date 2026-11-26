@@ -2,16 +2,20 @@
 //! per frame.
 
 use crate::{
+    accent::Picked,
     color::{BLACK, Oklch, Rgba, WHITE},
-    knobs::{CONTRAST, FROST, GROUND, Knobs, LENS, LIFT, Mode, Overrides, Stage, Surface, VEIL},
+    knobs::{BLUR, CONTRAST, FROST, GROUND, Knobs, LENS, LIFT, Mode, Overrides, Stage, Surface, VEIL},
     style::Character,
-    theme::{Backdrop, Blob, Face, Material, Metrics, Palette, Pattern, Shadow, StageLook, Theme, Tone},
+    theme::{Backdrop, Blob, Face, Material, Media, Metrics, Palette, Pattern, Shadow, StageLook, Theme, Tone},
 };
 
-pub fn resolve(knobs: &Knobs, overrides: &Overrides) -> Theme {
+/// `picked`: what the stage's media suggested for `accent: auto`.
+pub fn resolve(knobs: &Knobs, overrides: &Overrides, picked: Option<&Picked>) -> Theme {
     let dark = knobs.mode == Mode::Dark;
     // Opaque: a fill and the ink on it are picked as a pair.
-    let accent = Oklch { a: 1., ..knobs.accent };
+    let accent = Oklch { a: 1., ..knobs.accent_color(picked) };
+    // Live glass over video waits for a measurement: its faces are opaque, the knob kept.
+    let surface = if knobs.stage == Stage::Video { Surface::Flat } else { knobs.surface };
     let opaque = |color: Oklch| Oklch { a: 1., ..color };
     // White on dark, black on light: the overlays that lift or sink a layer, as strong as the contrast asks.
     let over = if dark { WHITE } else { BLACK };
@@ -87,7 +91,7 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides) -> Theme {
     let (veil, pop_veil) = (knobs.veil.clamp(VEIL.0, VEIL.1), knobs.pop_veil.clamp(VEIL.0, VEIL.1));
     let behind = |frost: f32| {
         let blur = frost.clamp(FROST.0, FROST.1);
-        match knobs.surface {
+        match surface {
             Surface::Flat => None,
             Surface::Subtle => (blur > 0.).then_some(Backdrop { blur, saturation: 1., refraction: 0., rim: 0. }),
             Surface::Glass => {
@@ -96,21 +100,21 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides) -> Theme {
         }
     };
     let (backdrop, pop_backdrop) = (behind(knobs.frost), behind(knobs.pop_frost));
-    let (surf, surf_pop): (Rgba, Rgba) = match knobs.surface {
+    let (surf, surf_pop): (Rgba, Rgba) = match surface {
         Surface::Flat => (tone.into(), pop_tone.into()),
         _ => (tone.alpha(veil).into(), pop_tone.alpha(pop_veil).into()),
     };
-    let panel_shadows = match (knobs.surface, dark) {
+    let panel_shadows = match (surface, dark) {
         (Surface::Glass, true) => vec![shadow(0., 8., 24., -8., 0.4)],
         (Surface::Glass, false) => vec![contact, shadow(0., 12., 32., -12., 0.16)],
         _ => resting,
     };
-    if knobs.surface == Surface::Glass {
+    if surface == Surface::Glass {
         palette.stroke_1 = ink(0.06);
     }
     let chrome = backdrop.map(|filter| Backdrop { refraction: 0., rim: 0., ..filter });
     // The fill covers glass's glint as much as the veil does; the outline shows as much.
-    let outline = |stroke: Rgba, veil| match knobs.surface {
+    let outline = |stroke: Rgba, veil| match surface {
         Surface::Glass => Rgba { a: stroke.a * veil, ..stroke },
         _ => stroke,
     };
@@ -136,7 +140,7 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides) -> Theme {
         palette,
         material,
         thumb_shadow: shadow(0., 1., 2., 0., 0.2),
-        stage: stage(knobs.stage, accent, text_1, bg_base, dark, k),
+        stage: stage(knobs, accent, text_1, bg_base, dark, k),
     }
 }
 
@@ -161,11 +165,11 @@ fn shadow(x: f32, y: f32, blur: f32, spread: f32, alpha: f32) -> Shadow {
     Shadow { x, y, blur, spread, color: BLACK.alpha(alpha).into() }
 }
 
-fn stage(stage: Stage, accent: Oklch, text_1: Oklch, base: Oklch, dark: bool, contrast: f32) -> StageLook {
+fn stage(knobs: &Knobs, accent: Oklch, text_1: Oklch, base: Oklch, dark: bool, contrast: f32) -> StageLook {
     let blob = |at, radii, strength: f32| Blob { at, radii, color: accent.alpha(strength).into() };
     let dots = Pattern::Dots { step: 22., color: wash(text_1, 0.08, contrast) };
-    let (pattern, blobs) = match stage {
-        Stage::Plain => (None, vec![]),
+    let (pattern, blobs) = match knobs.stage {
+        Stage::Plain | Stage::Image | Stage::Video => (None, vec![]),
         Stage::Clean => (Some(dots), vec![blob((0.5, 0.), (0.8, 0.6), 0.1)]),
         Stage::Noisy => (
             Some(dots),
@@ -176,13 +180,20 @@ fn stage(stage: Stage, accent: Oklch, text_1: Oklch, base: Oklch, dark: bool, co
             vec![blob((0.5, 0.), (0.8, 0.6), 0.08)],
         ),
     };
-    StageLook { base: base.into(), pattern, blobs }
+    let media = knobs.stage_media().map(|path| Media {
+        path: path.clone(),
+        video: knobs.stage == Stage::Video,
+        blur: knobs.blur.clamp(BLUR.0, BLUR.1),
+        dim: base.alpha(knobs.dim.clamp(0., 1.)).into(),
+    });
+    StageLook { base: base.into(), pattern, blobs, media }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
+        accent::Accent,
         knobs::{Density, Style},
         theme::Radius,
     };
@@ -192,7 +203,7 @@ mod tests {
     }
 
     fn of(knobs: Knobs) -> Theme {
-        resolve(&knobs, &Overrides::default())
+        resolve(&knobs, &Overrides::default(), None)
     }
 
     #[test]
@@ -211,7 +222,7 @@ mod tests {
 
     #[test]
     fn text_on_the_accent_takes_the_higher_contrast() {
-        let fg = |hex| luma(of(Knobs { accent: Oklch::from_hex(hex), ..Knobs::default() }).palette.accent.fg);
+        let fg = |hex| luma(of(Knobs { accent: Accent::Set(Oklch::from_hex(hex)), ..Knobs::default() }).palette.accent.fg);
         assert!(fg(0xC6FF3D) < 0.01, "black on lime");
         assert!(fg(0x3B3FA0) > 0.99, "white on indigo");
     }
@@ -300,7 +311,7 @@ mod tests {
     #[test]
     fn an_override_of_the_page_reaches_every_layer() {
         let page = Oklch::from_hex(0x1A1D19);
-        let theme = resolve(&Knobs { ground: 0.1, ..Knobs::default() }, &Overrides { page: Some(page), ..Overrides::default() });
+        let theme = resolve(&Knobs { ground: 0.1, ..Knobs::default() }, &Overrides { page: Some(page), ..Overrides::default() }, None);
         assert_eq!(theme.stage.base, page.into());
         assert_eq!(theme.palette.neutral.fg, page.into());
         assert!(luma(theme.material.panel.fill) > luma(page.into()), "a panel still rises off it");
@@ -309,7 +320,7 @@ mod tests {
     #[test]
     fn an_override_of_the_text_reaches_lesser_text() {
         let text = Oklch::from_hex(0xF2C94C);
-        let theme = resolve(&Knobs::default(), &Overrides { text: Some(text), ..Overrides::default() });
+        let theme = resolve(&Knobs::default(), &Overrides { text: Some(text), ..Overrides::default() }, None);
         let (shown, lesser) = (Rgba::from(text), theme.palette.text_3);
         assert_eq!((theme.palette.text_1, theme.palette.neutral.base), (shown, shown));
         assert_eq!((lesser.r, lesser.g, lesser.b), (shown.r, shown.g, shown.b));
@@ -319,8 +330,38 @@ mod tests {
     #[test]
     fn an_override_of_a_status_sets_its_tone() {
         let danger = Oklch::from_hex(0xFF2D55);
-        let theme = resolve(&Knobs::default(), &Overrides { danger: Some(danger), ..Overrides::default() });
+        let theme = resolve(&Knobs::default(), &Overrides { danger: Some(danger), ..Overrides::default() }, None);
         assert_eq!(theme.palette.danger.base, danger.into());
         assert_eq!(theme.palette.success.base, of(Knobs::default()).palette.success.base);
+    }
+
+    #[test]
+    fn a_media_stage_is_its_file_under_a_dim() {
+        let media = Some("/art/wall.jpg".into());
+        let stage = of(Knobs { stage: Stage::Image, media: media.clone(), dim: 0.4, ..Knobs::default() }).stage;
+        let shown = stage.media.unwrap();
+        assert_eq!((&*shown.path, shown.video, shown.dim.a), ("/art/wall.jpg", false, 0.4));
+        assert!(stage.pattern.is_none() && stage.blobs.is_empty());
+        assert!(of(Knobs { stage: Stage::Clean, media, ..Knobs::default() }).stage.media.is_none());
+        assert!(of(Knobs { stage: Stage::Image, ..Knobs::default() }).stage.media.is_none());
+    }
+
+    #[test]
+    fn faces_over_video_are_opaque() {
+        let knobs = Knobs { stage: Stage::Video, surface: Surface::Glass, ..Knobs::default() };
+        let panel = of(knobs).material.panel;
+        assert!(panel.backdrop.is_none() && panel.fill.a == 1.);
+    }
+
+    #[test]
+    fn auto_takes_the_accent_of_the_media_on_the_stage() {
+        let red = Oklch::new(0.7, 0.2, 25.);
+        let knobs = Knobs { accent: Accent::AUTO, stage: Stage::Image, media: Some("/a.jpg".into()), ..Knobs::default() };
+        let accent = |media: &str| {
+            let picked = Picked { media: media.into(), accent: Some(red) };
+            resolve(&knobs, &Overrides::default(), Some(&picked)).palette.accent.base
+        };
+        assert_eq!(accent("/a.jpg"), red.into());
+        assert_eq!(accent("/b.jpg"), of(Knobs::default()).palette.accent.base);
     }
 }

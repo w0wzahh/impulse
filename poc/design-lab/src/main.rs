@@ -2,8 +2,7 @@
 //!
 //! `LAB_KNOBS='{"surface":"glass"}'` lays those keys over `theme.json` for the run; with the `shot` feature,
 //! `LAB_SHOT=out.png` saves the first frames to a PNG and quits; `LAB_TWEAKS=1` (the popup open),
-//! `LAB_LIVE=1` (a run on), `LAB_ART=hero.jpg`, `LAB_WALL=wall.jpg` (a picture under everything) and
-//! `LAB_KEYS="tab tab"` (keys typed first) set up a shot.
+//! `LAB_LIVE=1` (a run on), `LAB_ART=hero.jpg` and `LAB_KEYS="tab tab"` (keys typed first) set up a shot.
 
 mod design;
 mod lab;

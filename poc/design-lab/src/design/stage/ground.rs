@@ -1,55 +1,54 @@
-//! The page's background: its color, the accent's soft blobs and a dot or line pattern.
+//! The theme's own stage: its color, the accent's soft blobs and a dot or line pattern.
 
 use std::sync::Arc;
 
-use gpui_kit::{
-    App, Bounds, Corners, Edges, ElementId, Hsla, IntoElement, Pixels, RenderImage, Rgba, Size, Styled, Window, canvas, fill, point, px,
-    size,
-};
+use gpui_kit::{Bounds, Corners, Edges, ElementId, Hsla, Pixels, RenderImage, Rgba, Size, Window, fill, point, px, size};
 use image::{Frame, RgbaImage};
 
-use crate::design::{self as design, Pattern, StageLook, tokens};
+use crate::design::{self as design, Pattern, StageLook};
 
-/// Fills its parent; keeps its picture under `id`.
-pub fn stage(id: impl Into<ElementId>, cx: &App) -> impl IntoElement {
-    let (id, look) = (id.into(), tokens(cx).stage.clone());
-    canvas(
-        |_, _, _| (),
-        move |bounds: Bounds<Pixels>, _, window, _| {
-            paint_ground(id, &look, bounds, window);
-            // One layer orders the whole pattern at once; a pattern quad over the window would shade every pixel.
-            window.paint_layer(bounds, |window| match look.pattern {
-                Some(Pattern::Dots { step, color }) => {
-                    let mut y = bounds.top() + px(step / 2. - 1.);
-                    while y < bounds.bottom() {
-                        let mut x = bounds.left() + px(step / 2. - 1.);
-                        while x < bounds.right() {
-                            window.paint_quad(fill(Bounds::new(point(x, y), size(px(2.), px(2.))), color).corner_radii(px(1.)));
-                            x += px(step);
-                        }
-                        y += px(step);
-                    }
+/// The look over `bounds`; keeps its picture under `id`.
+pub(super) fn paint(id: ElementId, look: &Arc<StageLook<Hsla>>, bounds: Bounds<Pixels>, window: &mut Window) {
+    paint_ground(id, look, bounds, window);
+    // One layer orders the whole pattern at once; a pattern quad over the window would shade every pixel.
+    window.paint_layer(bounds, |window| match look.pattern {
+        Some(Pattern::Dots { step, color }) => {
+            let mut y = bounds.top() + px(step / 2. - 1.);
+            while y < bounds.bottom() {
+                let mut x = bounds.left() + px(step / 2. - 1.);
+                while x < bounds.right() {
+                    window.paint_quad(fill(Bounds::new(point(x, y), size(px(2.), px(2.))), color).corner_radii(px(1.)));
+                    x += px(step);
                 }
-                Some(Pattern::Grid { step, color }) => {
-                    let mut x = bounds.left() + px(step - 1.);
-                    while x < bounds.right() {
-                        window.paint_quad(fill(Bounds::new(point(x, bounds.top()), size(px(1.), bounds.size.height)), color));
-                        x += px(step);
-                    }
-                    let mut y = bounds.top() + px(step - 1.);
-                    while y < bounds.bottom() {
-                        window.paint_quad(fill(Bounds::new(point(bounds.left(), y), size(bounds.size.width, px(1.))), color));
-                        y += px(step);
-                    }
-                }
-                None => {}
-            });
-        },
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full()
+                y += px(step);
+            }
+        }
+        Some(Pattern::Grid { step, color }) => {
+            let mut x = bounds.left() + px(step - 1.);
+            while x < bounds.right() {
+                window.paint_quad(fill(Bounds::new(point(x, bounds.top()), size(px(1.), bounds.size.height)), color));
+                x += px(step);
+            }
+            let mut y = bounds.top() + px(step - 1.);
+            while y < bounds.bottom() {
+                window.paint_quad(fill(Bounds::new(point(bounds.left(), y), size(bounds.size.width, px(1.))), color));
+                y += px(step);
+            }
+        }
+        None => {}
+    });
+}
+
+/// Takes the picture under `id` out of the atlas: the stage shows media.
+pub(super) fn release(id: ElementId, window: &mut Window) {
+    window.with_global_id(id, |id, window| {
+        window.with_element_state(id, |ground: Option<Option<Ground>>, window| {
+            if let Some(stale) = ground.flatten() {
+                let _ = window.drop_image(stale.image);
+            }
+            ((), None::<Ground>)
+        })
+    })
 }
 
 /// The base and its blobs as one coarse picture, drawn again only for a new look or size: a blob as a blurred shadow

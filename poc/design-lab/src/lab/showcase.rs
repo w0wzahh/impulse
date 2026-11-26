@@ -124,7 +124,7 @@ fn header(cx: &Context<Lab>) -> Div {
                 .gap(gap)
                 .child(
                     button("tweaks", "Tweaks", Variant::Ghost, Role::Neutral, Size::Lg, cx)
-                        .on_press(cx.listener(|lab, _, _, cx| lab.toggle_tweaks(cx))),
+                        .on_press(cx.listener(|lab, _, _, cx| lab.show_tweaks(!lab.tweaks, cx))),
                 )
                 .child(button("trainer", "Trainer", Variant::Outline, Role::Neutral, Size::Lg, cx))
                 .child(button("launch", "Launch", Variant::Solid, Role::Accent, Size::Lg, cx)),

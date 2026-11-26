@@ -21,6 +21,7 @@ Done in the PoC:
   from the kit alone; live tweaks, copy and paste of the file.
 - Fork, Metal: see GPUI fork.
 - Per-frame costs: the fork's and the kit's hot paths, cached parts of a view (see Measured).
+- Stage `image` and `video`, `accent: auto` (see Stage).
 
 Next, in order:
 
@@ -28,11 +29,10 @@ Next, in order:
    Done for every control in the lab, the ring drawn over everything (a fork change); the rest is listed in the
    component model.
 2. Motion: postponed; its prerequisite, cached parts, is done.
-3. Stage `image` and `video`.
-4. Tours.
-5. D3D11.
-6. The cut: `tweak-ui`.
-7. Impulse.
+3. Tours.
+4. D3D11, with the video stage's frames from `crates/video`.
+5. The cut: `tweak-ui`.
+6. Impulse.
 
 ## Theme file
 
@@ -56,7 +56,7 @@ far as it is understood. No file, or a broken one, is the base preset.
 
 | Knob | Values | Status |
 | --- | --- | --- |
-| `accent` | `"#RRGGBB"` or OKLCH `l`, `c`, `h`; later `auto`: from the stage image or a game's art | PoC |
+| `accent` | `"#RRGGBB"`, OKLCH `l`, `c`, `h`, or `auto`: from the stage's media; later a game's art | PoC |
 | `mode` | `dark`, `light`, `system` | PoC, no `system` |
 | `contrast` | how strongly text, strokes and washes stand off the page: 1 the web's, 0.8 Impulse's, more for readability | PoC |
 | `ground` | the page's lightness within its mode (OLED black to dim); every layer is a step off it | PoC |
@@ -67,7 +67,8 @@ far as it is understood. No file, or a broken one, is the base preset.
 | `frost` | px of blur behind a translucent face | PoC |
 | `lens` | px glass bends at its edge | PoC |
 | `pop_veil`, `pop_frost` | the same for what opens over the page: menus, popovers, dialogs | PoC |
-| `stage` | `plain`, `clean`, `noisy`, `grid`, `image`, `video`; `animated` for blobs that drift | PoC, no image or video |
+| `stage` | `plain`, `clean`, `noisy`, `grid`, `image`, `video`; `animated` for blobs that drift | PoC, no `animated` |
+| `media`, `blur`, `dim` | an image or video stage's file, px of blur (an image's), the page's color over it | PoC |
 | `density` | `compact`, `comfortable`, `spacious`: paddings and gaps | PoC |
 | `scale` | the whole UI's zoom, controls included | new |
 | `radius` | px of the largest step | PoC |
@@ -174,19 +175,27 @@ Impulse's host maps it to the kit's components, so the kit's props may change an
 - `plain`, `clean`, `noisy`, `grid`: painted from tokens, static. The base and blobs are one coarse picture, made
   on the CPU once per look and size (the shadow shader's math), a texel beyond each edge; the dots or lines are
   quads in one layer, ordered at once.
-- `image`: decoded and blurred once per change into a texture under a dim of the page color, never a live
-  backdrop. `accent: auto` takes the accent from its palette (a 64 px thumbnail, OKLCH clusters).
-- `video`: the kit owns placement, dim and a poster; the app provides the frames. On Windows `crates/video` keeps
-  the decoder and the device's lifetime (NV12 through `paint_surface`). On macOS a producer asks AVFoundation for
-  full-range bi-planar 4:2:0, what Metal's surface path draws, and falls back to the poster on anything else. Paused
-  while the window is hidden; the poster when motion is off.
+- The stage is a view of its own (`Stage`), following the theme. A new file is read off the UI thread and the old
+  one stays until it is; a new blur or a window grown past the texture waits 120 ms to settle, then reads the file
+  again: the decoded file is not kept (memory over CPU).
+- `image`: scaled to cover the window at a texel of a quarter of the blur, blurred once into one texture under a
+  dim of the page color, never a live backdrop; transparency shows black.
+- `accent: auto`: a 64 px thumbnail (a video's first frame), OKLCH hues binned and weighted by chroma, the peak with
+  its neighbors. The stage emits it with its file's path; the theme takes it only while that file is on the stage,
+  and keeps it for the session only.
+- `video`: the kit paces and places the frames (`Frames`) and dims them; the app opens the file (`Player`). On
+  macOS the lab's producer runs AVFoundation's reader on a thread of its own into full-range 4:2:0 IOSurfaces,
+  three frames ahead, looping. On Windows `crates/video` keeps the decoder and the device's lifetime (NV12 through
+  `paint_surface`). Paced only while the window is shown. Until the first frame, or if it cannot play, the base;
+  a file that fails midway stops on its last frame; a still poster comes with motion. A track's rotation is not
+  applied yet: `paint_surface` has none.
 - `animated`: blobs drift, paced at 30 fps; still when motion is off.
 
 GPUI lays out and paints the whole window each frame. A moving stage is a view of its own, a sibling of the cached
 foreground under a cheap root, never inside it: a dirty view dirties its ancestors, and a cached view replays its
 last paint only while none of its own is dirty. The cache saves CPU, not GPU: glass over a moving stage still blurs
-every frame. So over video the faces default to opaque or a scrim; live glass over video comes only after a release
-build measured it at real window sizes and panel counts.
+every frame. So over video the faces resolve as `flat`, the knob kept: glass over media costs about 3 ms of GPU a
+frame (Measured), 30 times a second under video.
 
 ## Tours
 
@@ -283,12 +292,15 @@ controls instead of a refresh.
 - GPU per frame (low clocks, so relative): an empty window 2.6 ms; the grid stage's blobs +2 ms; `subtle` +2.5 ms,
   `glass` +3 ms; an open pop's own frost +3 ms more.
 - Footprint: an empty window 147 MB, of which 117 MB are the window's surfaces and GPU buffers; the Impulse screen
-  +13 MB; a backdrop's textures +20 MB; `LAB_WALL`'s picture +45 MB.
+  +13 MB; a backdrop's textures +20 MB.
 - After the per-frame work, warm: 300 buttons 1.93 -> 1.13 ms; the Impulse screen 1.18 -> 0.92 ms. A hover redraws
   its part: the title bar 0.16 ms, the library 0.25 ms, the pane 0.73 ms, the tweaks popup 0.40 ms; a frame with
   nothing dirty 0.14 ms.
 - The stage: blobs from +2 ms of GPU to none measurable; dots from 0.43 to 0.08 ms of CPU, GPU unchanged. The
   picture costs a 1024 px atlas texture (4 MB) in a window with no image yet.
+- Media stages (GPU at low clocks): an image stage +0.5-0.8 ms over the grid's (its dim is a second full-window
+  layer); glass over it +3.3 ms a frame, `subtle` +2.4 ms. A 720p video at its own 30 fps under the Impulse screen: 0.68 ms of draw a frame (its parts replay;
+  0.31 ms over an empty screen), 9% of a core for the process, decoder included.
 - Next by these: see Later.
 
 ## Later

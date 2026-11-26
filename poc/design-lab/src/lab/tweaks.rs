@@ -1,8 +1,14 @@
 //! The knobs, live, in a popup over the screen: every control here writes one knob through `tweak`.
 
-use gpui_kit::{App, ClipboardItem, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use std::{path::Path, sync::Arc};
 
-use tweak_theme::{ACCENTS, CONTRAST, Choices, FROST, GROUND, Knobs, LENS, LIFT, Oklch, PRESETS, RADIUS, Surface, TEXT, VEIL};
+use gpui_kit::{
+    App, ClipboardItem, Context, Div, IntoElement, ParentElement, PathPromptOptions, SharedString, Styled, div, prelude::*, px,
+};
+
+use tweak_theme::{
+    ACCENTS, Accent, BLUR, CONTRAST, Choices, FROST, GROUND, Knobs, LENS, LIFT, Oklch, PRESETS, RADIUS, Stage, Surface, TEXT, VEIL,
+};
 
 use super::{
     Lab, Screen,
@@ -10,8 +16,10 @@ use super::{
     icons::Icon,
 };
 use crate::design::{
-    Role, hsla, tokens,
-    widgets::{Press, Size, Slider, Variant, button, eyebrow, hint, icon_button, pop, segmented, swatch, title},
+    Role, Text, hsla, tokens,
+    widgets::{
+        Dropdown, MenuEvent, Press, Size, Slider, Variant, button, eyebrow, frame, hint, icon_button, pop, segmented, swatch, text, title,
+    },
 };
 
 /// Under the title bar, over the status bar.
@@ -24,12 +32,8 @@ impl Lab {
         let current = screens.iter().position(|&screen| screen == self.screen).unwrap_or(0);
         let this = cx.weak_entity();
         let header = div().flex().items_center().justify_between().child(title("Tweaks", cx)).child(
-            icon_button("close-tweaks", "Close tweaks", Icon::Close.svg(12., t.color.text_3), 28., cx).on_press(cx.listener(
-                |lab, _, _, cx| {
-                    lab.tweaks = false;
-                    cx.notify();
-                },
-            )),
+            icon_button("close-tweaks", "Close tweaks", Icon::Close.svg(12., t.color.text_3), 28., cx)
+                .on_press(cx.listener(|lab, _, _, cx| lab.show_tweaks(false, cx))),
         );
         // The pick keeps the focus: it stays mounted while the screens swap.
         let screen = segmented("screen", "Screen", ["Impulse", "Kit"], current, move |at, _, cx| {
@@ -54,74 +58,152 @@ impl Lab {
             .overflow_y_scroll()
             .child(header)
             .child(group("SCREEN", cx).child(screen))
-            .children(knobs(cx))
+            .children(self.knobs(cx))
+    }
+
+    /// Every knob's control, in the popup's order.
+    fn knobs(&self, cx: &Context<Self>) -> Vec<Div> {
+        let knobs = document::knobs(cx);
+        // The sliders show the accent drawn; a drag from `auto` sets it.
+        let (auto, accent) = (knobs.accent == Accent::AUTO, document::accent(cx));
+        let picked = (!auto).then(|| accent.hex());
+        let (variant, role) = if auto { (Variant::Soft, Role::Accent) } else { (Variant::Outline, Role::Neutral) };
+        vec![
+            group("PRESET", cx).child(div().flex().gap(px(6.)).children(PRESETS.iter().map(|&(name, _)| {
+                let label = name[..1].to_uppercase() + &name[1..];
+                button(name, label, Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(move |_, _, cx| document::pick(cx, name))
+            }))),
+            group("ACCENT", cx)
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(6.))
+                        .children(ACCENTS.iter().enumerate().map(|(index, &hex)| {
+                            let preset = Oklch::from_hex(hex);
+                            swatch(("accent", index), format!("#{hex:06X}"), hsla(preset.into()), picked == Some(hex), cx)
+                                .on_press(move |_, _, cx| tweak(cx, |knobs| knobs.accent = Accent::Set(preset)))
+                        }))
+                        .child(
+                            button("accent-auto", "Auto", variant, role, Size::Sm, cx)
+                                .on_press(|_, _, cx| tweak(cx, |knobs| knobs.accent = Accent::AUTO)),
+                        ),
+                )
+                .child(range("Lightness", accent.l, (0.3, 0.95), 2, move |k, v| k.accent = Accent::Set(accent.with_l(v)), cx))
+                .child(range("Chroma", accent.c, (0., 0.37), 3, move |k, v| k.accent = Accent::Set(accent.with_c(v)), cx))
+                .child(range("Hue", accent.h, (0., 360.), 0, move |k, v| k.accent = Accent::Set(Oklch { h: v, ..accent }), cx)),
+            group("MODE", cx).child(pick("mode", knobs.mode, |k, v| k.mode = v)),
+            range("Contrast", knobs.contrast, CONTRAST, 2, |k, v| k.contrast = v, cx),
+            range("Ground: the page's lightness", knobs.ground, GROUND, 3, |k, v| k.ground = v, cx),
+            range("Lift: panels off the page", knobs.lift, LIFT, 2, |k, v| k.lift = v, cx),
+            range("Tint: the accent's hue in the greys", knobs.tint, (0., 1.), 2, |k, v| k.tint = v, cx),
+            group("STYLE", cx).child(pick("style", knobs.style, |k, v| k.style = v)),
+            // Translucent faces are tuned to what lies behind them.
+            group("SURFACE", cx)
+                .child(pick("surface", knobs.surface, |k, v| k.surface = v))
+                .when(knobs.surface != Surface::Flat, |group| {
+                    group
+                        .child(range("Veil: its own color over the stage", knobs.veil, VEIL, 2, |k, v| k.veil = v, cx))
+                        .child(range("Frost: the blur behind", knobs.frost, FROST, 0, |k, v| k.frost = v, cx))
+                        .child(range("Pop veil: menus, dialogs", knobs.pop_veil, VEIL, 2, |k, v| k.pop_veil = v, cx))
+                        .child(range("Pop frost", knobs.pop_frost, FROST, 0, |k, v| k.pop_frost = v, cx))
+                })
+                .when(knobs.surface == Surface::Glass, |group| {
+                    group.child(range("Lens: the edge's bend", knobs.lens, LENS, 0, |k, v| k.lens = v, cx))
+                }),
+            group("STAGE", cx)
+                .child(self.stage_menu(knobs.stage, cx))
+                .when(matches!(knobs.stage, Stage::Image | Stage::Video), |group| media(knobs, group, cx)),
+            group("DENSITY", cx).child(pick("density", knobs.density, |k, v| k.density = v)),
+            group("SHAPE", cx).child(range("Radius", knobs.radius, RADIUS, 0, |k, v| k.radius = v, cx)).child(range(
+                "Text",
+                knobs.text,
+                TEXT,
+                1,
+                |k, v| k.text = v,
+                cx,
+            )),
+            group("THEME FILE", cx).child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(6.))
+                    .child(button("copy", "Copy JSON", Variant::Soft, Role::Accent, Size::Sm, cx).on_press(|_, _, cx| {
+                        if let Some(json) = document::json(cx) {
+                            cx.write_to_clipboard(ClipboardItem::new_string(json));
+                        }
+                    }))
+                    .child(button("paste", "Paste", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| {
+                        if let Some(json) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                            document::paste(cx, &json);
+                        }
+                    })),
+            ),
+        ]
+    }
+
+    /// Six options: a segmented row would not fit the popup.
+    fn stage_menu(&self, current: Stage, cx: &Context<Self>) -> Dropdown {
+        let t = tokens(cx);
+        let trigger = |label| {
+            frame(cx)
+                .id("stage-menu")
+                .h(px(30.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(t.u(2.5))
+                .cursor_pointer()
+                .child(text(Text::Field, label, cx))
+                .child(Icon::ChevronDown.svg(11., t.color.text_3))
+        };
+        let at = Stage::ALL.iter().position(|&stage| stage == current).unwrap_or(0);
+        let this = cx.weak_entity();
+        Dropdown::new(trigger, "Stage", Stage::ALL.iter().map(|stage| stage.label()), at, move |event, _, cx| {
+            if let MenuEvent::Pick(at) = event {
+                tweak(cx, |knobs| knobs.stage = Stage::ALL[at]);
+            }
+            this.update(cx, |lab, cx| {
+                lab.stage_menu = matches!(event, MenuEvent::Open(true));
+                cx.notify();
+            })
+            .ok();
+        })
+        .open(self.stage_menu)
+        .width(px(160.))
     }
 }
 
-/// Every knob's control, in the popup's order.
-fn knobs(cx: &App) -> Vec<Div> {
-    let knobs = document::knobs(cx);
-    let (accent, picked) = (knobs.accent, knobs.accent.hex());
-    vec![
-        group("PRESET", cx).child(div().flex().gap(px(6.)).children(PRESETS.iter().map(|&(name, _)| {
-            let label = name[..1].to_uppercase() + &name[1..];
-            button(name, label, Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(move |_, _, cx| document::pick(cx, name))
-        }))),
-        group("ACCENT", cx)
-            .child(div().flex().flex_wrap().gap(px(6.)).children(ACCENTS.iter().enumerate().map(|(index, &hex)| {
-                let preset = Oklch::from_hex(hex);
-                swatch(("accent", index), format!("#{hex:06X}"), hsla(preset.into()), picked == hex, cx)
-                    .on_press(move |_, _, cx| tweak(cx, |knobs| knobs.accent = preset))
-            })))
-            .child(range("Lightness", accent.l, (0.3, 0.95), 2, |k, v| k.accent.l = v, cx))
-            .child(range("Chroma", accent.c, (0., 0.37), 3, |k, v| k.accent.c = v, cx))
-            .child(range("Hue", accent.h, (0., 360.), 0, |k, v| k.accent.h = v, cx)),
-        group("MODE", cx).child(pick("mode", knobs.mode, |k, v| k.mode = v)),
-        range("Contrast", knobs.contrast, CONTRAST, 2, |k, v| k.contrast = v, cx),
-        range("Ground: the page's lightness", knobs.ground, GROUND, 3, |k, v| k.ground = v, cx),
-        range("Lift: panels off the page", knobs.lift, LIFT, 2, |k, v| k.lift = v, cx),
-        range("Tint: the accent's hue in the greys", knobs.tint, (0., 1.), 2, |k, v| k.tint = v, cx),
-        group("STYLE", cx).child(pick("style", knobs.style, |k, v| k.style = v)),
-        // Translucent faces are tuned to what lies behind them.
-        group("SURFACE", cx)
-            .child(pick("surface", knobs.surface, |k, v| k.surface = v))
-            .when(knobs.surface != Surface::Flat, |group| {
-                group
-                    .child(range("Veil: its own color over the stage", knobs.veil, VEIL, 2, |k, v| k.veil = v, cx))
-                    .child(range("Frost: the blur behind", knobs.frost, FROST, 0, |k, v| k.frost = v, cx))
-                    .child(range("Pop veil: menus, dialogs", knobs.pop_veil, VEIL, 2, |k, v| k.pop_veil = v, cx))
-                    .child(range("Pop frost", knobs.pop_frost, FROST, 0, |k, v| k.pop_frost = v, cx))
-            })
-            .when(knobs.surface == Surface::Glass, |group| {
-                group.child(range("Lens: the edge's bend", knobs.lens, LENS, 0, |k, v| k.lens = v, cx))
-            }),
-        group("STAGE", cx).child(pick("stage", knobs.stage, |k, v| k.stage = v)),
-        group("DENSITY", cx).child(pick("density", knobs.density, |k, v| k.density = v)),
-        group("SHAPE", cx).child(range("Radius", knobs.radius, RADIUS, 0, |k, v| k.radius = v, cx)).child(range(
-            "Text",
-            knobs.text,
-            TEXT,
-            1,
-            |k, v| k.text = v,
-            cx,
-        )),
-        group("THEME FILE", cx).child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(px(6.))
-                .child(button("copy", "Copy JSON", Variant::Soft, Role::Accent, Size::Sm, cx).on_press(|_, _, cx| {
-                    if let Some(json) = document::json(cx) {
-                        cx.write_to_clipboard(ClipboardItem::new_string(json));
-                    }
-                }))
-                .child(button("paste", "Paste", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| {
-                    if let Some(json) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                        document::paste(cx, &json);
-                    }
-                })),
-        ),
-    ]
+/// An image or video stage's file, blur and dim.
+fn media(knobs: &Knobs, group: Div, cx: &App) -> Div {
+    let name = knobs.media.as_deref().and_then(|path| Path::new(path).file_name()).map(|name| name.to_string_lossy().into_owned());
+    let file = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(6.))
+        .child(hint(name.unwrap_or_else(|| "No file".into()), cx).min_w_0().truncate())
+        .child(button("media", "Choose file", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| choose(cx)));
+    let video = knobs.stage == Stage::Video;
+    group
+        .child(file)
+        .when(!video, |group| group.child(range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx)))
+        .child(range("Dim: the page's color over it", knobs.dim, (0., 1.), 2, |k, v| k.dim = v, cx))
+        .when(video && knobs.surface != Surface::Flat, |group| group.child(hint("Over video the faces stay opaque.", cx)))
+}
+
+/// The stage's file, from the system's picker.
+fn choose(cx: &mut App) {
+    let chosen = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
+    cx.spawn(async move |cx| {
+        let Ok(Ok(Some(paths))) = chosen.await else { return };
+        if let Some(path) = paths.first().and_then(|path| path.to_str()) {
+            let path: Arc<str> = path.into();
+            cx.update(|cx| tweak(cx, |knobs| knobs.media = Some(path)));
+        }
+    })
+    .detach();
 }
 
 fn group(name: &'static str, cx: &App) -> Div {
@@ -133,7 +215,7 @@ fn pick<T: Choices>(id: &'static str, current: T, set: fn(&mut Knobs, T)) -> imp
     segmented(id, id, T::ALL.iter().map(|option| option.label()), at, move |at, _, cx| tweak(cx, |knobs| set(knobs, T::ALL[at])))
 }
 
-fn range(name: &'static str, value: f32, bounds: (f32, f32), decimals: usize, set: fn(&mut Knobs, f32), cx: &App) -> Div {
+fn range(name: &'static str, value: f32, bounds: (f32, f32), decimals: usize, set: impl Fn(&mut Knobs, f32) + 'static, cx: &App) -> Div {
     let shown = SharedString::from(format!("{value:.decimals$}"));
     div()
         .flex()

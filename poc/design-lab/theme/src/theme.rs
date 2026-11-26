@@ -153,11 +153,22 @@ pub enum Pattern<C = Rgba> {
     Grid { step: f32, color: C },
 }
 
+/// An image or video on the stage, under `dim`, the page's color.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Media<C = Rgba> {
+    pub path: Arc<str>,
+    pub video: bool,
+    /// px, an image's only.
+    pub blur: f32,
+    pub dim: C,
+}
+
 #[derive(Clone, Debug)]
 pub struct StageLook<C = Rgba> {
     pub base: C,
     pub pattern: Option<Pattern<C>>,
     pub blobs: Vec<Blob<C>>,
+    pub media: Option<Media<C>>,
 }
 
 impl<C: Copy> StageLook<C> {
@@ -169,6 +180,12 @@ impl<C: Copy> StageLook<C> {
                 Pattern::Grid { step, color } => Pattern::Grid { step, color: f(color) },
             }),
             blobs: self.blobs.iter().map(|blob| Blob { at: blob.at, radii: blob.radii, color: f(blob.color) }).collect(),
+            media: self.media.as_ref().map(|media| Media {
+                path: media.path.clone(),
+                video: media.video,
+                blur: media.blur,
+                dim: f(media.dim),
+            }),
         }
     }
 }
