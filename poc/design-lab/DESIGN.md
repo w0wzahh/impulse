@@ -44,8 +44,10 @@ patch the user wrote, never the resolved result: a value left out keeps followin
 | `style` | `soft` (the web), `hud` (Impulse): the widgets' character | PoC |
 | `motion` | `none`, `reduced`, `full` | new |
 
-`style` resolves to a struct (`Character`: capitals, tracking, mono metadata, a filled or washed pick, pills or
-squares). A later file may set its fields one by one; the enum stays the easy way.
+`style` resolves to a struct (`Character`): the text roles' table, the controls' heights and captions by size, a
+filled or washed pick, pills or squares, ticks for a stepped slider, a featured panel's brackets. Only `style` is in
+the file for now: a field becomes patchable once it is independent of the others (a filled pick should not also
+decide the switch's shape).
 
 ## Tokens
 
@@ -56,10 +58,16 @@ Resolution runs on a change only, in three steps, before any adapter reads the r
 3. Everything derived from roles: tones (hover, soft, ink), faces (fill, sheen, stroke, shadows, backdrop), the
    stage. An override therefore reaches every face that draws it.
 
-- Widgets read tokens, never knobs or literals; control heights follow `scale`, paddings and gaps `density`.
-- Text roles (eyebrow, title, label, body, hint, figure, mono) are tokens: family, size, weight, case, tracking.
-- Readability is checked after overrides, for each text role on each material it is allowed on. Text over media
-  (an image or video stage) needs an opaque face or a scrim of bounded alpha: no check can know a video's pixels.
+- Widgets read tokens, never knobs or literals; control heights follow `style` and `scale`, paddings and gaps
+  `density`.
+- Text roles are tokens, one table per style (PoC): eyebrow, meta, tag, field, hint, body, name, label, heading,
+  title, display, figure; each a family (sans or mono), size, weight, case and tracking. A style names its sizes at
+  its own body (HUD 14, soft 15) and `text` scales them all. A field takes a role's family and size only: the caret
+  follows no case or tracking.
+- Readability is checked after overrides, on the pairs of paint the kit draws (a role's text on each material it is
+  allowed on, a variant's caption on its fill, hover included); a caller who repaints owns the contrast. Text over
+  media (an image or video stage) needs an opaque face or a scrim of bounded alpha: no check can know a video's
+  pixels.
 - The theme crate knows no GPUI: its own color and size types, converted once in the adapter. Tests run without a
   window, and the same crate can emit the web's `theme.css`: one source for both.
 - One snapshot is published per change; a theme change snaps. Scoped tokens, later: a subtree with its own accent
@@ -81,8 +89,10 @@ sends commands back, nothing else.
 A stateful component takes a stable id from its caller, and keeps its inner state (hover, transition) under that id,
 never under its type name or position: two rows of one list must not share or swap state when reordered.
 
-Variants are enums (`Variant`, `Role`, `Size`). Text editing, scrolling, tooltips and virtual lists come from
-gpui-component, painted from the same tokens; the kit owns what is visible.
+Variants are enums (`Variant`, `Role`, `Size`). Options are data the caller gives (a segmented control's labels and
+the picked index), never a trait of the theme's knobs. Text editing, scrolling, tooltips and virtual lists come from
+gpui-component, painted from the same tokens (its theme is set from them on each change); the kit owns what is
+visible. Glyphs are the app's assets: a kit widget takes an svg path or a made `Svg`.
 
 ### Plugin UI
 
@@ -173,9 +183,19 @@ Each change stays small and is listed in `vendor/README.md`; a new release is co
   `[patch.crates-io]` lines.
 - `lab`: this PoC as the kit's gallery: every component under every preset, a screenshot per preset in the tests.
 
+Shortcuts of the PoC that go before the cut:
+
+- The lab edits and saves the resolved knobs, not the user's patch: a value equal to its preset loses its
+  inheritance. The patch is kept apart from the snapshot; copy, paste and save use the patch.
+- Overrides need a small source value (page, text, accent, status colors) that the palette, faces and stage derive
+  from: the palette is output, and resolving the faces changes it.
+- `Face` and `Knobs` hold GPUI types (a background with the sheen folded in, `SharedString`). The theme crate keeps
+  plain data (fill and sheen apart); the adapter builds GPUI's once per change. Text roles already are plain data.
+
 ## Impulse
 
-1. Preset `impulse` here matches today's look.
+1. Preset `impulse` here matches today's look. The lab draws Impulse's main window (`shell`'s layout, sizes and
+   texts, fake data) from the kit alone, to compare with the app; its gear opens the tweaks.
 2. The kit is cut out; D3D11 draws backdrops and outer shadows, since Impulse ships on Windows.
 3. `shell`: about 350 color constants in about 40 files become tokens; `ui/widgets` sit on the kit's components;
    `tracked()` and `to_uppercase()` become text roles.

@@ -1,7 +1,8 @@
 //! A lab for the design engine: a sample screen and the knobs that restyle it live.
 //!
 //! `LAB_KNOBS='{"surface":"glass"}'` starts with those knobs over the saved ones; with the `shot` feature,
-//! `LAB_SHOT=out.png` saves the first frames to a PNG and quits.
+//! `LAB_SHOT=out.png` saves the first frames to a PNG and quits; `LAB_TWEAKS=1` (the popup open),
+//! `LAB_LIVE=1` (a run on) and `LAB_ART=hero.jpg` set up a shot.
 
 mod design;
 mod lab;
@@ -11,15 +12,16 @@ use std::borrow::Cow;
 use gpui_kit::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 
 fn main() {
-    gpui_kit::application().run(|cx: &mut App| {
+    gpui_kit::application().with_assets(lab::icons::Assets).run(|cx: &mut App| {
         gpui_kit::init(cx);
         load_fonts(cx);
+        lab::bind_keys(cx);
         let file = lab::ThemeFile::beside_cwd();
         design::set(cx, file.load());
         cx.set_global(file);
-        let bounds = Bounds::centered(None, size(px(1360.), px(860.)), cx);
+        let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
         let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
-        let (window, _) = gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| lab::Lab::default())).expect("window opens");
+        let (window, _) = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| lab::Lab::new(window, cx))).expect("window opens");
         #[cfg(feature = "shot")]
         if let Some(path) = std::env::var_os("LAB_SHOT") {
             lab::shoot(window, path.into(), cx);

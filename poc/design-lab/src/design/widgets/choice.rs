@@ -1,32 +1,38 @@
 use std::rc::Rc;
 
-use gpui_kit::{App, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, Window, div, prelude::*, px};
+use gpui_kit::{App, Div, ElementId, Hsla, SharedString, Stateful, Window, div, prelude::*, px};
 
-use super::text::{meta_font, voiced};
-use crate::design::{Radius, Tokens, knobs::Choices, tokens};
+use super::text::styled;
+use crate::design::{Radius, Text, Tokens, tokens};
 
-/// One of a knob's options. Soft: the current one in the accent's wash, in a well (the web's `ToggleGroup`).
+/// One of a few options. Soft: the current one in the accent's wash, in a well (the web's `ToggleGroup`).
 /// Solid: filled with the accent, in a hairline frame (Impulse's).
-pub fn segmented<T: Choices>(id: &'static str, current: T, on_pick: impl Fn(T, &mut Window, &mut App) + 'static, cx: &App) -> Div {
+pub fn segmented(
+    id: &'static str,
+    options: impl IntoIterator<Item = impl Into<SharedString>>,
+    current: usize,
+    on_pick: impl Fn(usize, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Div {
     let t = tokens(cx);
     let c = t.color;
     let solid = t.character.solid_pick;
     let on_pick = Rc::new(on_pick);
-    let track = div().flex().rounded(t.radius(Radius::Base)).map(|track| match solid {
+    let track = div().flex().h(px(t.character.compact)).rounded(t.radius(Radius::Base)).map(|track| match solid {
         true => track.border_1().border_color(c.stroke_2),
         // The hover wash reads on every surface.
         false => track.p(px(3.)).gap(px(2.)).bg(c.hover),
     });
-    track.children(T::ALL.iter().enumerate().map(|(index, &option)| {
+    track.children(options.into_iter().enumerate().map(|(index, option)| {
         let on_pick = on_pick.clone();
-        let lit = (option == current).then_some(if solid { (c.accent.base, c.accent.fg) } else { (c.accent.soft, c.accent.ink) });
-        cell(option.label(), lit, t)
+        let lit = (index == current).then_some(if solid { (c.accent.base, c.accent.fg) } else { (c.accent.soft, c.accent.ink) });
+        cell(option, lit, t)
             .id((id, index))
             .flex_1()
-            .h(px(28.))
+            .h_full()
             .cursor_pointer()
             .when(lit.is_none(), |cell| cell.hover(move |style| style.text_color(c.text_1)))
-            .on_click(move |_, window, cx| on_pick(option, window, cx))
+            .on_click(move |_, window, cx| on_pick(index, window, cx))
     }))
 }
 
@@ -41,7 +47,7 @@ pub fn switch(id: impl Into<ElementId>, on: bool, cx: &App) -> Stateful<Div> {
             .id(id)
             .flex()
             .flex_none()
-            .h(px(24.))
+            .h(px(t.character.compact))
             .border_1()
             .border_color(c.stroke_2)
             .rounded(t.radius(Radius::Sm))
@@ -81,20 +87,15 @@ pub fn swatch(id: impl Into<ElementId>, color: impl Into<Hsla>, picked: bool, cx
 
 /// An option's box: `lit` is its fill and ink, else it is muted.
 fn cell(text: impl Into<SharedString>, lit: Option<(Hsla, Hsla)>, t: &Tokens) -> Div {
-    let mono = t.character.mono_meta;
-    div()
+    styled(div(), Text::Tag, t)
         .flex()
         .justify_center()
         .items_center()
         .px(t.u(3.))
         .rounded(t.radius(Radius::Sm))
-        .text_size(t.text(if mono { 11.5 } else { 12.5 }))
-        .font_weight(if mono { FontWeight::BOLD } else { FontWeight::MEDIUM })
-        .map(|cell| meta_font(cell, t))
         .map(|cell| match lit {
             Some((fill, ink)) => cell.bg(fill).text_color(ink),
             None => cell.text_color(t.color.text_2),
         })
-        .map(|cell| voiced(cell, t))
         .child(text.into())
 }

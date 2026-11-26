@@ -2,6 +2,14 @@ use gpui_kit::{App, Bounds, BoxShadow, Corners, Div, IntoElement, Styled, canvas
 
 use crate::design::{Face, Pattern, Radius, tokens};
 
+/// The side of a bar that meets the content.
+#[derive(Clone, Copy, Debug)]
+pub enum Edge {
+    Top,
+    Right,
+    Bottom,
+}
+
 /// A card or panel on the stage.
 pub fn panel(cx: &App) -> Div {
     let t = tokens(cx);
@@ -12,6 +20,38 @@ pub fn panel(cx: &App) -> Div {
 pub fn pop(cx: &App) -> Div {
     let t = tokens(cx);
     face(&t.material.pop).rounded(t.radius(Radius::Lg))
+}
+
+/// The window's chrome: a title bar, a sidebar, a status bar; a hairline on its `edge`.
+pub fn bar(edge: Edge, cx: &App) -> Div {
+    let face = &tokens(cx).material.bar;
+    let bar = div().bg(face.fill).border_color(face.stroke).when_some(face.backdrop, |bar, filter| bar.backdrop_filter(filter));
+    match edge {
+        Edge::Top => bar.border_t_1(),
+        Edge::Right => bar.border_r_1(),
+        Edge::Bottom => bar.border_b_1(),
+    }
+}
+
+/// Sunk under its surface: a field, a search box.
+pub fn well(cx: &App) -> Div {
+    let t = tokens(cx);
+    div().rounded(t.radius(Radius::Base)).bg(t.color.well).border_1().border_color(t.color.stroke_2)
+}
+
+/// Accent corners over a featured panel, which must be `relative`; none unless the style asks.
+pub fn brackets(cx: &App) -> Vec<Div> {
+    let t = tokens(cx);
+    if !t.character.brackets {
+        return Vec::new();
+    }
+    let bracket = || div().absolute().size(px(10.)).border_color(t.color.accent.base);
+    vec![
+        bracket().left(px(-1.)).top(px(-1.)).border_l_2().border_t_2(),
+        bracket().right(px(-1.)).top(px(-1.)).border_r_2().border_t_2(),
+        bracket().left(px(-1.)).bottom(px(-1.)).border_l_2().border_b_2(),
+        bracket().right(px(-1.)).bottom(px(-1.)).border_r_2().border_b_2(),
+    ]
 }
 
 fn face(face: &Face) -> Div {

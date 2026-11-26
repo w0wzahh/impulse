@@ -1,9 +1,7 @@
-use gpui_kit::{
-    App, BoxShadow, Div, ElementId, FontWeight, InteractiveElement, ParentElement, SharedString, Stateful, Styled, div, prelude::*, px,
-};
+use gpui_kit::{App, BoxShadow, Div, ElementId, InteractiveElement, ParentElement, SharedString, Stateful, Styled, div, px};
 
-use super::text::voiced;
-use crate::design::{Radius, Role, tokens};
+use super::text::styled;
+use crate::design::{Radius, Role, Text, tokens};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
@@ -13,7 +11,7 @@ pub enum Variant {
     Ghost,
 }
 
-/// Heights are fixed: density moves paddings and gaps, never a control's size.
+/// Heights follow the style, never density.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Size {
     Sm,
@@ -21,7 +19,7 @@ pub enum Size {
     Lg,
 }
 
-/// The caller adds the click.
+/// A button with a caption; the caller adds the click.
 pub fn button(
     id: impl Into<ElementId>,
     text: impl Into<SharedString>,
@@ -30,32 +28,31 @@ pub fn button(
     size: Size,
     cx: &App,
 ) -> Stateful<Div> {
+    pressable(id, variant, role, size, cx).child(text.into())
+}
+
+/// A button's face and caption style with no content: the caller adds icons, text and the click.
+pub fn pressable(id: impl Into<ElementId>, variant: Variant, role: Role, size: Size, cx: &App) -> Stateful<Div> {
     let t = tokens(cx);
     let c = &t.color;
     let tone = c.tone(role);
     let neutral = role == Role::Neutral;
-    let (height, pad, text_step) = match size {
-        Size::Sm => (32., 12., 13.),
-        Size::Md => (34., 12., 13.),
-        Size::Lg => (36., 16., 13.5),
-    };
+    let control = t.character.controls[size as usize];
     let ring = |color| BoxShadow::new(px(0.), px(0.), color).spread_radius(px(1.)).inset();
-    let base = div()
+    let base = styled(div(), Text::Label, t)
         .id(id)
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .h(px(height))
-        .px(px(pad))
+        .gap(t.u(2.5))
+        .h(px(control.height))
+        .px(px(if size == Size::Lg { 16. } else { 12. }))
         .rounded(t.radius(Radius::Base))
-        .text_size(t.text(text_step))
-        .font_weight(if t.character.caps { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-        .cursor_pointer()
-        .map(|base| voiced(base, t))
-        .child(text.into());
+        .text_size(t.text(control.text))
+        .cursor_pointer();
     match variant {
-        Variant::Solid => base.bg(tone.base).text_color(tone.fg).font_weight(FontWeight::SEMIBOLD).hover(move |style| style.bg(tone.hover)),
+        Variant::Solid => base.bg(tone.base).text_color(tone.fg).hover(move |style| style.bg(tone.hover)),
         Variant::Soft => base.bg(tone.soft).text_color(tone.ink).hover(move |style| style.bg(tone.soft_hover)),
         Variant::Outline => {
             let text = if neutral { c.text_2 } else { tone.ink };

@@ -5,7 +5,7 @@ use gpui_kit::{App, Context, Div, FontWeight, IntoElement, ParentElement, Styled
 use super::Lab;
 use crate::design::{
     Radius, Role, tokens,
-    widgets::{Size, Variant, badge, button, eyebrow, figure, hint, label, panel, pop, switch, title},
+    widgets::{Size, Variant, badge, button, eyebrow, figure, hint, name, panel, pop, switch, title},
 };
 
 const GAMES: [(&str, &str); 6] = [
@@ -30,7 +30,7 @@ const TOGGLES: [(&str, &str); 3] = [
 ];
 
 impl Lab {
-    pub(super) fn showcase(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn showcase(&self, cx: &Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
         let gap = t.u(4.);
         div().flex_1().min_w_0().flex().gap(gap).p(gap).child(self.sidebar(cx)).child(
@@ -47,7 +47,7 @@ impl Lab {
         )
     }
 
-    fn sidebar(&self, cx: &mut Context<Self>) -> Div {
+    fn sidebar(&self, cx: &Context<Self>) -> Div {
         let t = tokens(cx);
         let c = t.color;
         panel(cx)
@@ -87,14 +87,14 @@ impl Lab {
             }))
     }
 
-    fn controls(&self, cx: &mut Context<Self>) -> Div {
+    fn controls(&self, cx: &Context<Self>) -> Div {
         let t = tokens(cx);
-        card("SETTINGS", cx).children(TOGGLES.iter().enumerate().map(|(index, &(name, about))| {
+        card("SETTINGS", cx).children(TOGGLES.iter().enumerate().map(|(index, &(title, about))| {
             div()
                 .flex()
                 .items_center()
                 .gap(t.u(4.))
-                .child(div().flex_1().flex().flex_col().gap(px(2.)).child(label(name, cx)).child(hint(about, cx)))
+                .child(div().flex_1().flex().flex_col().gap(px(2.)).child(name(title, cx)).child(hint(about, cx)))
                 .child(switch(("toggle", index), self.toggles[index], cx).on_click(cx.listener(move |lab, _, _, cx| {
                     lab.toggles[index] = !lab.toggles[index];
                     cx.notify();
@@ -122,7 +122,10 @@ fn header(cx: &Context<Lab>) -> Div {
             div()
                 .flex()
                 .gap(gap)
-                .child(button("more", "More", Variant::Ghost, Role::Neutral, Size::Lg, cx))
+                .child(
+                    button("tweaks", "Tweaks", Variant::Ghost, Role::Neutral, Size::Lg, cx)
+                        .on_click(cx.listener(|lab, _, _, cx| lab.toggle_tweaks(cx))),
+                )
                 .child(button("trainer", "Trainer", Variant::Outline, Role::Neutral, Size::Lg, cx))
                 .child(button("launch", "Launch", Variant::Solid, Role::Accent, Size::Lg, cx)),
         )

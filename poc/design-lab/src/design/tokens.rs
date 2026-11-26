@@ -8,7 +8,8 @@ use gpui_kit::{
 
 use super::{
     color::{BLACK, Oklch, WHITE, over},
-    knobs::{CONTRAST, GROUND, Knobs, LIFT, Mode, Stage, Style, Surface},
+    knobs::{CONTRAST, GROUND, Knobs, LIFT, Mode, Stage, Surface},
+    style::{Character, Type},
 };
 
 /// A color role of a control: its fill, the fill on hover, the text on the fill, the text on the page, a wash, an outline.
@@ -43,13 +44,19 @@ pub struct Palette {
     pub info: Tone,
     pub surf: Hsla,
     pub surf_pop: Hsla,
+    /// Under the page: fields, the status bar.
+    pub well: Hsla,
     pub text_1: Hsla,
     pub text_2: Hsla,
     pub text_3: Hsla,
+    /// Disabled text, separators.
+    pub text_4: Hsla,
     pub stroke_1: Hsla,
     pub stroke_2: Hsla,
     pub stroke_3: Hsla,
     pub hover: Hsla,
+    /// A selected row.
+    pub selected: Hsla,
     /// A switch's or slider's knob.
     pub thumb: Hsla,
 }
@@ -80,6 +87,8 @@ pub struct Face {
 pub struct Material {
     pub panel: Face,
     pub pop: Face,
+    /// The window's chrome: title bar, sidebar; the page's own color over the stage.
+    pub bar: Face,
 }
 
 #[derive(Clone, Debug)]
@@ -118,20 +127,6 @@ pub enum Radius {
     Full,
 }
 
-/// The widgets' character: `style` resolved.
-#[derive(Clone, Copy, Debug)]
-pub struct Character {
-    /// Titles, labels, buttons and options in capitals, spaced by `tracking` ems.
-    pub caps: bool,
-    pub tracking: f32,
-    /// Badges, options and figures in the mono font.
-    pub mono_meta: bool,
-    /// The current option filled with the accent, not washed in it; a switch is an off-on pair.
-    pub solid_pick: bool,
-    /// Badges are pills, else they take the radius.
-    pub pills: bool,
-}
-
 #[derive(Clone, Debug)]
 pub struct Tokens {
     pub knobs: Knobs,
@@ -152,14 +147,18 @@ impl Tokens {
         &self.knobs.mono
     }
 
+    pub fn family(&self, face: Type) -> &SharedString {
+        if face.mono { self.mono() } else { self.font() }
+    }
+
     /// `n` density units: paddings and gaps.
     pub fn u(&self, n: f32) -> Pixels {
         px(n * self.knobs.density.unit())
     }
 
-    /// A text step named by its size at the default 15 px body.
+    /// A text step named by its size at the style's body.
     pub fn text(&self, step: f32) -> Pixels {
-        px(step / 15. * self.knobs.text)
+        px(step / self.character.body * self.knobs.text)
     }
 
     pub fn radius(&self, step: Radius) -> Pixels {
@@ -228,13 +227,16 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         info: status(if dark { Oklch::new(0.74, 0.14, 235.) } else { Oklch::new(0.58, 0.19, 250.) }, 0.16, k),
         surf: step(lift * rise).into(),
         surf_pop: step(rise).into(),
+        well: step(if dark { -0.024 } else { -0.025 }).into(),
         text_1: text_1.into(),
         text_2: ink(if dark { 0.72 } else { 0.66 }),
         text_3: ink(if dark { 0.5 } else { 0.54 }),
+        text_4: ink(if dark { 0.3 } else { 0.32 }),
         stroke_1: ink(0.08),
         stroke_2: ink(if dark { 0.15 } else { 0.14 }),
         stroke_3: ink(0.22),
         hover: ink(if dark { 0.07 } else { 0.045 }),
+        selected: ink(if dark { 0.1 } else { 0.07 }),
         thumb: WHITE.into(),
     };
     // Depth: light panels lift off the page instead of resting on a hairline; glass floats.
@@ -271,13 +273,15 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         }
     };
     let elevation = Elevation { pop: shadow(0., 16., 40., -12., 0.45), thumb: shadow(0., 1., 2., 0., 0.2) };
+    // Glass chrome shows the stage through a blur.
+    let glass = knobs.surface == Surface::Glass;
     let material = Material {
         panel: face(color.surf, color.stroke_1, backdrop, sheen, panel_shadows),
         pop: face(color.surf_pop, color.stroke_2, pop_backdrop, sheen, vec![elevation.pop.clone()]),
+        bar: face(bg_base.alpha(if glass { 0.55 } else { 0.88 }).into(), color.stroke_1, glass.then(|| blur(24.)).flatten(), None, vec![]),
     };
     let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark, k));
-    let hud = knobs.style == Style::Hud;
-    let character = Character { caps: hud, tracking: if hud { 0.08 } else { 0. }, mono_meta: hud, solid_pick: hud, pills: !hud };
+    let character = Character::of(knobs.style);
     Tokens { knobs, character, color, material, elevation, stage }
 }
 
@@ -334,7 +338,7 @@ mod tests {
     use gpui_kit::Rgba;
 
     use super::*;
-    use crate::design::knobs::Density;
+    use crate::design::knobs::{Density, Style};
 
     fn luma(color: Hsla) -> f32 {
         let Rgba { r, g, b, .. } = color.into();
@@ -396,6 +400,13 @@ mod tests {
         assert!(luma(darker.stage.base) < luma(base.stage.base));
         assert!(luma(darker.color.surf) < luma(base.color.surf));
         assert!((luma(flat.color.surf) - luma(flat.stage.base)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_style_names_its_text_steps_at_its_own_body() {
+        let hud = resolve(Knobs { style: Style::Hud, text: 14., ..Knobs::default() });
+        assert_eq!(hud.text(10.5), px(10.5));
+        assert_eq!(resolve(Knobs::default()).text(15.), px(15.));
     }
 
     #[test]

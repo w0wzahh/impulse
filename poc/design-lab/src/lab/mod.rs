@@ -1,33 +1,87 @@
-//! The lab window: the stage, a sample screen and the tweaks panel, all drawn with `design`.
+//! The lab window: the stage, a screen (Impulse's window or the kit's gallery) and the tweaks in a popup over it,
+//! all drawn with `design`.
 
+pub mod icons;
+mod impulse;
 mod showcase;
 mod tweaks;
 
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, rc::Rc};
 
-use gpui_kit::{App, Context, Global, IntoElement, ParentElement, Render, Styled, Window, div};
+use gpui_kit::{App, AppContext, Context, Entity, FocusHandle, Global, IntoElement, KeyBinding, Render, Window, actions, div, prelude::*};
 use serde_json::{Map, Value};
 
-use crate::design::{self, Knobs, tokens, widgets::stage};
+use crate::design::{
+    self, Knobs, Text, tokens,
+    widgets::{stage, styled},
+};
+use impulse::ImpulseScreen;
 
-/// The sample screen's own state: what a real app would keep.
-#[derive(Default)]
+actions!(lab, [ToggleTweaks, CloseTweaks]);
+
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Lab")), KeyBinding::new("escape", CloseTweaks, Some("Lab"))]);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Screen {
+    Impulse,
+    Kit,
+}
+
 pub struct Lab {
+    screen: Screen,
+    /// The tweaks popup is open.
+    tweaks: bool,
+    focus: FocusHandle,
+    impulse: Entity<ImpulseScreen>,
+    // The gallery's sample state: what a real app would keep.
     picked_row: usize,
     toggles: [bool; 3],
+}
+
+impl Lab {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let lab = cx.weak_entity();
+        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| drop(lab.update(cx, |lab, cx| lab.toggle_tweaks(cx))));
+        let impulse = cx.new(|cx| ImpulseScreen::new(toggle, window, cx));
+        // Keys reach the lab's actions only through a focused element.
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        let tweaks = std::env::var_os("LAB_TWEAKS").is_some();
+        Self { screen: Screen::Impulse, tweaks, focus, impulse, picked_row: 0, toggles: [true, false, true] }
+    }
+
+    fn toggle_tweaks(&mut self, cx: &mut Context<Self>) {
+        self.tweaks = !self.tweaks;
+        if self.tweaks {
+            self.impulse.update(cx, |screen, cx| screen.close_menu(cx));
+        }
+        cx.notify();
+    }
 }
 
 impl Render for Lab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
-        div()
+        let screen = match self.screen {
+            Screen::Impulse => self.impulse.clone().into_any_element(),
+            Screen::Kit => self.showcase(cx).into_any_element(),
+        };
+        styled(div(), Text::Body, t)
+            .track_focus(&self.focus)
+            .key_context("Lab")
+            .on_action(cx.listener(|lab, _: &ToggleTweaks, _, cx| lab.toggle_tweaks(cx)))
+            .on_action(cx.listener(|lab, _: &CloseTweaks, _, cx| {
+                lab.tweaks = false;
+                cx.notify();
+            }))
             .size_full()
             .relative()
-            .font_family(t.font().clone())
-            .text_size(t.text(15.))
             .text_color(t.color.text_2)
             .child(stage(cx))
-            .child(div().absolute().size_full().flex().child(self.showcase(cx)).child(tweaks::panel(cx)))
+            .child(div().absolute().size_full().flex().child(screen))
+            .when(self.tweaks, |root| root.child(self.tweaks_popup(cx)))
     }
 }
 

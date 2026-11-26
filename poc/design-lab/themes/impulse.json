@@ -7,7 +7,6 @@
   "tint": 0.08,
   "surface": "flat",
   "stage": "grid",
-  "density": "compact",
   "radius": 0,
   "text": 14,
   "font": "Chakra Petch",
