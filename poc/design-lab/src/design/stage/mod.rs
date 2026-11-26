@@ -20,8 +20,8 @@ use tweak_theme::accent_of;
 
 use super::{Current, Media, Picked, tokens};
 use picture::Picture;
+use video::Playing;
 pub use video::{Frame, Frames, Player, Surface, Video};
-use video::{Playing, STEP};
 
 /// A blur dragged on its slider or a window being resized settles before the file is read again.
 const SETTLE: Duration = Duration::from_millis(120);
@@ -36,6 +36,7 @@ pub struct Stage {
     drawn: Drawn,
     /// The file `drawn` shows, and whether as a video.
     source: Option<Source>,
+    max_fps: u32,
     _load: Option<Task<()>>,
     _pace: Option<Task<()>>,
     _watch: [Subscription; 3],
@@ -52,6 +53,8 @@ enum Drawn {
 impl EventEmitter<Picked> for Stage {}
 
 impl Stage {
+    pub const DEFAULT_MAX_FPS: u32 = 30;
+
     /// Opens video files with `player`.
     pub fn new(player: Player, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let watch = [
@@ -59,9 +62,23 @@ impl Stage {
             cx.observe_window_visibility(window, |stage, _, window, cx| stage.pace(window, cx)),
             cx.observe_window_bounds(window, |stage, window, cx| stage.refit(window, cx)),
         ];
-        let mut stage = Self { player, media: None, drawn: Drawn::Nothing, source: None, _load: None, _pace: None, _watch: watch };
+        let mut stage = Self {
+            player,
+            media: None,
+            drawn: Drawn::Nothing,
+            source: None,
+            max_fps: Self::DEFAULT_MAX_FPS,
+            _load: None,
+            _pace: None,
+            _watch: watch,
+        };
         stage.sync(window, cx);
         stage
+    }
+
+    /// Caps the frames a second a video draws; a frame over it is decoded, not drawn.
+    pub fn set_max_fps(&mut self, fps: u32) {
+        self.max_fps = fps.max(1);
     }
 
     /// Follows the theme: a new file is opened, a new blur made again, a new dim only drawn.
@@ -147,7 +164,7 @@ impl Stage {
             let mut last = Instant::now();
             loop {
                 let now = Instant::now();
-                let elapsed = (now - last).min(STEP);
+                let elapsed = now - last;
                 last = now;
                 let Ok(Some(wait)) = stage.update(cx, |stage, cx| stage.advance(elapsed, cx)) else { return };
                 cx.background_executor().timer(wait).await;
@@ -157,10 +174,11 @@ impl Stage {
 
     fn advance(&mut self, elapsed: Duration, cx: &mut Context<Self>) -> Option<Duration> {
         let Drawn::Video(playing) = &mut self.drawn else { return None };
-        if playing.advance(elapsed) {
+        let interval = Duration::from_secs(1) / self.max_fps;
+        if playing.advance(elapsed, interval) {
             cx.notify();
         }
-        playing.wait()
+        playing.wait(interval)
     }
 
     /// Makes the picture again for a window grown past it; a video being opened instead is left to open.

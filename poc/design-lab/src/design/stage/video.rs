@@ -58,37 +58,60 @@ pub struct Video {
 /// Opens a video file; called off the UI thread.
 pub type Player = Arc<dyn Fn(&Path) -> Result<Video, String> + Send + Sync>;
 
-/// A stall is not caught up: the video goes on from where it stopped.
-pub(super) const STEP: Duration = Duration::from_millis(100);
+/// The longest wait: a cap or a slow video still wakes this often.
+const STEP: Duration = Duration::from_millis(100);
+/// The most a wake counts: a longer one is a stall, not caught up.
+const STALL: Duration = Duration::from_millis(250);
 /// The shortest wait between frames, and the wait while the decoder has none ready.
 const POLL: Duration = Duration::from_millis(8);
 
 pub(super) struct Playing {
     frames: Box<dyn Frames>,
     played: Duration,
-    /// The frame drawn, and the one taken to draw next.
+    /// The frame drawn, the one taken to draw next, and the newest due, held by the cap.
     shown: Option<Frame>,
     next: Option<Frame>,
+    due: Option<Frame>,
+    /// When the last frame was taken, on the cap's grid.
+    taken: Option<Duration>,
 }
 
 impl Playing {
     pub(super) fn new(frames: Box<dyn Frames>) -> Self {
-        Self { frames, played: Duration::ZERO, shown: None, next: None }
+        Self { frames, played: Duration::ZERO, shown: None, next: None, due: None, taken: None }
     }
 
-    /// Plays on by `elapsed` and takes the frame due, unless the last one taken is still to be drawn; true for a new one.
-    pub(super) fn advance(&mut self, elapsed: Duration) -> bool {
-        if self.next.is_some() {
+    /// Plays on by `elapsed`, and takes the frame due unless the last one taken is still to be drawn or the cap,
+    /// a frame each `interval`, holds it; true for a new one. The decoder is drained either way: it decodes ahead
+    /// only a few frames.
+    pub(super) fn advance(&mut self, elapsed: Duration, interval: Duration) -> bool {
+        self.played += elapsed.min(STALL);
+        if let Some(frame) = self.frames.frame(self.played) {
+            self.due = Some(frame);
+        }
+        if self.next.is_some() || self.opens(interval).is_some_and(|at| self.played < at) {
             return false;
         }
-        self.played += elapsed;
-        self.next = self.frames.frame(self.played);
+        self.next = self.due.take();
+        if self.next.is_some() {
+            // A wake a little late keeps the grid, so a cap at the video's own rate drops none; a stall, or a video
+            // slower than the cap, moves it to now.
+            self.taken = Some(self.opens(interval).filter(|&at| self.played < at + interval / 2).unwrap_or(self.played));
+        }
         self.next.is_some()
     }
 
-    /// `None` once the video has ended. A wait is one `STEP` at most: a longer one would be counted as a stall.
-    pub(super) fn wait(&self) -> Option<Duration> {
-        self.frames.next_due().map(|due| due.saturating_sub(self.played).clamp(POLL, STEP))
+    /// `None` once the video has ended and its last frame is taken.
+    pub(super) fn wait(&self, interval: Duration) -> Option<Duration> {
+        // A frame held by the cap is taken when it opens; one taken and not yet drawn holds the rest.
+        let held = self.opens(interval).filter(|_| self.next.is_none() && self.due.is_some());
+        let at = [self.frames.next_due(), held].into_iter().flatten().min()?;
+        Some(at.saturating_sub(self.played).clamp(POLL, STEP))
+    }
+
+    /// When the cap lets the next frame be taken.
+    fn opens(&self, interval: Duration) -> Option<Duration> {
+        self.taken.map(|taken| taken + interval)
     }
 
     /// The frame to draw: the last one taken.
@@ -97,5 +120,69 @@ impl Playing {
             self.shown = Some(next);
         }
         self.shown.as_ref()
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use std::ptr::{NonNull, null_mut};
+
+    use objc2_core_foundation::CFRetained;
+    use objc2_core_video::{CVPixelBufferCreate, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange};
+
+    use super::*;
+
+    const FRAME: Duration = Duration::from_nanos(33_333_333);
+
+    /// A 30 fps video decoded a few frames past the last one taken, as fast as they are taken.
+    struct Clip(u32);
+
+    impl Frames for Clip {
+        fn frame(&mut self, played: Duration) -> Option<Frame> {
+            let (queued, mut newest) = (self.0 + 3, None);
+            while self.0 < queued && FRAME * self.0 <= played {
+                self.0 += 1;
+                newest = Some(frame());
+            }
+            newest
+        }
+
+        fn next_due(&self) -> Option<Duration> {
+            Some(FRAME * self.0)
+        }
+    }
+
+    fn frame() -> Frame {
+        let mut buffer = null_mut();
+        unsafe {
+            let status = CVPixelBufferCreate(None, 2, 2, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, None, NonNull::from(&mut buffer));
+            assert_eq!(status, 0);
+            Frame::new(CFRetained::from_raw(NonNull::new(buffer).unwrap())).unwrap()
+        }
+    }
+
+    /// Plays a second, every wake a millisecond late: the frames drawn, and how far the decoder trails the clock.
+    fn play(fps: u32) -> (usize, Duration) {
+        let (mut playing, interval) = (Playing::new(Box::new(Clip(0))), Duration::from_secs(1) / fps);
+        let (mut drawn, mut at, mut elapsed) = (0, Duration::ZERO, Duration::ZERO);
+        while at < Duration::from_secs(1) {
+            if playing.advance(elapsed, interval) {
+                drawn += 1;
+                playing.current();
+            }
+            elapsed = playing.wait(interval).unwrap() + Duration::from_millis(1);
+            at += elapsed;
+        }
+        (drawn, at.saturating_sub(playing.frames.next_due().unwrap()))
+    }
+
+    #[test]
+    fn a_cap_draws_its_rate_and_one_at_the_video_rate_drops_none() {
+        assert_eq!([1, 15, 30, 60].map(|fps| play(fps).0), [1, 15, 30, 30]);
+    }
+
+    #[test]
+    fn a_low_cap_keeps_the_decoder_in_time() {
+        assert!(play(1).1 < FRAME);
     }
 }

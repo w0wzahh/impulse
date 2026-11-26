@@ -11,7 +11,7 @@ mod video;
 use std::rc::Rc;
 
 use crate::design::{
-    Picked, Stage, Text, tokens,
+    Part, Picked, Stage, Text, part, tokens,
     widgets::{navigable, overlay, styled},
 };
 use gpui_kit::{
@@ -40,6 +40,10 @@ pub struct Lab {
     focus: FocusHandle,
     impulse: Entity<ImpulseScreen>,
     stage: Entity<Stage>,
+    /// The stage's cap, kept here: the tweaks part must not read the stage, which every frame redraws.
+    max_fps: u32,
+    /// The tweaks popup drawn apart: a video frame redraws the root, not it.
+    tweaks_part: Entity<Part>,
     // The gallery's sample state: what a real app would keep.
     picked_row: usize,
     toggles: [bool; 3],
@@ -57,7 +61,19 @@ impl Lab {
         focus.focus(window, cx);
         cx.on_focus_lost(window, |lab, window, cx| lab.focus.focus(window, cx)).detach();
         let tweaks = std::env::var_os("LAB_TWEAKS").is_some();
-        Self { screen: Screen::Impulse, tweaks, stage_menu: false, focus, impulse, stage, picked_row: 0, toggles: [true, false, true] }
+        let tweaks_part = part(cx, |lab, _, cx| lab.tweaks_popup(cx).into_any_element());
+        Self {
+            screen: Screen::Impulse,
+            tweaks,
+            stage_menu: false,
+            focus,
+            impulse,
+            stage,
+            max_fps: Stage::DEFAULT_MAX_FPS,
+            tweaks_part,
+            picked_row: 0,
+            toggles: [true, false, true],
+        }
     }
 
     /// Opens or closes the tweaks, their stage menu closed.
@@ -66,6 +82,12 @@ impl Lab {
         if open {
             self.impulse.update(cx, |screen, cx| screen.close_menu(cx));
         }
+        cx.notify();
+    }
+
+    fn set_max_fps(&mut self, fps: u32, cx: &mut Context<Self>) {
+        self.max_fps = fps;
+        self.stage.update(cx, |stage, _| stage.set_max_fps(fps));
         cx.notify();
     }
 }
@@ -87,7 +109,7 @@ impl Render for Lab {
             .text_color(t.color.text_2)
             .child(self.stage.clone().cached(StyleRefinement::default().absolute().top_0().left_0().size_full()))
             .child(div().absolute().size_full().flex().child(screen))
-            .when(self.tweaks, |root| root.child(overlay(self.tweaks_popup(cx))))
+            .when(self.tweaks, |root| root.child(overlay(self.tweaks_part.clone().cached(tweaks::place(cx)))))
     }
 }
 

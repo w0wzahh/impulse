@@ -188,13 +188,15 @@ Impulse's host maps it to the kit's components, so the kit's props may change an
   three frames ahead, looping. On Windows `crates/video` keeps the decoder and the device's lifetime (NV12 through
   `paint_surface`). Paced only while the window is shown. Until the first frame, or if it cannot play, the base;
   a file that fails midway stops on its last frame; a still poster comes with motion. A track's rotation is not
-  applied yet: `paint_surface` has none.
+  applied yet: `paint_surface` has none. `Stage::set_max_fps` caps the frames drawn (`DEFAULT_MAX_FPS` 30), on a
+  grid so a cap at the video's own rate drops none; a frame over the cap is decoded, not drawn.
 - `animated`: blobs drift, paced at 30 fps; still when motion is off.
 
 GPUI lays out and paints the whole window each frame. A moving stage is a view of its own, a sibling of the cached
 foreground under a cheap root, never inside it: a dirty view dirties its ancestors, and a cached view replays its
 last paint only while none of its own is dirty. The cache saves CPU, not GPU: glass over a moving stage still blurs
-every frame: over video a translucent face blurs each of its frames (Measured); a theme for video picks `flat`.
+every frame: over video a translucent face blurs each of its frames (Measured). The kit allows it; the app picks
+`flat` or a lower cap if it costs too much.
 
 ## Tours
 
@@ -300,8 +302,9 @@ controls instead of a refresh.
 - Media stages (GPU at low clocks): an image stage +0.5-0.8 ms over the grid's (its dim is a second full-window
   layer); glass over it +3.3 ms a frame, `subtle` +2.4 ms. A 720p video at its own 30 fps under the Impulse screen: 0.68 ms of draw a frame (its parts replay;
   0.31 ms over an empty screen), 9% of a core for the process, decoder included. Over it `subtle` or `glass` takes
-  the GPU from 3 to about 7.4 ms a frame and the process from 10 to 14% of a core; the tweaks popup, not a part,
-  redraws with every video frame: 3.6 ms of draw, 21% of a core.
+  the GPU from 3 to about 7.4 ms a frame and the process from 10 to 14% of a core. The tweaks popup open: 3.6 ms of
+  draw and 21% while it redrew with every frame, 1.5 ms and 16% as a part. Capped at 15 fps, glass takes 10% of a
+  core, flat 8%: the decoder still reads every frame.
 - Next by these: see Later.
 
 ## Later

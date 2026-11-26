@@ -3,7 +3,8 @@
 use std::{path::Path, sync::Arc};
 
 use gpui_kit::{
-    App, ClipboardItem, Context, Div, IntoElement, ParentElement, PathPromptOptions, SharedString, Styled, div, prelude::*, px,
+    App, ClipboardItem, Context, Div, IntoElement, ParentElement, PathPromptOptions, SharedString, StyleRefinement, Styled, div,
+    prelude::*, px,
 };
 
 use tweak_theme::{
@@ -24,6 +25,13 @@ use crate::design::{
 
 /// Under the title bar, over the status bar.
 const INSET: (f32, f32) = (60., 40.);
+/// A video stage's frame cap.
+const FPS: (f32, f32) = (1., 60.);
+
+/// Where the popup sits: its part's size comes from here, not from what it draws.
+pub(super) fn place(cx: &App) -> StyleRefinement {
+    StyleRefinement::default().absolute().top(px(INSET.0)).bottom(px(INSET.1)).right(tokens(cx).u(3.)).w(px(320.))
+}
 
 impl Lab {
     pub(super) fn tweaks_popup(&self, cx: &Context<Self>) -> impl IntoElement {
@@ -45,11 +53,7 @@ impl Lab {
         });
         pop(cx)
             .id("tweaks")
-            .absolute()
-            .top(px(INSET.0))
-            .bottom(px(INSET.1))
-            .right(t.u(3.))
-            .w(px(320.))
+            .size_full()
             .p(t.u(4.))
             .flex()
             .flex_col()
@@ -114,7 +118,7 @@ impl Lab {
                 }),
             group("STAGE", cx)
                 .child(self.stage_menu(knobs.stage, cx))
-                .when(matches!(knobs.stage, Stage::Image | Stage::Video), |group| media(knobs, group, cx)),
+                .when(matches!(knobs.stage, Stage::Image | Stage::Video), |group| self.media(knobs, group, cx)),
             group("DENSITY", cx).child(pick("density", knobs.density, |k, v| k.density = v)),
             group("SHAPE", cx).child(range("Radius", knobs.radius, RADIUS, 0, |k, v| k.radius = v, cx)).child(range(
                 "Text",
@@ -173,27 +177,29 @@ impl Lab {
         .open(self.stage_menu)
         .width(px(160.))
     }
-}
 
-/// An image or video stage's file, blur and dim.
-fn media(knobs: &Knobs, group: Div, cx: &App) -> Div {
-    let name = knobs.media.as_deref().and_then(|path| Path::new(path).file_name()).map(|name| name.to_string_lossy().into_owned());
-    let file = div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(6.))
-        .child(hint(name.unwrap_or_else(|| "No file".into()), cx).min_w_0().truncate())
-        .child(button("media", "Choose file", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| choose(cx)));
-    let video = knobs.stage == Stage::Video;
-    group.child(file).when(!video, |group| group.child(range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx))).child(range(
-        "Dim: the page's color over it",
-        knobs.dim,
-        (0., 1.),
-        2,
-        |k, v| k.dim = v,
-        cx,
-    ))
+    /// An image or video stage's file, its blur or frame cap, and its dim.
+    fn media(&self, knobs: &Knobs, group: Div, cx: &Context<Self>) -> Div {
+        let name = knobs.media.as_deref().and_then(|path| Path::new(path).file_name()).map(|name| name.to_string_lossy().into_owned());
+        let file = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(6.))
+            .child(hint(name.unwrap_or_else(|| "No file".into()), cx).min_w_0().truncate())
+            .child(button("media", "Choose file", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| choose(cx)));
+        let pace = if knobs.stage == Stage::Video {
+            let this = cx.weak_entity();
+            // Whole frames: the shown value is rounded, so the thumb snaps to it.
+            let cap = Slider::new("max-fps", "Max fps", self.max_fps as f32, FPS, move |fps, _, cx| {
+                this.update(cx, |lab, cx| lab.set_max_fps(fps.round() as u32, cx)).ok();
+            });
+            labeled("Max fps", self.max_fps.to_string(), cap, cx)
+        } else {
+            range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx)
+        };
+        group.child(file).child(pace).child(range("Dim: the page's color over it", knobs.dim, (0., 1.), 2, |k, v| k.dim = v, cx))
+    }
 }
 
 /// The stage's file, from the system's picker.
@@ -219,11 +225,11 @@ fn pick<T: Choices>(id: &'static str, current: T, set: fn(&mut Knobs, T)) -> imp
 }
 
 fn range(name: &'static str, value: f32, bounds: (f32, f32), decimals: usize, set: impl Fn(&mut Knobs, f32) + 'static, cx: &App) -> Div {
-    let shown = SharedString::from(format!("{value:.decimals$}"));
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .child(div().flex().justify_between().child(hint(name, cx)).child(hint(shown, cx).text_color(tokens(cx).color.text_2)))
-        .child(Slider::new(name, name, value, bounds, move |value, _, cx| tweak(cx, |knobs| set(knobs, value))))
+    let slider = Slider::new(name, name, value, bounds, move |value, _, cx| tweak(cx, |knobs| set(knobs, value)));
+    labeled(name, format!("{value:.decimals$}"), slider, cx)
+}
+
+fn labeled(name: &'static str, shown: String, slider: Slider, cx: &App) -> Div {
+    let shown = hint(SharedString::from(shown), cx).text_color(tokens(cx).color.text_2);
+    div().flex().flex_col().gap(px(4.)).child(div().flex().justify_between().child(hint(name, cx)).child(shown)).child(slider)
 }
