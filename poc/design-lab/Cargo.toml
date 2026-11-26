@@ -6,6 +6,7 @@ publish = false
 
 # Its own workspace: the PoC stays out of Impulse's crate graph and checks.
 [workspace]
+members = ["theme"]
 
 [features]
 # `LAB_SHOT`: `Window::render_to_image`.
@@ -14,8 +15,8 @@ shot = ["gpui-kit/test-support"]
 [dependencies]
 gpui-kit = "=0.9.1"
 image = { version = "0.25", default-features = false, features = ["png"] }
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tweak-theme = { path = "theme" }
 
 [patch.crates-io]
 gpui-pre = { path = "../../vendor/gpui-pre" }

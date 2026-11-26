@@ -3,9 +3,9 @@
 PoC of a design engine for GPUI: every color, shadow and size comes from a few knobs kept as JSON, so any scheme is a file, not a build. The web original is Steam-Organizer's `packages/ui` (`theme.css`).
 
 ```sh
-cargo run                                   # theme.json in the working dir keeps the knobs
+cargo run                                   # theme.json in the working dir: the patch over a preset
 LAB_KNOBS='{"surface":"glass","stage":"noisy"}' cargo run
-LAB_KNOBS="$(cat themes/impulse.json)" cargo run
+LAB_KNOBS='{"extends":"web"}' cargo run       # keys over theme.json for this run, never saved
 LAB_SHOT=out.png cargo run --features shot  # saves the first frames and quits
 LAB_TWEAKS=1 LAB_LIVE=1 LAB_ART=hero.jpg    # a shot with the tweaks open, a run on, a hero picture
 LAB_WALL=wall.jpg cargo run                 # a picture under everything, to judge glass
@@ -13,9 +13,9 @@ LAB_WALL=wall.jpg cargo run                 # a picture under everything, to jud
 
 The gear in the title bar or Cmd+, opens the tweaks; Escape closes them. LAUNCH starts a fake run that unlocks the mods' controls.
 
-- `design/` - the engine: `color` (OKLCH: mixes, ink, gamut), `knobs` (what the user turns), `style` (the widgets' character: text roles, control sizes), `tokens` (`theme.css` as one pure function, run on a change), `widgets` (read only the tokens).
-- `lab/` - the window: Impulse's main window (`impulse/`) or the kit's gallery (`showcase`), and the tweaks in a popup, all built from `design`.
-- `themes/` - built-in presets, each a partial file over the defaults: `impulse.json` is today's Impulse.
+- `theme/` - `tweak-theme`, no GPUI: `color` (OKLCH: mixes, ink, gamut), `knobs` (what the user turns, source overrides), `style` (the widgets' character: text roles, control sizes), `file` (a patch over a preset: version, extends, a bad key skipped), `resolve` (`theme.css` as one pure function, run on a change) into `theme`'s plain data; `presets/impulse.json` is today's Impulse.
+- `design/` - the GPUI side: the resolved theme as tokens, gpui-component's theme, `widgets` (read only the tokens).
+- `lab/` - the window: Impulse's main window (`impulse/`) or the kit's gallery (`showcase`), the tweaks in a popup, and the `document` they edit, all built from `design`.
 
 Where it goes: `DESIGN.md`.
 

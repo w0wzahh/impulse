@@ -1,6 +1,6 @@
 //! The widgets' character: `style` resolved to the text roles, control sizes and shapes each widget reads.
 
-use super::knobs::Style;
+use crate::knobs::Style;
 
 /// A text role; every text a widget or a screen draws is one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

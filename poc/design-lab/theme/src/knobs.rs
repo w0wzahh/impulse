@@ -1,12 +1,13 @@
 //! What a user turns: the whole theme is these few values, kept as JSON.
 
-use gpui_kit::SharedString;
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
-use super::color::Oklch;
+use crate::color::Oklch;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Knobs {
     pub accent: Oklch,
     pub mode: Mode,
@@ -33,8 +34,8 @@ pub struct Knobs {
     pub radius: f32,
     /// Body text, px; every other text step scales with it.
     pub text: f32,
-    pub font: SharedString,
-    pub mono: SharedString,
+    pub font: Arc<str>,
+    pub mono: Arc<str>,
     pub style: Style,
     pub stage: Stage,
 }
@@ -57,13 +58,29 @@ impl Default for Knobs {
             density: Density::Comfortable,
             radius: 16.,
             text: 15.,
-            font: ".SystemUIFont".into(),
+            font: SYSTEM_FONT.into(),
             mono: "JetBrains Mono".into(),
             style: Style::Soft,
             stage: Stage::Clean,
         }
     }
 }
+
+/// Source colors set by hand when a knob is not enough; the palette, the faces and the stage derive from them, so
+/// one reaches everything that draws it. The page's replaces `ground`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Overrides {
+    pub page: Option<Oklch>,
+    pub text: Option<Oklch>,
+    pub success: Option<Oklch>,
+    pub warning: Option<Oklch>,
+    pub danger: Option<Oklch>,
+    pub info: Option<Oklch>,
+}
+
+/// The platform's UI face, as CSS names it.
+pub const SYSTEM_FONT: &str = "system-ui";
 
 /// Periwinkle, cyan, amber, emerald, rose, lime.
 pub const ACCENTS: [u32; 6] = [0x7C86F8, 0x22D3EE, 0xF59E0B, 0x34D399, 0xF43F5E, 0xC6FF3D];

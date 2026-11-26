@@ -14,15 +14,17 @@ Three layers, each partial, each over the one before:
 
 1. Preset (`extends`): a built-in file, `impulse` by default.
 2. Knobs: a few values that generate every token.
-3. Overrides: a semantic role set by hand when a knob is not enough (`"text_1": "#F2F5EE"`).
+3. Overrides: a source color set by hand when a knob is not enough (`"text": "#F2F5EE"`): `page`, `text`, `success`,
+   `warning`, `danger`, `info`. The accent is a knob already.
 
 ```json
-{ "extends": "impulse", "text": 16, "contrast": 1.2, "overrides": { "bg": "#1A1D19" } }
+{ "version": 1, "extends": "impulse", "text": 16, "contrast": 1.2, "overrides": { "page": "#1A1D19" } }
 ```
 
-A missing key is the layer below; a bad value is skipped with a log, never the whole file. What is saved is the
-patch the user wrote, never the resolved result: a value left out keeps following its preset. The file carries a
-`version`; an older one is migrated on load, a newer one read as far as it is understood.
+A missing key is the layer below; a bad or unknown value is skipped with a log, never the whole file. What is saved
+is the patch the user wrote, never the resolved result: a value left out keeps following its preset, and a change
+writes only the knobs it changed. The file carries a `version`; an older one is migrated on load, a newer one read as
+far as it is understood. No file, or a broken one, is the base preset.
 
 ### Knobs
 
@@ -44,7 +46,7 @@ patch the user wrote, never the resolved result: a value left out keeps followin
 | `scale` | the whole UI's zoom, controls included | new |
 | `radius` | px of the largest step | PoC |
 | `text` | body px; every step scales with it | PoC |
-| `font`, `mono` | families, with per-script fallbacks (Cyrillic, CJK) | PoC, no fallbacks |
+| `font`, `mono` | families (`system-ui` the platform's), with per-script fallbacks (Cyrillic, CJK) | PoC, no fallbacks |
 | `style` | `soft` (the web), `hud` (Impulse): the widgets' character | PoC |
 | `motion` | `none`, `reduced`, `full` | new |
 
@@ -57,10 +59,11 @@ decide the switch's shape).
 
 Resolution runs on a change only, in three steps, before any adapter reads the result:
 
-1. Knobs to semantic roles: page, surfaces, text levels, strokes, accent and status colors, fonts, sizes.
-2. The file's overrides replace roles. Only roles are in the file's schema.
-3. Everything derived from roles: tones (hover, soft, ink), faces (fill, stroke, shadows, backdrop), the
-   stage. An override therefore reaches every face that draws it.
+1. Knobs to sources: the page, text, accent and status colors, fonts, sizes.
+2. The file's overrides replace sources: an overridden page replaces `ground`, an overridden text leads the lesser
+   text too.
+3. Everything derived from sources: tones (hover, soft, ink), text levels, faces (fill, stroke, shadows, backdrop),
+   the stage. An override therefore reaches every face that draws it.
 
 - Widgets read tokens, never knobs or literals; control heights follow `style` and `scale`, paddings and gaps
   `density`.
@@ -192,14 +195,9 @@ Each change stays small and is listed in `vendor/README.md`; a new release is co
   `[patch.crates-io]` lines.
 - `lab`: this PoC as the kit's gallery: every component under every preset, a screenshot per preset in the tests.
 
-Shortcuts of the PoC that go before the cut:
-
-- The lab edits and saves the resolved knobs, not the user's patch: a value equal to its preset loses its
-  inheritance. The patch is kept apart from the snapshot; copy, paste and save use the patch.
-- Overrides need a small source value (page, text, accent, status colors) that the palette, faces and stage derive
-  from: the palette is output, and resolving the faces changes it.
-- `Face` and `Knobs` hold GPUI types (`Background`, `SharedString`). The theme crate keeps plain data; the adapter
-  builds GPUI's once per change. Text roles already are plain data.
+In the PoC `theme/` already is `tweak-theme`: plain output types (colors generic, so the adapter maps them once),
+the file as a patch, sources and overrides. The lab's `document` keeps the file's patch apart from the run's
+`LAB_KNOBS`; copy, paste and save use the patch.
 
 ## Impulse
 

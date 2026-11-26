@@ -1,8 +1,5 @@
-//! The design engine: `Knobs` in, `Tokens` out, widgets that read only the tokens.
+//! The design engine's GPUI side: a resolved theme as the tokens widgets read, and gpui-component's theme from them.
 
-pub mod color;
-pub mod knobs;
-mod style;
 mod tokens;
 pub mod widgets;
 
@@ -11,9 +8,8 @@ use gpui_kit::{
     component::{Theme, ThemeMode},
 };
 
-pub use knobs::Knobs;
-pub use style::Text;
-pub use tokens::{Face, Pattern, Radius, Role, Tokens};
+pub use tokens::{Face, Tokens, hsla};
+pub use tweak_theme::{Pattern, Radius, Role, Text};
 
 struct Current(Tokens);
 
@@ -23,12 +19,9 @@ pub fn tokens(cx: &App) -> &Tokens {
     &cx.global::<Current>().0
 }
 
-/// Resolves the knobs once and repaints every window; widgets read the result.
-pub fn set(cx: &mut App, knobs: Knobs) {
-    if cx.try_global::<Current>().is_some_and(|theme| theme.0.knobs == knobs) {
-        return;
-    }
-    let tokens = tokens::resolve(knobs);
+/// Converts a resolved theme once and repaints every window.
+pub fn set(cx: &mut App, theme: &tweak_theme::Theme) {
+    let tokens = Tokens::new(theme);
     stock(&tokens, cx);
     cx.set_global(Current(tokens));
     cx.refresh_windows();
@@ -37,7 +30,7 @@ pub fn set(cx: &mut App, knobs: Knobs) {
 /// gpui-component's theme, which its inputs and scrollbars read, from the tokens.
 fn stock(t: &Tokens, cx: &mut App) {
     let c = &t.color;
-    let mode = if t.knobs.mode == knobs::Mode::Dark { ThemeMode::Dark } else { ThemeMode::Light };
+    let mode = if t.dark { ThemeMode::Dark } else { ThemeMode::Light };
     if Theme::global(cx).mode != mode {
         Theme::change(mode, None, cx);
     }

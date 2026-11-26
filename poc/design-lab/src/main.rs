@@ -1,6 +1,6 @@
 //! A lab for the design engine: a sample screen and the knobs that restyle it live.
 //!
-//! `LAB_KNOBS='{"surface":"glass"}'` starts with those knobs over the saved ones; with the `shot` feature,
+//! `LAB_KNOBS='{"surface":"glass"}'` lays those keys over `theme.json` for the run; with the `shot` feature,
 //! `LAB_SHOT=out.png` saves the first frames to a PNG and quits; `LAB_TWEAKS=1` (the popup open),
 //! `LAB_LIVE=1` (a run on), `LAB_ART=hero.jpg` and `LAB_WALL=wall.jpg` (a picture under everything) set up a shot.
 
@@ -16,9 +16,7 @@ fn main() {
         gpui_kit::init(cx);
         load_fonts(cx);
         lab::bind_keys(cx);
-        let file = lab::ThemeFile::beside_cwd();
-        design::set(cx, file.load());
-        cx.set_global(file);
+        lab::document::open(cx);
         let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
         let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
         let (window, _) = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| lab::Lab::new(window, cx))).expect("window opens");

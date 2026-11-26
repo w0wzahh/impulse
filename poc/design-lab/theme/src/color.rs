@@ -1,7 +1,15 @@
 //! OKLCH, the space every token is derived in: CSS's `oklch()`, `color-mix(in oklch)` and relative colors.
 
-use gpui_kit::{Hsla, Rgba};
 use serde::{Deserialize, Serialize};
+
+/// sRGB in 0..=1 and alpha, as a renderer takes it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rgba {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub a: f32,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "Written")]
@@ -32,7 +40,10 @@ impl TryFrom<Written> for Oklch {
 
     fn try_from(written: Written) -> Result<Self, String> {
         match written {
-            Written::Lch { l, c, h, a } => Ok(Self { l, c, h, a }),
+            Written::Lch { l, c, h, a } if [l, a].iter().all(|v| (0. ..=1.).contains(v)) && (0. ..=0.4).contains(&c) && h.is_finite() => {
+                Ok(Self { l, c, h, a })
+            }
+            Written::Lch { .. } => Err("l and a are 0 to 1, c 0 to 0.4".into()),
             Written::Hex(hex) => {
                 match hex.strip_prefix('#').filter(|digits| digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit())) {
                     Some(digits) => u32::from_str_radix(digits, 16).map(Self::from_hex).map_err(|error| error.to_string()),
@@ -136,12 +147,6 @@ impl From<Oklch> for Rgba {
     }
 }
 
-impl From<Oklch> for Hsla {
-    fn from(color: Oklch) -> Self {
-        Rgba::from(color).into()
-    }
-}
-
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
@@ -195,6 +200,7 @@ mod tests {
         assert_eq!(read(r##""#C6FF3D""##).unwrap(), Oklch::from_hex(0xC6FF3D));
         assert_eq!(read(r#"{ "l": 0.5, "c": 0.1, "h": 30 }"#).unwrap(), Oklch::new(0.5, 0.1, 30.));
         assert!(read(r#""C6FF3D""#).is_err() && read(r##""#C6FF3""##).is_err() && read(r##""#+12ABC""##).is_err());
+        assert!(read(r#"{ "l": 0.5, "c": 1e10, "h": 30 }"#).is_err() && read(r#"{ "l": 1e100, "c": 0.1, "h": 30 }"#).is_err());
     }
 
     #[test]

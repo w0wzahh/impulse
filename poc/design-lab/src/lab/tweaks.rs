@@ -2,12 +2,15 @@
 
 use gpui_kit::{App, ClipboardItem, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
 
-use super::{Lab, PRESETS, Screen, apply, icons::Icon, merge, tweak};
+use tweak_theme::{ACCENTS, CONTRAST, Choices, FROST, GROUND, Knobs, LENS, LIFT, Oklch, PRESETS, RADIUS, Surface, TEXT, VEIL};
+
+use super::{
+    Lab, Screen,
+    document::{self, tweak},
+    icons::Icon,
+};
 use crate::design::{
-    Knobs, Role,
-    color::Oklch,
-    knobs::{ACCENTS, CONTRAST, Choices, FROST, GROUND, LENS, LIFT, RADIUS, Surface, TEXT, VEIL},
-    tokens,
+    Role, hsla, tokens,
     widgets::{Size, Slider, Variant, button, eyebrow, hint, icon_button, pop, segmented, swatch, title},
 };
 
@@ -62,19 +65,18 @@ impl Lab {
 
 /// Every knob's control, in the popup's order.
 fn knobs(cx: &App) -> Vec<Div> {
-    let t = tokens(cx);
-    let knobs = &t.knobs;
+    let knobs = document::knobs(cx);
     let (accent, picked) = (knobs.accent, knobs.accent.hex());
     vec![
-        group("PRESET", cx).child(div().flex().gap(px(6.)).children(PRESETS.iter().map(|&(name, json)| {
-            button(name, name, Variant::Outline, Role::Neutral, Size::Sm, cx).on_click(move |_, _, cx| {
-                apply(cx, merge(&Knobs::default(), json).expect("presets parse"));
-            })
+        group("PRESET", cx).child(div().flex().gap(px(6.)).children(PRESETS.iter().map(|&(name, _)| {
+            let label = name[..1].to_uppercase() + &name[1..];
+            button(name, label, Variant::Outline, Role::Neutral, Size::Sm, cx).on_click(move |_, _, cx| document::pick(cx, name))
         }))),
         group("ACCENT", cx)
             .child(div().flex().flex_wrap().gap(px(6.)).children(ACCENTS.iter().enumerate().map(|(index, &hex)| {
                 let preset = Oklch::from_hex(hex);
-                swatch(("accent", index), preset, picked == hex, cx).on_click(move |_, _, cx| tweak(cx, |knobs| knobs.accent = preset))
+                swatch(("accent", index), hsla(preset.into()), picked == hex, cx)
+                    .on_click(move |_, _, cx| tweak(cx, |knobs| knobs.accent = preset))
             })))
             .child(range("Lightness", accent.l, (0.3, 0.95), 2, |k, v| k.accent.l = v, cx))
             .child(range("Chroma", accent.c, (0., 0.37), 3, |k, v| k.accent.c = v, cx))
@@ -114,14 +116,13 @@ fn knobs(cx: &App) -> Vec<Div> {
                 .flex_wrap()
                 .gap(px(6.))
                 .child(button("copy", "Copy JSON", Variant::Soft, Role::Accent, Size::Sm, cx).on_click(|_, _, cx| {
-                    if let Ok(json) = serde_json::to_string_pretty(&tokens(cx).knobs) {
+                    if let Some(json) = document::json(cx) {
                         cx.write_to_clipboard(ClipboardItem::new_string(json));
                     }
                 }))
                 .child(button("paste", "Paste", Variant::Outline, Role::Neutral, Size::Sm, cx).on_click(|_, _, cx| {
-                    let pasted = cx.read_from_clipboard().and_then(|item| item.text());
-                    if let Some(knobs) = pasted.and_then(|json| merge(&tokens(cx).knobs, &json)) {
-                        apply(cx, knobs);
+                    if let Some(json) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                        document::paste(cx, &json);
                     }
                 })),
         ),

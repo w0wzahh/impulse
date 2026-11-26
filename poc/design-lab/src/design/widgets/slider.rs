@@ -63,7 +63,7 @@ impl RenderOnce for Slider {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { id, value, range, steps, muted, disabled, on_change } = self;
         let t = tokens(cx);
-        let (c, thumb) = (t.color, t.elevation.thumb.clone());
+        let (c, thumb) = (t.color, t.thumb_shadow.clone());
         let lit = if muted { c.text_4 } else { c.accent.base };
         let ticks = steps.filter(|_| t.character.ticks);
         let span = range.1 - range.0;

@@ -67,7 +67,7 @@ pub fn switch(id: impl Into<ElementId>, on: bool, cx: &App) -> Stateful<Div> {
         .cursor_pointer()
         .bg(if on { c.accent.base } else { c.stroke_3 })
         .when(on, |track| track.justify_end())
-        .child(div().size(px(16.)).rounded(px(8.)).bg(c.thumb).shadow(vec![t.elevation.thumb.clone()]))
+        .child(div().size(px(16.)).rounded(px(8.)).bg(c.thumb).shadow(vec![t.thumb_shadow.clone()]))
 }
 
 /// A color to pick, ringed while picked; the caller adds the click.
