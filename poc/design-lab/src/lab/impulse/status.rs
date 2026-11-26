@@ -31,7 +31,6 @@ impl ImpulseScreen {
             .child(div().w(px(1.)).h(px(12.)).ml(t.u(2.)).bg(c.stroke_2));
         let meta = |content: String| text(Text::Meta, content, cx);
         bar(Edge::Top, cx)
-            .bg(c.well)
             .h(px(30.))
             .flex_none()
             .flex()

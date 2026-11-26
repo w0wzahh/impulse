@@ -60,6 +60,11 @@ Resolution runs on a change only, in three steps, before any adapter reads the r
 
 - Widgets read tokens, never knobs or literals; control heights follow `style` and `scale`, paddings and gaps
   `density`.
+- Every fill is a face or a wash. `surface` draws every face by one recipe: the chrome (bars), panels and pops are
+  one material that differ only by their step off the page. A wash (hover, selected, a well, strokes, a tone's soft)
+  is translucent over that material, so a field reads the same in a bar and in a card. The stage is the page, the
+  same under every surface. Only a control's own mark is opaque: a solid fill, a thumb, a tick, an accent corner.
+  Media is the exception: art fades into the page's color, and a control over it sits on a scrim of bounded alpha.
 - Text roles are tokens, one table per style (PoC): eyebrow, meta, tag, field, hint, body, name, label, heading,
   title, display, figure; each a family (sans or mono), size, weight, case and tracking. A style names its sizes at
   its own body (HUD 14, soft 15) and `text` scales them all. A field takes a role's family and size only: the caret

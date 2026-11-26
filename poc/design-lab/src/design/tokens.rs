@@ -34,6 +34,8 @@ pub enum Role {
     Info,
 }
 
+/// Every fill is a face (`Material`, by `surface`) or one of these washes over whatever is beneath, so it reads the same
+/// on any face; only a control's own mark (a solid fill, a thumb, a tick) is opaque.
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
     pub accent: Tone,
@@ -44,8 +46,10 @@ pub struct Palette {
     pub info: Tone,
     pub surf: Hsla,
     pub surf_pop: Hsla,
-    /// Under the page: fields, the status bar.
+    /// Sunk under its face: fields, a filter strip.
     pub well: Hsla,
+    /// The page under a control over art: media's one exception, opaque enough for its caption.
+    pub scrim: Hsla,
     pub text_1: Hsla,
     pub text_2: Hsla,
     pub text_3: Hsla,
@@ -87,7 +91,8 @@ pub struct Face {
 pub struct Material {
     pub panel: Face,
     pub pop: Face,
-    /// The window's chrome: title bar, sidebar; the page's own color over the stage.
+    /// The window's chrome: a panel's fill and backdrop, without its edge, sheen or shadow, so bars and panels are one
+    /// material.
     pub bar: Face,
 }
 
@@ -217,7 +222,7 @@ pub fn resolve(knobs: Knobs) -> Tokens {
             hover: text_1.alpha(0.88).into(),
             fg: bg_base.into(),
             ink: text_1.into(),
-            soft: step(if dark { 0.09 } else { -0.023 }).into(),
+            soft: ink(if dark { 0.09 } else { 0.05 }),
             soft_hover: ink(if dark { 0.12 } else { 0.08 }),
             edge: ink(if dark { 0.15 } else { 0.14 }),
         },
@@ -227,7 +232,8 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         info: status(if dark { Oklch::new(0.74, 0.14, 235.) } else { Oklch::new(0.58, 0.19, 250.) }, 0.16, k),
         surf: step(lift * rise).into(),
         surf_pop: step(rise).into(),
-        well: step(if dark { -0.024 } else { -0.025 }).into(),
+        well: wash(BLACK, if dark { 0.35 } else { 0.04 }, k),
+        scrim: bg_base.alpha(0.75).into(),
         text_1: text_1.into(),
         text_2: ink(if dark { 0.72 } else { 0.66 }),
         text_3: ink(if dark { 0.5 } else { 0.54 }),
@@ -273,12 +279,11 @@ pub fn resolve(knobs: Knobs) -> Tokens {
         }
     };
     let elevation = Elevation { pop: shadow(0., 16., 40., -12., 0.45), thumb: shadow(0., 1., 2., 0., 0.2) };
-    // Glass chrome shows the stage through a blur.
-    let glass = knobs.surface == Surface::Glass;
+    let chrome = backdrop.map(|filter| BackdropFilter { refraction: px(0.), rim: 0., ..filter });
     let material = Material {
         panel: face(color.surf, color.stroke_1, backdrop, sheen, panel_shadows),
         pop: face(color.surf_pop, color.stroke_2, pop_backdrop, sheen, vec![elevation.pop.clone()]),
-        bar: face(bg_base.alpha(if glass { 0.55 } else { 0.88 }).into(), color.stroke_1, glass.then(|| blur(24.)).flatten(), None, vec![]),
+        bar: face(color.surf, color.stroke_1, chrome, None, vec![]),
     };
     let stage = Arc::new(stage(knobs.stage, accent, text_1, bg_base, dark, k));
     let character = Character::of(knobs.style);
@@ -371,6 +376,26 @@ mod tests {
         for surface in [Surface::Flat, Surface::Subtle, Surface::Glass] {
             let panel = resolve(Knobs { surface, ..Knobs::default() }).material.panel;
             assert_eq!(panel.backdrop.is_some_and(|filter| filter.rim > 0.), surface == Surface::Glass);
+        }
+    }
+
+    #[test]
+    fn washes_show_the_face_beneath() {
+        for surface in [Surface::Flat, Surface::Subtle, Surface::Glass] {
+            for mode in [Mode::Dark, Mode::Light] {
+                let c = resolve(Knobs { surface, mode, ..Knobs::default() }).color;
+                for wash in [c.well, c.hover, c.selected, c.neutral.soft, c.accent.soft, c.stroke_1] {
+                    assert!(wash.a < 1., "{surface:?} {mode:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bars_and_panels_are_one_material() {
+        for surface in [Surface::Flat, Surface::Subtle, Surface::Glass] {
+            let Material { panel, bar, .. } = resolve(Knobs { surface, ..Knobs::default() }).material;
+            assert_eq!(bar.backdrop.map(|filter| filter.blur), panel.backdrop.map(|filter| filter.blur), "{surface:?}");
         }
     }
 

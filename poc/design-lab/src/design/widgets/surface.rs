@@ -22,10 +22,10 @@ pub fn pop(cx: &App) -> Div {
     face(&t.material.pop).rounded(t.radius(Radius::Lg))
 }
 
-/// The window's chrome: a title bar, a sidebar, a status bar; a hairline on its `edge`.
+/// The window's chrome: a title bar, a sidebar, a status bar; a panel's material, a hairline on its `edge`.
 pub fn bar(edge: Edge, cx: &App) -> Div {
     let face = &tokens(cx).material.bar;
-    let bar = div().bg(face.fill).border_color(face.stroke).when_some(face.backdrop, |bar, filter| bar.backdrop_filter(filter));
+    let bar = filled(face).border_color(face.stroke);
     match edge {
         Edge::Top => bar.border_t_1(),
         Edge::Right => bar.border_r_1(),
@@ -33,7 +33,7 @@ pub fn bar(edge: Edge, cx: &App) -> Div {
     }
 }
 
-/// Sunk under its surface: a field, a search box.
+/// Sunk under its face: a field, a search box.
 pub fn well(cx: &App) -> Div {
     let t = tokens(cx);
     div().rounded(t.radius(Radius::Base)).bg(t.color.well).border_1().border_color(t.color.stroke_2)
@@ -55,12 +55,11 @@ pub fn brackets(cx: &App) -> Vec<Div> {
 }
 
 fn face(face: &Face) -> Div {
-    div()
-        .border_1()
-        .border_color(face.stroke)
-        .bg(face.fill)
-        .shadow(face.shadows.clone())
-        .when_some(face.backdrop, |div, filter| div.backdrop_filter(filter))
+    filled(face).border_1().border_color(face.stroke).shadow(face.shadows.clone())
+}
+
+fn filled(face: &Face) -> Div {
+    div().bg(face.fill).when_some(face.backdrop, |div, filter| div.backdrop_filter(filter))
 }
 
 /// The page's background: its color, the accent's soft blobs and a dot or line pattern; fills its parent.

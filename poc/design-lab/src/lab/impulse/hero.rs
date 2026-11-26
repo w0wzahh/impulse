@@ -1,7 +1,7 @@
 //! The open game's hero: its art under two fades, the run's button and the game's actions, its title and meta.
 
 use gpui_kit::{
-    Context, Div, IntoElement, ObjectFit, SharedString, div, img, linear_color_stop, linear_gradient, prelude::*, px, relative,
+    Context, Div, IntoElement, ObjectFit, SharedString, Stateful, div, img, linear_color_stop, linear_gradient, prelude::*, px, relative,
 };
 
 use super::{
@@ -23,12 +23,16 @@ impl ImpulseScreen {
         let (c, page) = (t.color, t.stage.base);
         let game = &GAMES[self.open];
         let cover = || div().absolute().top_0().left_0().size_full();
+        // Art fades into the page; without it the stage shows through the accent's glow.
         let art = match &self.art {
-            Some(path) => {
-                cover().child(img(path.clone()).size_full().object_fit(ObjectFit::Cover).grayscale(game.support == Support::NoTrainer))
+            Some(path) => vec![
+                cover().child(img(path.clone()).size_full().object_fit(ObjectFit::Cover).grayscale(game.support == Support::NoTrainer)),
+                cover().bg(linear_gradient(90., linear_color_stop(page.opacity(0.94), 0.), linear_color_stop(page.opacity(0.15), 0.8))),
+                cover().bg(linear_gradient(180., linear_color_stop(page.opacity(0.), 0.4), linear_color_stop(page, 1.))),
+            ],
+            None => {
+                vec![cover().bg(linear_gradient(120., linear_color_stop(page.opacity(0.), 0.35), linear_color_stop(c.accent.soft, 1.)))]
             }
-            // No art: the accent's glow where a picture would be.
-            None => cover().bg(linear_gradient(120., linear_color_stop(page.opacity(0.), 0.35), linear_color_stop(c.accent.soft, 1.))),
         };
         div()
             .relative()
@@ -44,9 +48,7 @@ impl ImpulseScreen {
             .overflow_hidden()
             .border_b_1()
             .border_color(c.stroke_1)
-            .child(art)
-            .child(cover().bg(linear_gradient(90., linear_color_stop(page.opacity(0.94), 0.), linear_color_stop(page.opacity(0.15), 0.8))))
-            .child(cover().bg(linear_gradient(180., linear_color_stop(page.opacity(0.), 0.4), linear_color_stop(page, 1.))))
+            .children(art)
             .child(self.actions(cx))
             .child(self.title(cx).relative())
     }
@@ -55,38 +57,42 @@ impl ImpulseScreen {
         let t = tokens(cx);
         let c = t.color;
         let favorite = self.favorites[self.open];
-        // Over art an outline needs a scrim of the page.
-        let scrim = t.stage.base.opacity(0.75);
+        // Over art an outline needs the page under it, beneath its own hover wash.
+        let scrim = |button: Stateful<Div>| match self.art {
+            Some(_) => div().rounded(t.radius(Radius::Base)).bg(c.scrim).child(button),
+            None => div().child(button),
+        };
         let square_button = |id: &'static str, glyph: Icon, color| {
-            pressable(id, Variant::Outline, Role::Neutral, Size::Lg, cx).w(px(38.)).px_0().bg(scrim).child(glyph.svg(15., color))
+            pressable(id, Variant::Outline, Role::Neutral, Size::Lg, cx).w(px(38.)).px_0().child(glyph.svg(15., color))
         };
         let star = if favorite { (Icon::StarFill, c.accent.base) } else { (Icon::Star, c.text_2) };
         // One run at a time: another game's hides LAUNCH.
         let run = match (self.running(), self.live.is_some()) {
-            (true, _) => Some(
+            (true, _) => Some(scrim(
                 pressable("stop", Variant::Outline, Role::Accent, Size::Lg, cx)
-                    .bg(scrim)
                     .on_click(cx.listener(|screen, _, _, cx| screen.stop(cx)))
                     .child(square(9., c.accent.base, cx))
                     .child("Stop"),
-            ),
+            )),
             (false, true) => None,
             (false, false) => Some(
-                pressable("launch", Variant::Solid, Role::Accent, Size::Lg, cx)
-                    .pl(t.u(4.))
-                    .pr(t.u(2.5))
-                    .gap(t.u(3.))
-                    .on_click(cx.listener(|screen, _, _, cx| screen.launch(cx)))
-                    .child(Icon::Play.svg(13., c.accent.fg))
-                    .child("Launch + attach")
-                    .child(
-                        text(Text::Tag, "Enter", cx)
-                            .px(px(6.))
-                            .py(px(2.))
-                            .rounded(t.radius(Radius::Sm))
-                            .border_1()
-                            .border_color(c.accent.fg.opacity(0.45)),
-                    ),
+                div().child(
+                    pressable("launch", Variant::Solid, Role::Accent, Size::Lg, cx)
+                        .pl(t.u(4.))
+                        .pr(t.u(2.5))
+                        .gap(t.u(3.))
+                        .on_click(cx.listener(|screen, _, _, cx| screen.launch(cx)))
+                        .child(Icon::Play.svg(13., c.accent.fg))
+                        .child("Launch + attach")
+                        .child(
+                            text(Text::Tag, "Enter", cx)
+                                .px(px(6.))
+                                .py(px(2.))
+                                .rounded(t.radius(Radius::Sm))
+                                .border_1()
+                                .border_color(c.accent.fg.opacity(0.45)),
+                        ),
+                ),
             ),
         };
         div()
@@ -96,22 +102,22 @@ impl ImpulseScreen {
             .gap(t.u(2.))
             .children(run)
             .when(self.running(), |bar| {
-                bar.child(
+                bar.child(scrim(
                     pressable("overlay", Variant::Outline, Role::Neutral, Size::Lg, cx)
-                        .bg(scrim)
                         .text_color(c.text_1)
                         .child(Icon::Layers.svg(14., c.text_1))
                         .child("Overlay")
                         .child(div().text_color(c.text_3).child("Shift+F1")),
-                )
+                ))
             })
-            .child(square_button("favorite", star.0, star.1).on_click(cx.listener(|screen, _, _, cx| {
+            .child(scrim(square_button("favorite", star.0, star.1).on_click(cx.listener(|screen, _, _, cx| {
                 screen.favorites[screen.open] = !screen.favorites[screen.open];
                 cx.notify();
-            })))
-            .child(square_button("folder", Icon::Folder, c.text_2))
-            .child(square_button("launcher", Icon::External, c.text_2))
-            .child(square_button("source", Icon::More, c.text_2))
+            }))))
+            .children(
+                [("folder", Icon::Folder), ("launcher", Icon::External), ("source", Icon::More)]
+                    .map(|(id, glyph)| scrim(square_button(id, glyph, c.text_2))),
+            )
     }
 
     /// The name over its mods, version, store and play time.
