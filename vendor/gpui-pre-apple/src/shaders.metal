@@ -1343,32 +1343,46 @@ fragment float4 backdrop_composite_fragment(BackdropPassFragmentInput input [[st
   float2 p = input.position.xy;
   float distance = quad_sdf(p, pass->bounds, pass->corner_radii);
   float2 at = input.source;
+  float2 bend = 0.;
   float rim = 0.;
-  // Liquid glass: near the edge the backdrop bends in from beyond it, and the edge catches the light.
+  // Liquid glass: a convex bevel twice the refraction wide bends in what lies beyond the edge, and the edge glints.
   float bevel = pass->refraction * 2.;
+  bool in_bevel = bevel > 0. && -distance < bevel;
   if (-distance < max(bevel, pass->rim_width + 1.)) {
     float2 normal = float2(quad_sdf(p + float2(1., 0.), pass->bounds, pass->corner_radii) -
                                quad_sdf(p - float2(1., 0.), pass->bounds, pass->corner_radii),
                            quad_sdf(p + float2(0., 1.), pass->bounds, pass->corner_radii) -
                                quad_sdf(p - float2(0., 1.), pass->bounds, pass->corner_radii));
     normal /= max(length(normal), 1e-4);
-    if (bevel > 0.) {
-      float t = saturate(1. + distance / bevel);
-      at += normal * pass->refraction * t * t * (pass->source.size.width / pass->target.size.width);
+    if (in_bevel) {
+      // Snell through a quarter-circle bevel of glass (n 1.5): flat inside, `refraction` at the edge (the turn
+      // there is sqrt(5) / 2).
+      float slope = asin(saturate(1. + distance / bevel));
+      float turn = tan(slope - asin(sin(slope) / 1.5)) / 1.118034;
+      bend = normal * pass->refraction * turn * (pass->source.size.width / pass->target.size.width);
     }
-    // Lit from the top left; the far edge catches half.
+    // A glint where the edge faces the light (top left), half on the far side, faint along the rest.
     float facing = dot(normal, float2(-0.7071, -0.7071));
-    float light = 0.35 + 0.65 * (facing > 0. ? facing : -facing * 0.5);
-    rim = pass->rim * light * saturate(pass->rim_width + 0.5 + distance);
+    float glint = pow(abs(facing), 4.) * (facing > 0. ? 1. : 0.5);
+    rim = pass->rim * (0.15 + 0.85 * glint) * saturate(pass->rim_width + 0.5 + distance);
   }
-  float4 blurred = backdrop_tap(source, pass, at);
   // Unpremultiplied, so a clear backdrop in a transparent window stays clear.
-  float3 c = blurred.a > 0. ? blurred.rgb / blurred.a : float3(0.);
+  float4 tap = backdrop_tap(source, pass, at + bend);
+  float3 c = tap.a > 0. ? tap.rgb / tap.a : float3(0.);
+  float alpha = tap.a;
+  if (in_bevel) {
+    // Dispersion: red bends least, blue most, each tap with its own alpha.
+    float4 red = backdrop_tap(source, pass, at + bend * 0.92);
+    float4 blue = backdrop_tap(source, pass, at + bend * 1.08);
+    c.r = red.a > 0. ? red.r / red.a : 0.;
+    c.b = blue.a > 0. ? blue.b / blue.a : 0.;
+    alpha = max(alpha, max(red.a, blue.a));
+  }
   // CSS `saturate()`: feColorMatrix's weights, on the encoded values as browsers apply them.
   float s = pass->saturation;
   float3 color = saturate(float3(dot(c, float3(0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s)),
                                  dot(c, float3(0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s)),
                                  dot(c, float3(0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s))));
   color = mix(color, float3(1.), rim);
-  return float4(color, blurred.a * saturate(0.5 - distance) * pass->opacity);
+  return float4(color, alpha * saturate(0.5 - distance) * pass->opacity);
 }

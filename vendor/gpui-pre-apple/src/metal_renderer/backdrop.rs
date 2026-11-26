@@ -81,8 +81,10 @@ impl Backdrops {
         let viewport = size(viewport_size.width.0 as f32, viewport_size.height.0 as f32);
         let shown = to_f32(backdrop.bounds.intersect(&backdrop.content_mask.bounds));
         let sigma = backdrop.blur_radius.0.max(0.);
-        // Whole pixels, so every level's texels stay aligned.
-        let region = to_f32(backdrop.reach).intersect(&Bounds::new(point(0., 0.), viewport));
+        // Whole pixels, so every level's texels stay aligned. As CSS, a plain backdrop reads only its own box, so
+        // neighbours drawn before never bleed into its blur; a liquid edge bends in what lies beyond it.
+        let read = if backdrop.refraction.0 > 0. { backdrop.reach } else { backdrop.bounds };
+        let region = to_f32(read).intersect(&Bounds::new(point(0., 0.), viewport));
         if shown.size.width <= 0. || shown.size.height <= 0. || region.size.width <= 0. || region.size.height <= 0. {
             return new_command_encoder_for_texture(command_buffer, target, viewport_size, None);
         }

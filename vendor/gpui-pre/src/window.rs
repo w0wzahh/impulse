@@ -4869,7 +4869,8 @@ impl Window {
             rim_width: px(1.).scale(scale_factor),
             opacity,
             bounds: shown,
-            reach: self.cover_bounds(bounds.dilate(filter.blur * 3. + filter.refraction)),
+            // The blue tap bends 8% past the refraction.
+            reach: self.cover_bounds(bounds.dilate(filter.blur * 3. + filter.refraction * 1.08)),
             corner_radii: corner_radii.scale(scale_factor),
             content_mask,
         });
