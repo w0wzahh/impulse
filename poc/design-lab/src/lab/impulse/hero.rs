@@ -1,7 +1,8 @@
 //! The open game's hero: its art under two fades, the run's button and the game's actions, its title and meta.
 
 use gpui_kit::{
-    Context, Div, IntoElement, ObjectFit, SharedString, Stateful, div, img, linear_color_stop, linear_gradient, prelude::*, px, relative,
+    Context, Div, IntoElement, ObjectFit, SharedString, Stateful, Toggled, div, img, linear_color_stop, linear_gradient, prelude::*, px,
+    relative,
 };
 
 use super::{
@@ -12,7 +13,7 @@ use super::{
 use crate::{
     design::{
         Radius, Role, Text, tokens,
-        widgets::{Size, Variant, pressable, text},
+        widgets::{Press, Size, Variant, pressable, text},
     },
     lab::icons::Icon,
 };
@@ -62,26 +63,26 @@ impl ImpulseScreen {
             Some(_) => div().rounded(t.radius(Radius::Base)).bg(c.scrim).child(button),
             None => div().child(button),
         };
-        let square_button = |id: &'static str, glyph: Icon, color| {
-            pressable(id, Variant::Outline, Role::Neutral, Size::Lg, cx).w(px(38.)).px_0().child(glyph.svg(15., color))
+        let square_button = |id: &'static str, name: &'static str, glyph: Icon, color| {
+            pressable(id, name, Variant::Outline, Role::Neutral, Size::Lg, cx).w(px(38.)).px_0().child(glyph.svg(15., color))
         };
         let star = if favorite { (Icon::StarFill, c.accent.base) } else { (Icon::Star, c.text_2) };
         // One run at a time: another game's hides LAUNCH.
         let run = match (self.running(), self.live.is_some()) {
             (true, _) => Some(scrim(
-                pressable("stop", Variant::Outline, Role::Accent, Size::Lg, cx)
-                    .on_click(cx.listener(|screen, _, _, cx| screen.stop(cx)))
+                pressable("stop", "Stop", Variant::Outline, Role::Accent, Size::Lg, cx)
+                    .on_press(cx.listener(|screen, _, _, cx| screen.stop(cx)))
                     .child(square(9., c.accent.base, cx))
                     .child("Stop"),
             )),
             (false, true) => None,
             (false, false) => Some(
                 div().child(
-                    pressable("launch", Variant::Solid, Role::Accent, Size::Lg, cx)
+                    pressable("launch", "Launch and attach", Variant::Solid, Role::Accent, Size::Lg, cx)
                         .pl(t.u(4.))
                         .pr(t.u(2.5))
                         .gap(t.u(3.))
-                        .on_click(cx.listener(|screen, _, _, cx| screen.launch(cx)))
+                        .on_press(cx.listener(|screen, _, _, cx| screen.launch(cx)))
                         .child(Icon::Play.svg(13., c.accent.fg))
                         .child("Launch + attach")
                         .child(
@@ -103,20 +104,28 @@ impl ImpulseScreen {
             .children(run)
             .when(self.running(), |bar| {
                 bar.child(scrim(
-                    pressable("overlay", Variant::Outline, Role::Neutral, Size::Lg, cx)
+                    pressable("overlay", "Overlay", Variant::Outline, Role::Neutral, Size::Lg, cx)
                         .text_color(c.text_1)
                         .child(Icon::Layers.svg(14., c.text_1))
                         .child("Overlay")
                         .child(div().text_color(c.text_3).child("Shift+F1")),
                 ))
             })
-            .child(scrim(square_button("favorite", star.0, star.1).on_click(cx.listener(|screen, _, _, cx| {
-                screen.favorites[screen.open] = !screen.favorites[screen.open];
-                cx.notify();
-            }))))
+            .child(scrim(
+                square_button("favorite", "Favorite", star.0, star.1)
+                    .aria_toggled(if favorite { Toggled::True } else { Toggled::False })
+                    .on_press(cx.listener(|screen, _, _, cx| {
+                        screen.favorites[screen.open] = !screen.favorites[screen.open];
+                        cx.notify();
+                    })),
+            ))
             .children(
-                [("folder", Icon::Folder), ("launcher", Icon::External), ("source", Icon::More)]
-                    .map(|(id, glyph)| scrim(square_button(id, glyph, c.text_2))),
+                [
+                    ("folder", "Open the game's folder", Icon::Folder),
+                    ("launcher", "Open in its launcher", Icon::External),
+                    ("source", "More", Icon::More),
+                ]
+                .map(|(id, name, glyph)| scrim(square_button(id, name, glyph, c.text_2))),
             )
     }
 

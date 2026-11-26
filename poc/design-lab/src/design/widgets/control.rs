@@ -1,0 +1,51 @@
+//! What makes an element a control: a role and a name for assistive tech, the ring a keyboard user sees, and one
+//! callback for a click, Enter, Space and assistive tech alike.
+
+use std::rc::Rc;
+
+use gpui_kit::{
+    AccessibleAction, App, Bounds, ClickEvent, Div, InteractiveElement, KeyBinding, KeyboardButton, KeyboardClickEvent, Outline,
+    Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, px,
+};
+
+use crate::design::tokens;
+
+actions!(kit, [FocusNext, FocusPrev]);
+
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([KeyBinding::new("tab", FocusNext, None), KeyBinding::new("shift-tab", FocusPrev, None)]);
+}
+
+/// Tab and Shift-Tab walk the window's tab stops: on the app's root.
+pub fn navigable<E: InteractiveElement>(root: E) -> E {
+    root.on_action(|_: &FocusNext, window, cx| window.focus_next(cx)).on_action(|_: &FocusPrev, window, cx| window.focus_prev(cx))
+}
+
+/// `element` as a control named `name`. Its ring shows only while it has keyboard focus, over everything at its draw
+/// priority, so a look-only sample or an unavailable control, never a tab stop, carries it unseen. A collection's item
+/// fills its row, edge to edge with its neighbors: its ring is inside.
+pub fn control(element: Stateful<Div>, role: Aria, name: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+    let item = matches!(role, Aria::ListBoxOption | Aria::ListItem | Aria::MenuItem | Aria::Row | Aria::TreeItem);
+    let (color, width) = (tokens(cx).color.accent.ink, px(2.));
+    element.role(role).aria_label(name).focus_outline(Outline { color, width, offset: if item { -width } else { px(0.) } })
+}
+
+pub trait Press: StatefulInteractiveElement + Sized {
+    /// A tab stop that `handler` answers: focus and activation come together, so nothing takes focus it cannot use.
+    fn on_press(self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.tab_index(0).on_activate(handler)
+    }
+
+    /// `handler` for a click, Enter, Space and assistive tech, without a tab stop: a collection's item, whose
+    /// collection keeps its stops.
+    fn on_activate(self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        let handler = Rc::new(handler);
+        let assisted = handler.clone();
+        // Assistive tech's click, else a pointer press at the center, which misses a control scrolled out of sight.
+        let click = ClickEvent::Keyboard(KeyboardClickEvent { button: KeyboardButton::Enter, bounds: Bounds::default() });
+        self.on_click(move |event, window, cx| handler(event, window, cx))
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| assisted(&click, window, cx))
+    }
+}
+
+impl<E: StatefulInteractiveElement> Press for E {}

@@ -108,8 +108,9 @@ fn trial<T: Serialize + DeserializeOwned>(into: &mut T, key: &str, value: &Value
     }
 }
 
+/// Through text, so a knob's f32 is read as it prints: `0.816`, not its f64 widening `0.8159999847412109`.
 fn object(data: &impl Serialize) -> Value {
-    serde_json::to_value(data).expect("plain data serializes")
+    serde_json::to_string(data).ok().and_then(|json| serde_json::from_str(&json).ok()).expect("plain data serializes")
 }
 
 #[cfg(test)]
@@ -193,6 +194,7 @@ mod tests {
         let after = Knobs { radius: 4., ..before.clone() };
         let delta = changes(&before, &after);
         assert_eq!(delta.keys().collect::<Vec<_>>(), ["radius"]);
+        assert_eq!(changes(&before, &Knobs { contrast: 0.816, ..before.clone() })["contrast"].to_string(), "0.816");
         patch.extend(delta);
         assert_eq!(read(&[&patch]).0, after);
     }

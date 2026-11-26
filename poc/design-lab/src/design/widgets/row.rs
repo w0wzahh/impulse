@@ -1,12 +1,12 @@
 use gpui_kit::{
-    App, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful, Svg, TextTransform,
+    App, Div, ElementId, Entity, FontWeight, Hsla, Role as Aria, SharedString, Stateful, Svg, TextTransform,
     component::input::{Input, InputState},
     div,
     prelude::*,
     px, svg,
 };
 
-use super::text::styled;
+use super::{control::control, text::styled};
 use crate::design::{Radius, Text, tokens};
 
 /// An svg at `path` in the app's assets, in `color`: an icon takes no color from its parent.
@@ -14,12 +14,12 @@ pub fn icon(path: &'static str, size: f32, color: impl Into<Hsla>) -> Svg {
     svg().path(path).size(px(size)).flex_none().text_color(color)
 }
 
-/// A `side` px square around `glyph`, which lights on hover; the caller adds the click.
-pub fn icon_button(id: impl Into<ElementId>, glyph: Svg, side: f32, cx: &App) -> Stateful<Div> {
+/// A `side` px square around `glyph`, which lights on hover; `name` says what it does. The caller adds `on_press`.
+pub fn icon_button(id: impl Into<ElementId>, name: impl Into<SharedString>, glyph: Svg, side: f32, cx: &App) -> Stateful<Div> {
     const GROUP: &str = "icon-button";
     let t = tokens(cx);
     let (hover, lit) = (t.color.hover, t.color.text_1);
-    div()
+    let square = div()
         .id(id)
         .group(GROUP)
         .size(px(side))
@@ -30,10 +30,12 @@ pub fn icon_button(id: impl Into<ElementId>, glyph: Svg, side: f32, cx: &App) ->
         .rounded(t.radius(Radius::Sm))
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
-        .child(glyph.group_hover(GROUP, move |style| style.text_color(lit)))
+        .child(glyph.group_hover(GROUP, move |style| style.text_color(lit)));
+    control(square, Aria::Button, name, cx)
 }
 
-/// A clickable row: washed while `selected`, else lit on hover; the caller adds the click.
+/// A row's look: washed while `selected`, else lit on hover. Its collection gives it a role (`control`) and decides
+/// whether it is a tab stop.
 pub fn list_row(id: impl Into<ElementId>, selected: bool, cx: &App) -> Stateful<Div> {
     let t = tokens(cx);
     let c = t.color;

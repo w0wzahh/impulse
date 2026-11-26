@@ -1,6 +1,6 @@
 //! The game list at the left: favorites first, a filter, `+ ADD`.
 
-use gpui_kit::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px};
+use gpui_kit::{AnyElement, Context, FontWeight, IntoElement, Role as Aria, div, prelude::*, px};
 
 use super::{
     ImpulseScreen,
@@ -10,7 +10,7 @@ use super::{
 use crate::{
     design::{
         Text, tokens,
-        widgets::{Edge, bar, frame, input, list_row, text},
+        widgets::{Edge, Press, bar, control, frame, input, list_row, text},
     },
     lab::icons::Icon,
 };
@@ -120,14 +120,16 @@ impl ImpulseScreen {
             (false, true) => c.text_3,
             (false, false) => c.text_2,
         };
-        list_row(("game", at), current, cx)
+        // A tab stop per game for now; roving focus belongs to the list.
+        control(list_row(("game", at), current, cx), Aria::ListBoxOption, game.name, cx)
+            .aria_selected(current)
             .h(px(36.))
             .flex_none()
             .pl(t.u(4.))
             .pr(t.u(3.5))
             .gap(t.u(2.5))
             .rounded_none()
-            .on_click(cx.listener(move |screen, _, _, cx| {
+            .on_press(cx.listener(move |screen, _, _, cx| {
                 screen.open = at;
                 screen.menu = None;
                 cx.notify();

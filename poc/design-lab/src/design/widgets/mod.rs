@@ -2,6 +2,7 @@
 
 mod button;
 mod choice;
+mod control;
 mod menu;
 mod row;
 mod slider;
@@ -10,8 +11,9 @@ mod text;
 
 pub use button::{Size, Variant, button, pressable};
 pub use choice::{segmented, swatch, switch};
-pub use menu::{MenuEvent, dropdown};
+pub use control::{Press, bind_keys, control, navigable};
+pub use menu::{Dropdown, MenuEvent};
 pub use row::{icon, icon_button, input, keycap, list_row};
 pub use slider::Slider;
-pub use surface::{Edge, bar, brackets, frame, panel, pop, stage};
+pub use surface::{Edge, bar, brackets, frame, overlay, panel, pop, stage};
 pub use text::{badge, eyebrow, figure, hint, name, styled, text, title};

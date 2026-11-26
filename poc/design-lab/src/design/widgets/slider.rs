@@ -1,10 +1,12 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    App, Bounds, CursorStyle, DispatchPhase, ElementId, HitboxBehavior, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, RenderOnce, ScrollEvent, Styled, Window, canvas, fill, point, px, size,
+    AccessibleAction, App, Bounds, CursorStyle, DispatchPhase, ElementId, Entity, HitboxBehavior, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, RenderOnce, Role as Aria, ScrollEvent, SharedString, Styled, Window, canvas, div, fill, point,
+    prelude::*, px, size,
 };
 
+use super::control::control;
 use crate::design::tokens;
 
 const HEIGHT: f32 = 18.;
@@ -15,18 +17,20 @@ const TICK: (f32, f32, f32) = (6., 15., 3.);
 
 type OnChange = Rc<dyn Fn(f32, &mut Window, &mut App)>;
 
-/// Kept by id between frames: a drag outlives the frame it started in, and wheel notches may come faster than frames.
+/// Kept by id between frames: a drag outlives the frame it started in, and notches and keys may come faster than
+/// frames.
 #[derive(Default)]
 struct Held {
     dragging: bool,
-    /// The value drawn when a notch was sent, and the value sent.
+    /// The value drawn when a step was sent, and the value sent.
     sent: Option<(f32, f32)>,
 }
 
-/// A value in `range`, set by a press or a drag anywhere along it.
+/// A value in `range`, named `name`, set by a press or a drag anywhere along it, the arrows, or assistive tech.
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,
+    name: SharedString,
     value: f32,
     range: (f32, f32),
     steps: Option<u8>,
@@ -36,8 +40,15 @@ pub struct Slider {
 }
 
 impl Slider {
-    pub fn new(id: impl Into<ElementId>, value: f32, range: (f32, f32), on_change: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
-        Self { id: id.into(), value, range, steps: None, muted: false, disabled: false, on_change: Rc::new(on_change) }
+    pub fn new(
+        id: impl Into<ElementId>,
+        name: impl Into<SharedString>,
+        value: f32,
+        range: (f32, f32),
+        on_change: impl Fn(f32, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let (id, name, on_change) = (id.into(), name.into(), Rc::new(on_change));
+        Self { id, name, value, range, steps: None, muted: false, disabled: false, on_change }
     }
 
     /// Snaps to `count` positions, ends included; a ticked style draws them and the wheel moves one.
@@ -52,7 +63,7 @@ impl Slider {
         self
     }
 
-    /// Takes no input, the wheel included, so the page scrolls over it.
+    /// Takes no input, the wheel and the keys included, so the page scrolls over it; no tab stop.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -60,23 +71,23 @@ impl Slider {
 }
 
 impl RenderOnce for Slider {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, value, range, steps, muted, disabled, on_change } = self;
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self { id, name, value, range, steps, muted, disabled, on_change } = self;
+        let held = window.use_keyed_state(id.clone(), cx, |_, _| Held::default());
+        // A step drawn, or a value from elsewhere: the next step starts from what is drawn.
+        held.update(cx, |held, _| held.sent = held.sent.filter(|&(drawn, _)| drawn == value));
         let t = tokens(cx);
         let (c, thumb) = (t.color, t.thumb_shadow.clone());
         let lit = if muted { c.text_4 } else { c.accent.base };
         let ticks = steps.filter(|_| t.character.ticks);
         let span = range.1 - range.0;
-        let snap = move |fraction: f32| match steps {
-            Some(count) => (fraction * f32::from(count - 1)).round() / f32::from(count - 1),
-            None => fraction,
-        };
-        let fraction = snap(((value - range.0) / span).clamp(0., 1.));
+        let fraction = snap(((value - range.0) / span).clamp(0., 1.), steps);
+        let (stepped, change) = (held.clone(), on_change.clone());
+        let nudge = move |by: f32, window: &mut Window, cx: &mut App| change(step(&stepped, value, range, steps, by, cx), window, cx);
+        let (wheel, keys, up, down) = (nudge.clone(), nudge.clone(), nudge.clone(), nudge);
         let element = canvas(
-            move |bounds, window, cx| {
-                (window.insert_hitbox(bounds, HitboxBehavior::Normal), window.use_keyed_state(id, cx, |_, _| Held::default()))
-            },
-            move |bounds: Bounds<Pixels>, (hitbox, held), window, _| {
+            move |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |bounds: Bounds<Pixels>, hitbox, window, _| {
                 // A track's ends sit half a thumb in, so the thumb stays inside the hitbox at either end.
                 let (start, width) = match ticks {
                     Some(_) => (bounds.left(), bounds.size.width),
@@ -113,22 +124,14 @@ impl RenderOnce for Slider {
                         let tick = ((x - start) / px(TICK.0 + TICK.2)).floor().clamp(0., f32::from(count - 1));
                         range.0 + tick / f32::from(count - 1) * span
                     }
-                    None => range.0 + snap(((x - start) / width).clamp(0., 1.)) * span,
+                    None => range.0 + snap(((x - start) / width).clamp(0., 1.), steps) * span,
                 };
-                if let Some(count) = steps {
-                    let (change, wheel_hitbox, wheeled) = (on_change.clone(), hitbox.clone(), held.clone());
+                if steps.is_some() {
+                    let wheel_hitbox = hitbox.clone();
                     window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-                        if phase == DispatchPhase::Bubble && wheel_hitbox.is_hovered(window) {
+                        if phase == DispatchPhase::Bubble && wheel_hitbox.should_handle_scroll(window) {
                             let up = event.delta.pixel_delta(window.line_height()).y > px(0.);
-                            let step = span / f32::from(count - 1) * if up { 1. } else { -1. };
-                            // A notch before the next frame moves on from the last one sent.
-                            let from = match wheeled.read(cx).sent {
-                                Some((drawn, sent)) if drawn == value => sent,
-                                _ => value,
-                            };
-                            let to = range.0 + snap(((from + step - range.0) / span).clamp(0., 1.)) * span;
-                            wheeled.update(cx, |held, _| held.sent = Some((value, to)));
-                            change(to, window, cx);
+                            wheel(if up { 1. } else { -1. }, window, cx);
                             // Keeps the page from scrolling under it.
                             cx.stop_propagation();
                         }
@@ -136,15 +139,19 @@ impl RenderOnce for Slider {
                 }
                 let (pressed, moved, dragging) = (held.clone(), held.clone(), held);
                 let change = on_change.clone();
+                // A step after a press or a drag, before its frame, starts from where the pointer put it.
                 window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble && event.button == MouseButton::Left && hitbox.is_hovered(window) {
-                        pressed.update(cx, |held, _| held.dragging = true);
-                        change(value_at(event.position.x), window, cx);
+                        let to = value_at(event.position.x);
+                        pressed.update(cx, |held, _| *held = Held { dragging: true, sent: Some((value, to)) });
+                        change(to, window, cx);
                     }
                 });
                 window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble && event.pressed_button == Some(MouseButton::Left) && moved.read(cx).dragging {
-                        on_change(value_at(event.position.x), window, cx);
+                        let to = value_at(event.position.x);
+                        moved.update(cx, |held, _| held.sent = Some((value, to)));
+                        on_change(to, window, cx);
                     }
                 });
                 // Capture: a release that something else stops still ends the drag.
@@ -155,9 +162,47 @@ impl RenderOnce for Slider {
                 });
             },
         );
-        match ticks {
+        let element = match ticks {
             Some(count) => element.w(px(f32::from(count) * (TICK.0 + TICK.2))).h(px(TICK.1)),
             None => element.w_full().h(px(HEIGHT)),
+        };
+        let shown = control(div().id(id), Aria::Slider, name, cx)
+            .aria_numeric_value(f64::from(value))
+            .aria_min_numeric_value(f64::from(range.0))
+            .aria_max_numeric_value(f64::from(range.1))
+            .map(|shown| if ticks.is_some() { shown.flex_none() } else { shown.w_full() })
+            .child(element);
+        if disabled {
+            return shown;
         }
+        shown
+            .tab_index(0)
+            .on_key_down(move |event, window, cx| {
+                let by = match event.keystroke.key.as_str() {
+                    "left" | "down" => -1.,
+                    "right" | "up" => 1.,
+                    _ => return,
+                };
+                keys(by, window, cx);
+                cx.stop_propagation();
+            })
+            .on_a11y_action(AccessibleAction::Increment, move |_, window, cx| up(1., window, cx))
+            .on_a11y_action(AccessibleAction::Decrement, move |_, window, cx| down(-1., window, cx))
     }
+}
+
+/// The value `by` steps from the one last sent while the frame still draws the one it was sent from, so steps faster
+/// than frames add up: a stepped slider's step, else a hundredth of the range.
+fn step(held: &Entity<Held>, value: f32, range: (f32, f32), steps: Option<u8>, by: f32, cx: &mut App) -> f32 {
+    let span = range.1 - range.0;
+    let unit = steps.map_or(0.01, |count| 1. / f32::from(count - 1));
+    let from = held.read(cx).sent.map_or(value, |(_, sent)| sent);
+    let to = range.0 + snap(((from - range.0) / span + by * unit).clamp(0., 1.), steps) * span;
+    held.update(cx, |held, _| held.sent = Some((value, to)));
+    to
+}
+
+/// `fraction` at the nearest of `steps` positions, if any.
+fn snap(fraction: f32, steps: Option<u8>) -> f32 {
+    steps.map_or(fraction, |count| (fraction * f32::from(count - 1)).round() / f32::from(count - 1))
 }

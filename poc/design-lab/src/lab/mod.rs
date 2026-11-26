@@ -11,7 +11,7 @@ use std::{path::Path, rc::Rc, sync::Arc};
 
 use crate::design::{
     Text, tokens,
-    widgets::{stage, styled},
+    widgets::{navigable, overlay, stage, styled},
 };
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, ObjectFit, Render, Window, actions, div, img, prelude::*,
@@ -21,6 +21,7 @@ use impulse::ImpulseScreen;
 actions!(lab, [ToggleTweaks, CloseTweaks]);
 
 pub fn bind_keys(cx: &mut App) {
+    crate::design::widgets::bind_keys(cx);
     cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Lab")), KeyBinding::new("escape", CloseTweaks, Some("Lab"))]);
 }
 
@@ -48,9 +49,10 @@ impl Lab {
         let lab = cx.weak_entity();
         let toggle = Rc::new(move |_: &mut Window, cx: &mut App| drop(lab.update(cx, |lab, cx| lab.toggle_tweaks(cx))));
         let impulse = cx.new(|cx| ImpulseScreen::new(toggle, window, cx));
-        // Keys reach the lab's actions only through a focused element.
+        // Keys reach the lab's actions only through a focused element, so a control closed under focus hands it back.
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        cx.on_focus_lost(window, |lab, window, cx| lab.focus.focus(window, cx)).detach();
         let tweaks = std::env::var_os("LAB_TWEAKS").is_some();
         let wall = std::env::var_os("LAB_WALL").map(|path| Arc::from(Path::new(&path)));
         Self { screen: Screen::Impulse, tweaks, focus, impulse, wall, picked_row: 0, toggles: [true, false, true] }
@@ -72,7 +74,7 @@ impl Render for Lab {
             Screen::Impulse => self.impulse.clone().into_any_element(),
             Screen::Kit => self.showcase(cx).into_any_element(),
         };
-        styled(div(), Text::Body, t)
+        navigable(styled(div(), Text::Body, t))
             .track_focus(&self.focus)
             .key_context("Lab")
             .on_action(cx.listener(|lab, _: &ToggleTweaks, _, cx| lab.toggle_tweaks(cx)))
@@ -88,15 +90,33 @@ impl Render for Lab {
                 root.child(div().absolute().top_0().left_0().size_full().child(img(wall).size_full().object_fit(ObjectFit::Cover)))
             })
             .child(div().absolute().size_full().flex().child(screen))
-            .when(self.tweaks, |root| root.child(self.tweaks_popup(cx)))
+            .when(self.tweaks, |root| root.child(overlay(self.tweaks_popup(cx))))
     }
 }
 
-/// Saves the window's frame once it has settled, then quits.
+/// Saves the window's frame once it has settled, then quits; `LAB_KEYS="tab tab right"` types those keys first.
 #[cfg(feature = "shot")]
 pub fn shoot(window: gpui_kit::AnyWindowHandle, path: std::path::PathBuf, cx: &mut App) {
+    // `Keystroke::parse` takes a static: a shot runs once.
+    let keys: Vec<_> = std::env::var("LAB_KEYS")
+        .unwrap_or_default()
+        .leak()
+        .split_whitespace()
+        .filter_map(|key| gpui_kit::Keystroke::parse(key).ok())
+        .collect();
     cx.spawn(async move |cx| {
-        cx.background_executor().timer(std::time::Duration::from_millis(700)).await;
+        use std::time::Duration;
+        // Keys need the first frame's tab stops; a first run after a build compiles its shaders.
+        cx.background_executor().timer(Duration::from_millis(if keys.is_empty() { 700 } else { 2000 })).await;
+        for key in keys {
+            // Tab walks the last frame's stops, and the shot takes the last frame drawn: frames between. Enter and Space
+            // press on the key's release.
+            let _ = window.update(cx, |_, window, cx| {
+                window.dispatch_keystroke(key.clone(), cx);
+                window.dispatch_event(gpui_kit::PlatformInput::KeyUp(gpui_kit::KeyUpEvent { keystroke: key }), cx);
+            });
+            cx.background_executor().timer(Duration::from_millis(300)).await;
+        }
         let shot = window.update(cx, |_, window, _| window.render_to_image());
         match shot {
             Ok(Ok(image)) => image.save(&path).expect("shot saves"),

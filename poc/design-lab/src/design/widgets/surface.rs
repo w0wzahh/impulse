@@ -1,4 +1,6 @@
-use gpui_kit::{App, Bounds, BoxShadow, Corners, Div, IntoElement, Styled, canvas, div, fill, point, prelude::*, px, size};
+use gpui_kit::{
+    App, Bounds, BoxShadow, Corners, Deferred, Div, IntoElement, Styled, canvas, deferred, div, fill, point, prelude::*, px, size,
+};
 
 use crate::design::{Face, Pattern, Radius, tokens};
 
@@ -20,6 +22,11 @@ pub fn panel(cx: &App) -> Div {
 pub fn pop(cx: &App) -> Div {
     let t = tokens(cx);
     face(&t.material.pop).rounded(t.radius(Radius::Lg))
+}
+
+/// What opens over the page: drawn after it, its focus rings included, with its own rings over it.
+pub fn overlay(element: impl IntoElement) -> Deferred {
+    deferred(element).with_priority(1)
 }
 
 /// The window's chrome: a title bar, a sidebar, a status bar; a panel's material, a hairline on its `edge`.

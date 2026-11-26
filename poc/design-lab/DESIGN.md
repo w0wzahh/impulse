@@ -8,6 +8,31 @@ The plan the PoC tests, piece by piece, before a reusable kit is cut out of it.
 - One kit for many GPUI apps; Impulse's WASM plugins draw their UI through it too.
 - Speed and memory first: whatever can be done once per theme change is never done per frame.
 
+## Status
+
+Done in the PoC:
+
+- Theme: `theme/` is `tweak-theme`, no GPUI: knobs in OKLCH, source overrides, the file as a patch over a preset
+  (`version`, `extends`, migration, a bad key skipped), presets `web` and `impulse`, resolution to plain data. The
+  lab's adapter maps it to GPUI once per change; its `document` keeps the file's patch apart from `LAB_KNOBS`.
+- Surfaces: bars, panels and pops by one recipe; washes over them; `flat`, `subtle`, `glass` with `veil`, `frost`,
+  `lens`, and a pop's own veil and frost.
+- Style: `soft` and `hud` characters, text roles, control heights; Impulse's main window and the kit's gallery drawn
+  from the kit alone; live tweaks, copy and paste of the file.
+- Fork, Metal: see GPUI fork.
+
+Next, in order:
+
+1. Component semantics: focus, focus ring, Tab, activation, roles and names, arrows in a radio group and a slider.
+   Done for every control in the lab, the ring drawn over everything (a fork change); the rest is listed in the
+   component model.
+2. Motion: postponed.
+3. Stage `image` and `video`.
+4. Tours.
+5. D3D11.
+6. The cut: `tweak-ui`.
+7. Impulse.
+
 ## Theme file
 
 Three layers, each partial, each over the one before:
@@ -91,12 +116,30 @@ GPUI already is the reactive layer (`Entity`, `notify`, `Render`); the kit adds 
 A view is a function of a view model: the owner's logic projects its state into plain data, the view renders it and
 sends commands back, nothing else.
 
-1. Primitives: functions that return a styled `Div` (a surface's face, a text role). Visual only; the caller
-   chains anything.
-2. Components: `#[derive(IntoElement)]` structs with builder props and `RenderOnce`; props are plain data, handlers
-   apart. An interactive one owns its semantics: focus and focus-visible, keyboard activation, role and name for
-   accessibility, all ending in the same callback as a click.
-3. Views: an `Entity` that owns state (a select's open list, an input's text, a dialog, a tour).
+1. Primitives: functions that return a styled `Div` (a surface's face, a text role, a row's look). Visual only; the
+   caller chains anything.
+2. Controls: a function that returns a `Stateful<Div>` made a control by `control`: an accessible role and name,
+   and a focus ring shown only on keyboard focus (outside the box; inside for a collection's item, edge to edge with
+   its neighbors). The caller's `on_press` makes it a tab stop and its one callback, which a click, Enter, Space and
+   assistive tech all reach, so a look-only sample or an unavailable control never takes focus. Names are required.
+   A select is `Dropdown` over a face the caller makes of the current label: it owns the trigger's role, name, value
+   and availability. A collection's item takes `on_activate`: the same callback, its collection keeping the stops.
+3. Components: `#[derive(IntoElement)]` structs with `RenderOnce` once a control keeps state between frames under its
+   id: a segmented pick (its options' focus handles), a slider (its drag and the steps sent ahead of a frame).
+4. Views: an `Entity` that owns state (a select's open list, an input's text, a dialog, a tour).
+
+Keyboard (PoC):
+
+- Tab and Shift-Tab walk the window's tab stops in paint order: the kit's actions, handled on the app's root.
+- A radio group (segmented) is one tab stop at its current option; the arrows pick a neighbor and focus it. A slider
+  steps by its step, else a hundredth of its range, by the arrows, the wheel and assistive tech's increment.
+- The ring (`focus_outline`) is drawn after the tree, at its draw priority, in its ancestors' clip grown by the ring:
+  no padding for it, and a scroll container's edge does not cut it. What opens over the page goes through `overlay`
+  (deferred at priority 1), so it covers the page's rings and its own draw over it.
+- A control removed while focused hands the focus back to the app's root (`on_focus_lost`), so its keys still work.
+- Next: a focused element scrolls into view inside a scroll container (a fork change: GPUI scrolls only to an item it
+  tracks); roving focus in a long list (one tab stop, the arrows within); the arrows, Enter and Escape in an open
+  dropdown; Escape closing the pop it is in.
 
 A stateful component takes a stable id from its caller, and keeps its inner state (hover, transition) under that id,
 never under its type name or position: two rows of one list must not share or swap state when reordered.
@@ -172,7 +215,7 @@ chevron turns; dialogs, popovers, toasts and the tour enter and leave.
 
 Done, Metal: `backdrop-filter` (blur, saturate, a liquid edge), drop shadows outside their box. Every platform:
 `letter_spacing` and `text_transform` (uppercase), applied once per cache miss of the line layout; exact on a label,
-approximate across a ligature, a wrap or a reordered script.
+approximate across a ligature, a wrap or a reordered script. A focus ring over everything (`focus_outline`).
 
 Next, by need:
 
@@ -195,9 +238,6 @@ Each change stays small and is listed in `vendor/README.md`; a new release is co
   `[patch.crates-io]` lines.
 - `lab`: this PoC as the kit's gallery: every component under every preset, a screenshot per preset in the tests.
 
-In the PoC `theme/` already is `tweak-theme`: plain output types (colors generic, so the adapter maps them once),
-the file as a patch, sources and overrides. The lab's `document` keeps the file's patch apart from the run's
-`LAB_KNOBS`; copy, paste and save use the patch.
 
 ## Impulse
 
@@ -219,4 +259,6 @@ the file as a patch, sources and overrides. The lab's `document` keeps the file'
 
 ## Open
 
+- `frost` 0 on glass still blurs about 1 px: the backdrop is read at half size. A full-size path makes it sharp at
+  the cost of a full-size copy per frame; measure in a release build first.
 - The web's live tweaks: the theme crate as WASM in the browser, or the static `theme.css` plus the web's own runtime.

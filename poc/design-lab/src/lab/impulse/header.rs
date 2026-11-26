@@ -7,7 +7,7 @@ use super::{ImpulseScreen, square};
 use crate::{
     design::{
         Radius, Text,
-        widgets::{Edge, bar, frame, icon_button, keycap, text},
+        widgets::{Edge, Press, bar, frame, icon_button, keycap, text},
     },
     lab::icons::Icon,
 };
@@ -40,11 +40,11 @@ impl ImpulseScreen {
             .child(text(Text::Field, ">", cx).font_weight(FontWeight::BOLD).text_color(c.accent.ink))
             .child(text(Text::Field, "search 3,654 trainers", cx).flex_1())
             .child(keycap("search-key", "Ctrl K", cx).flex_none());
-        let account = control("settings", Icon::Settings, cx)
+        let account = tool("settings", "Settings", Icon::Settings, cx)
             .gap(t.u(2.5))
-            .on_click(move |_, window, cx| tweaks(window, cx))
+            .on_press(move |_, window, cx| tweaks(window, cx))
             .child(text(Text::Body, "Player", cx).text_size(t.text(13.)).font_weight(FontWeight::SEMIBOLD).text_color(c.text_1));
-        let caption = |id, glyph: Icon| icon_button(id, glyph.svg(12., c.text_3), 12., cx).w(px(44.)).h_full().rounded_none();
+        let caption = |id, name, glyph: Icon| icon_button(id, name, glyph.svg(12., c.text_3), 12., cx).w(px(44.)).h_full().rounded_none();
         bar(Edge::Bottom, cx)
             .h(px(52.))
             .flex_none()
@@ -61,22 +61,22 @@ impl ImpulseScreen {
                     .flex()
                     .items_center()
                     .gap(t.u(3.5))
-                    .child(control("remote", Icon::Phone, cx).gap(t.u(1.75)).child(square(6., c.accent.base, cx)))
+                    .child(tool("remote", "Remote panel", Icon::Phone, cx).gap(t.u(1.75)).child(square(6., c.accent.base, cx)))
                     .child(account)
                     .child(
                         div()
                             .h_full()
                             .flex()
-                            .child(caption("minimize", Icon::WinMin))
-                            .child(caption("maximize", Icon::WinMax))
-                            .child(caption("close", Icon::Close)),
+                            .child(caption("minimize", "Minimize", Icon::WinMin))
+                            .child(caption("maximize", "Maximize", Icon::WinMax))
+                            .child(caption("close", "Close", Icon::Close)),
                     ),
             )
     }
 }
 
 /// A title bar button: its glyph lights on hover; the caller adds the rest.
-fn control(id: &'static str, glyph: Icon, cx: &Context<ImpulseScreen>) -> Stateful<Div> {
+fn tool(id: &'static str, name: &'static str, glyph: Icon, cx: &Context<ImpulseScreen>) -> Stateful<Div> {
     let t = crate::design::tokens(cx);
-    icon_button(id, glyph.svg(16., t.color.text_3), 34., cx).w_auto().px(t.u(2.25)).rounded(t.radius(Radius::Base))
+    icon_button(id, name, glyph.svg(16., t.color.text_3), 34., cx).w_auto().px(t.u(2.25)).rounded(t.radius(Radius::Base))
 }

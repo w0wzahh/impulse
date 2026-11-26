@@ -1,11 +1,11 @@
 //! A sample app screen built only from `design`: what each knob changes, side by side.
 
-use gpui_kit::{App, Context, Div, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*, px};
+use gpui_kit::{App, Context, Div, FontWeight, IntoElement, ParentElement, Role as Aria, Styled, div, prelude::*, px};
 
 use super::Lab;
 use crate::design::{
     Radius, Role, tokens,
-    widgets::{Size, Variant, badge, button, eyebrow, figure, hint, name, panel, pop, switch, title},
+    widgets::{Press, Size, Variant, badge, button, control, eyebrow, figure, hint, name, panel, pop, switch, title},
 };
 
 const GAMES: [(&str, &str); 6] = [
@@ -60,8 +60,8 @@ impl Lab {
             .child(eyebrow("LIBRARY", cx).px(t.u(2.)).pb(t.u(1.)))
             .children(GAMES.iter().enumerate().map(|(index, &(name, mods))| {
                 let picked = index == self.picked_row;
-                div()
-                    .id(("game", index))
+                control(div().id(("game", index)), Aria::ListBoxOption, name, cx)
+                    .aria_selected(picked)
                     .flex()
                     .items_center()
                     .gap(t.u(2.5))
@@ -73,7 +73,7 @@ impl Lab {
                         true => row.bg(c.accent.soft).text_color(c.accent.ink),
                         false => row.text_color(c.text_2).hover(move |style| style.bg(c.hover).text_color(c.text_1)),
                     })
-                    .on_click(cx.listener(move |lab, _, _, cx| {
+                    .on_press(cx.listener(move |lab, _, _, cx| {
                         lab.picked_row = index;
                         cx.notify();
                     }))
@@ -95,7 +95,7 @@ impl Lab {
                 .items_center()
                 .gap(t.u(4.))
                 .child(div().flex_1().flex().flex_col().gap(px(2.)).child(name(title, cx)).child(hint(about, cx)))
-                .child(switch(("toggle", index), self.toggles[index], cx).on_click(cx.listener(move |lab, _, _, cx| {
+                .child(switch(("toggle", index), title, self.toggles[index], cx).on_press(cx.listener(move |lab, _, _, cx| {
                     lab.toggles[index] = !lab.toggles[index];
                     cx.notify();
                 })))
@@ -124,7 +124,7 @@ fn header(cx: &Context<Lab>) -> Div {
                 .gap(gap)
                 .child(
                     button("tweaks", "Tweaks", Variant::Ghost, Role::Neutral, Size::Lg, cx)
-                        .on_click(cx.listener(|lab, _, _, cx| lab.toggle_tweaks(cx))),
+                        .on_press(cx.listener(|lab, _, _, cx| lab.toggle_tweaks(cx))),
                 )
                 .child(button("trainer", "Trainer", Variant::Outline, Role::Neutral, Size::Lg, cx))
                 .child(button("launch", "Launch", Variant::Solid, Role::Accent, Size::Lg, cx)),

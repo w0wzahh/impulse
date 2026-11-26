@@ -1,7 +1,7 @@
 //! The mods: collections, a filter with the save switch and RESET, then pinned first and the trainer's categories,
 //! each foldable.
 
-use gpui_kit::{AnyElement, Context, Div, FontWeight, IntoElement, SharedString, div, prelude::*, px};
+use gpui_kit::{AnyElement, Context, Div, FontWeight, IntoElement, Role as Aria, SharedString, Toggled, div, prelude::*, px};
 
 use super::{
     ImpulseScreen,
@@ -10,7 +10,7 @@ use super::{
 use crate::{
     design::{
         Radius, Role, Text, tokens,
-        widgets::{Size, Variant, button, icon_button, input, keycap, panel, switch, text},
+        widgets::{Press, Size, Variant, button, control, icon_button, input, keycap, panel, switch, text},
     },
     lab::icons::Icon,
 };
@@ -101,7 +101,7 @@ impl ImpulseScreen {
                 (false, true) => c.text_2,
                 (false, false) => c.text_3,
             };
-            div()
+            let chip = div()
                 .id(("collection", at))
                 .flex()
                 .flex_none()
@@ -116,13 +116,14 @@ impl ImpulseScreen {
                 .text_color(color)
                 .child(glyph.svg(13., color))
                 .child(text(Text::Tag, name, cx).font_weight(FontWeight::MEDIUM))
-                .when(self.running(), |chip| {
-                    chip.cursor_pointer().on_click(cx.listener(move |screen, _, _, cx| {
-                        for &index in mods {
-                            screen.set(index, if on { 0. } else { 1. }, cx);
-                        }
-                    }))
-                })
+                .aria_toggled(if on { Toggled::True } else { Toggled::False });
+            control(chip, Aria::Button, name, cx).when(self.running(), |chip| {
+                chip.cursor_pointer().on_press(cx.listener(move |screen, _, _, cx| {
+                    for &index in mods {
+                        screen.set(index, if on { 0. } else { 1. }, cx);
+                    }
+                }))
+            })
         });
         div()
             .h(px(40.))
@@ -135,7 +136,10 @@ impl ImpulseScreen {
             .border_b_1()
             .border_color(c.stroke_1)
             .child(div().flex_1().min_w_0().flex().gap(t.u(1.5)).children(chips))
-            .child(icon_button("collection-add", Icon::Plus.svg(13., c.text_3), 28., cx).when(!self.running(), |add| add.opacity(0.4)))
+            .child(
+                icon_button("collection-add", "Add a collection", Icon::Plus.svg(13., c.text_3), 28., cx)
+                    .when(!self.running(), |add| add.opacity(0.4)),
+            )
     }
 
     /// The right of the filter row: the save switch and RESET.
@@ -151,28 +155,26 @@ impl ImpulseScreen {
             .child(div().w(px(1.)).h(px(16.)).bg(c.stroke_2))
             .child(
                 div()
-                    .id("save-mods")
                     .flex()
                     .items_center()
                     .gap(t.u(2.))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|screen, _, _, cx| {
-                        screen.save_mods = !screen.save_mods;
-                        cx.notify();
-                    }))
                     .child(text(Text::Tag, "Save", cx).font_weight(FontWeight::MEDIUM).text_color(if self.save_mods {
                         c.text_2
                     } else {
                         c.text_4
                     }))
-                    .child(switch("save-switch", self.save_mods, cx)),
+                    // The switch is the one control: its label is the caption beside it.
+                    .child(switch("save-switch", "Save mods", self.save_mods, cx).on_press(cx.listener(|screen, _, _, cx| {
+                        screen.save_mods = !screen.save_mods;
+                        cx.notify();
+                    }))),
             )
             .child(
                 button("reset-mods", "Reset", Variant::Outline, Role::Neutral, Size::Sm, cx)
                     .h(px(24.))
                     .when(!resettable, |reset| reset.opacity(0.4).cursor_default())
                     .when(resettable, |reset| {
-                        reset.on_click(cx.listener(|screen, _, window, cx| {
+                        reset.on_press(cx.listener(|screen, _, window, cx| {
                             for (at, cheat) in CHEATS.iter().enumerate() {
                                 screen.set(at, cheat.default, cx);
                                 screen.show_field(at, window, cx);
@@ -200,15 +202,15 @@ impl ImpulseScreen {
             .child(text(Text::Heading, title, cx).text_color(c.text_1))
             .child(text(Text::Meta, format!("{count:02}"), cx).text_color(c.text_3))
             .child(div().flex_1())
-            .child(icon_button(SharedString::from(title), chevron.svg(13., c.text_3), 26., cx).on_click(cx.listener(
-                move |screen, _, _, cx| {
+            .child(icon_button(SharedString::from(title), title, chevron.svg(13., c.text_3), 26., cx).aria_expanded(!folded).on_press(
+                cx.listener(move |screen, _, _, cx| {
                     match screen.folded.iter().position(|&folded| folded == title) {
                         Some(at) => drop(screen.folded.remove(at)),
                         None => screen.folded.push(title),
                     }
                     cx.notify();
-                },
-            )))
+                }),
+            ))
             .into_any_element()
     }
 
@@ -260,8 +262,8 @@ impl ImpulseScreen {
                     .child(text(Text::Name, cheat.name, cx).min_w_0().truncate().text_color(name_color))
                     .when_some(cheat.tip, |name, _| name.child(Icon::Info.svg(13., c.text_3)))
                     .child(
-                        div()
-                            .id(("pin", index))
+                        control(div().id(("pin", index)), Aria::Button, "Pin", cx)
+                            .aria_toggled(if pinned { Toggled::True } else { Toggled::False })
                             .group("pin")
                             .size(px(22.))
                             .flex_none()
@@ -269,7 +271,7 @@ impl ImpulseScreen {
                             .items_center()
                             .justify_center()
                             .cursor_pointer()
-                            .on_click(cx.listener(move |screen, _, _, cx| {
+                            .on_press(cx.listener(move |screen, _, _, cx| {
                                 screen.pinned[index] = !screen.pinned[index];
                                 cx.notify();
                             }))

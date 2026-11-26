@@ -10,7 +10,7 @@ use super::{
 use crate::{
     design::{
         Role, Text, tokens,
-        widgets::{MenuEvent, Size, Slider, Variant, button, dropdown, frame, input, switch, text},
+        widgets::{Dropdown, MenuEvent, Press, Size, Slider, Variant, button, frame, input, switch, text},
     },
     lab::icons::Icon,
 };
@@ -19,23 +19,27 @@ impl ImpulseScreen {
     pub(super) fn control(&self, index: usize, cx: &Context<Self>) -> AnyElement {
         let t = tokens(cx);
         let c = t.color;
-        let (value, live) = (self.values[index], self.is_live(index));
+        let (value, live, running) = (self.values[index], self.is_live(index), self.running());
         let value_color = if live { c.accent.ink } else { c.text_3 };
         match CHEATS[index].kind {
-            Kind::Toggle => switch(("toggle", index), live, cx)
-                .on_click(cx.listener(move |screen, _, _, cx| {
-                    let on = screen.values[index] != 0.;
-                    screen.set(index, if on { 0. } else { 1. }, cx);
-                }))
+            // Idle, a control shows its value but is no tab stop: the trainer would not take it.
+            Kind::Toggle => switch(("toggle", index), CHEATS[index].name, live, cx)
+                .when(running, |toggle| {
+                    toggle.on_press(cx.listener(move |screen, _, _, cx| {
+                        let on = screen.values[index] != 0.;
+                        screen.set(index, if on { 0. } else { 1. }, cx);
+                    }))
+                })
                 .into_any_element(),
             Kind::Slider { min, max } => {
                 let this = cx.weak_entity();
-                let slider = Slider::new(("slider", index), value as f32, (min as f32, max as f32), move |value, _, cx| {
-                    this.update(cx, |screen, cx| screen.set(index, f64::from(value), cx)).ok();
-                })
-                .steps(10)
-                .muted(!live)
-                .disabled(!self.running());
+                let slider =
+                    Slider::new(("slider", index), CHEATS[index].name, value as f32, (min as f32, max as f32), move |value, _, cx| {
+                        this.update(cx, |screen, cx| screen.set(index, f64::from(value), cx)).ok();
+                    })
+                    .steps(10)
+                    .muted(!live)
+                    .disabled(!running);
                 div()
                     .flex()
                     .items_center()
@@ -49,23 +53,25 @@ impl ImpulseScreen {
                 .flex()
                 .gap(t.u(2.))
                 .child(self.field(index, cx))
-                .child(self.press(index, "Set", cx).on_click(cx.listener(move |screen, _, window, cx| {
-                    let typed = screen.fields[index].as_ref().and_then(|field| field.read(cx).value().trim().parse().ok());
-                    if let Some(value) = typed {
-                        screen.set(index, value, cx);
-                    }
-                    screen.show_field(index, window, cx);
-                    screen.flash(index, cx);
-                })))
+                .child(self.press(index, "Set", cx).when(running, |set| {
+                    set.on_press(cx.listener(move |screen, _, window, cx| {
+                        let typed = screen.fields[index].as_ref().and_then(|field| field.read(cx).value().trim().parse().ok());
+                        if let Some(value) = typed {
+                            screen.set(index, value, cx);
+                        }
+                        screen.show_field(index, window, cx);
+                        screen.flash(index, cx);
+                    }))
+                }))
                 .into_any_element(),
             Kind::Number { step, .. } => {
                 let nudge = |id: &'static str, label: &'static str, by: f64| {
-                    button((id, index), label, Variant::Outline, Role::Neutral, Size::Sm, cx).w(px(26.)).px_0().on_click(cx.listener(
-                        move |screen, _, window, cx| {
+                    button((id, index), label, Variant::Outline, Role::Neutral, Size::Sm, cx).w(px(26.)).px_0().when(running, |nudge| {
+                        nudge.on_press(cx.listener(move |screen, _, window, cx| {
                             screen.set(index, screen.values[index] + by, cx);
                             screen.show_field(index, window, cx);
-                        },
-                    ))
+                        }))
+                    })
                 };
                 div()
                     .flex()
@@ -78,49 +84,43 @@ impl ImpulseScreen {
             Kind::Button => self
                 .press(index, "Execute", cx)
                 .px(t.u(3.5))
-                .on_click(cx.listener(move |screen, _, _, cx| screen.flash(index, cx)))
+                .when(running, |execute| execute.on_press(cx.listener(move |screen, _, _, cx| screen.flash(index, cx))))
                 .into_any_element(),
             Kind::Selection(options) => {
                 let current = value as usize;
-                let trigger = frame(cx)
-                    .id(("select", index))
-                    .w(px(112.))
-                    .h(px(26.))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(t.u(1.5))
-                    .pl(t.u(2.5))
-                    .pr(t.u(2.))
-                    .cursor_pointer()
-                    .text_color(c.text_2)
-                    .child(text(Text::Tag, options[current], cx).min_w_0().truncate())
-                    .child(Icon::ChevronDown.svg(11., c.text_3));
-                if !self.running() {
-                    return trigger.into_any_element();
-                }
+                let trigger = |value| {
+                    frame(cx)
+                        .id(("select", index))
+                        .w(px(112.))
+                        .h(px(26.))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(t.u(1.5))
+                        .pl(t.u(2.5))
+                        .pr(t.u(2.))
+                        .cursor_pointer()
+                        .text_color(c.text_2)
+                        .child(text(Text::Tag, value, cx).min_w_0().truncate())
+                        .child(Icon::ChevronDown.svg(11., c.text_3))
+                };
                 let this = cx.weak_entity();
-                dropdown(
-                    trigger,
-                    self.menu == Some(index),
-                    options,
-                    current,
-                    px(112.),
-                    move |event, _, cx| {
-                        this.update(cx, |screen, cx| {
-                            if let MenuEvent::Pick(option) = event {
-                                screen.set(index, option as f64, cx);
-                            }
-                            screen.menu = match event {
-                                MenuEvent::Open(true) => Some(index),
-                                _ => None,
-                            };
-                            cx.notify();
-                        })
-                        .ok();
-                    },
-                    cx,
-                )
+                Dropdown::new(trigger, CHEATS[index].name, options.iter().copied(), current, move |event, _, cx| {
+                    this.update(cx, |screen, cx| {
+                        if let MenuEvent::Pick(option) = event {
+                            screen.set(index, option as f64, cx);
+                        }
+                        screen.menu = match event {
+                            MenuEvent::Open(true) => Some(index),
+                            _ => None,
+                        };
+                        cx.notify();
+                    })
+                    .ok();
+                })
+                .open(self.menu == Some(index))
+                .width(px(112.))
+                .disabled(!running)
                 .into_any_element()
             }
         }

@@ -19,8 +19,8 @@ use crate::{
     Action, AnyDrag, AnyElement, AnyTooltip, AnyView, App, BackGestureEvent, Bounds, ClickEvent,
     DispatchPhase, Display, Element, ElementId, Entity, EntityId, ExternalDragPayload,
     ExternalDragPayloadSource, FileDropEvent, FocusHandle, Global, GlobalElementId, Hitbox,
-    HitboxBehavior, HitboxId, InspectorElementId, IntoElement, IsZero, KeyContext, KeyDownEvent,
-    KeyUpEvent, KeyboardButton, KeyboardClickEvent, LayoutId, LongPressEvent,
+    HitboxBehavior, HitboxId, Hsla, InspectorElementId, IntoElement, IsZero, KeyContext,
+    KeyDownEvent, KeyUpEvent, KeyboardButton, KeyboardClickEvent, LayoutId, LongPressEvent,
     ModifiersChangedEvent, MouseButton, MouseClickEvent, MouseDownEvent, MouseExitEvent,
     MouseMoveEvent, MousePressureEvent, MouseUpEvent, OngoingScroll, Overflow, ParentElement,
     PinchEvent, Pixels, Point, Render, ScrollEvent, SharedString, Size, Style, StyleRefinement,
@@ -1346,6 +1346,29 @@ pub trait InteractiveElement: Sized {
         self.interactivity().focus_visible_style = Some(Box::new(f(StyleRefinement::default())));
         self
     }
+
+    /// Impulse: a ring drawn while this element has keyboard focus, as CSS
+    /// `:focus-visible { outline }`, but over everything at its draw priority and clipped only by
+    /// its ancestors' mask grown by the ring.
+    fn focus_outline(mut self, outline: Outline) -> Self
+    where
+        Self: Sized,
+    {
+        self.interactivity().focus_outline = Some(outline);
+        self
+    }
+}
+
+/// Impulse: a focus ring, as CSS `outline`: `offset` from the box as CSS `outline-offset`,
+/// `-width` to draw it inside.
+#[derive(Clone, Copy, Debug)]
+pub struct Outline {
+    /// The ring's color.
+    pub color: Hsla,
+    /// The ring's thickness.
+    pub width: Pixels,
+    /// The gap between the box and the ring.
+    pub offset: Pixels,
 }
 
 /// A trait for elements that want to use the standard GPUI interactivity features
@@ -2204,6 +2227,9 @@ pub struct Interactivity {
     pub(crate) focus_style: Option<Box<StyleRefinement>>,
     pub(crate) in_focus_style: Option<Box<StyleRefinement>>,
     pub(crate) focus_visible_style: Option<Box<StyleRefinement>>,
+    pub(crate) focus_outline: Option<Outline>,
+    /// Impulse: the opacity this frame's outline is drawn at, set when the box paints.
+    pub(crate) outline_shown: Option<Rc<Cell<f32>>>,
     pub(crate) hover_style: Option<Box<StyleRefinement>>,
     pub(crate) group_hover_style: Option<GroupStyle>,
     pub(crate) active_style: Option<Box<StyleRefinement>>,
@@ -2409,6 +2435,21 @@ impl Interactivity {
                     element_state.map(|element_state| element_state.unwrap_or_default());
                 let style = self.compute_style_internal(None, element_state.as_mut(), window, cx);
 
+                if let Some(outline) = self.focus_outline
+                    && window.last_input_was_keyboard()
+                    && self
+                        .tracked_focus_handle
+                        .as_ref()
+                        .is_some_and(|handle| handle.is_focused(window))
+                {
+                    let radii = style
+                        .corner_radii
+                        .to_pixels(window.rem_size())
+                        .clamp_radii_for_quad_size(bounds.size);
+                    let shown = self.outline_shown.insert(Rc::default()).clone();
+                    window.defer_outline(bounds, radii, outline, shown, cx);
+                }
+
                 if let Some(element_state) = element_state.as_mut() {
                     if let Some(clicked_state) = element_state.clicked_state.as_ref() {
                         let clicked_state = clicked_state.borrow();
@@ -2596,6 +2637,9 @@ impl Interactivity {
                 }
 
                 window.with_element_opacity(style.opacity, |window| {
+                    if let Some(shown) = &self.outline_shown {
+                        shown.set(window.element_opacity());
+                    }
                     style.paint(bounds, window, cx, |window: &mut Window, cx: &mut App| {
                         window.with_text_style(style.text_style().cloned(), |window| {
                             window.with_content_mask(

@@ -19,15 +19,15 @@ impl ImpulseScreen {
     pub(super) fn status(&self, cx: &Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
         let c = t.color;
-        let link = |id: &'static str, glyph: Icon, color| icon_button(id, glyph.svg(13., color), 22., cx);
+        let link = |id: &'static str, name: &'static str, glyph: Icon, color| icon_button(id, name, glyph.svg(13., color), 22., cx);
         let links = div()
             .flex()
             .items_center()
             .gap(px(2.))
-            .child(link("github", Icon::Github, c.text_3))
-            .child(link("discord", Icon::Discord, c.text_3))
-            .child(link("bug", Icon::Bug, c.text_3))
-            .child(link("support", Icon::Coffee, c.accent.base))
+            .child(link("github", "GitHub", Icon::Github, c.text_3))
+            .child(link("discord", "Discord", Icon::Discord, c.text_3))
+            .child(link("bug", "Report a bug", Icon::Bug, c.text_3))
+            .child(link("support", "Support", Icon::Coffee, c.accent.base))
             .child(div().w(px(1.)).h(px(12.)).ml(t.u(2.)).bg(c.stroke_2));
         let meta = |content: String| text(Text::Meta, content, cx);
         bar(Edge::Top, cx)
