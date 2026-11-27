@@ -1,6 +1,7 @@
 //! The lab window: the stage, a screen (Impulse's window or the kit's gallery) and the tweaks in a popup over it,
 //! all drawn with `design`.
 
+mod form;
 mod guide;
 pub mod icons;
 mod impulse;
@@ -59,6 +60,7 @@ pub struct Lab {
     // The gallery's sample state: what a real app would keep.
     picked_row: usize,
     toggles: [bool; 3],
+    form: form::Form,
 }
 
 impl Lab {
@@ -85,6 +87,7 @@ impl Lab {
             tours.update(cx, |tours, cx| tours.start(tour, cx));
         }
         let tweaks_part = part(cx, |lab, _, cx| lab.tweaks_popup(cx).into_any_element());
+        let form = form::Form::new(window, cx);
         Self {
             screen: Screen::Impulse,
             tweaks,
@@ -97,6 +100,7 @@ impl Lab {
             tweaks_part,
             picked_row: 0,
             toggles: [true, false, true],
+            form,
         }
     }
 

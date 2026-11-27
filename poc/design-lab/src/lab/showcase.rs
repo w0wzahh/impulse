@@ -36,6 +36,8 @@ impl Lab {
         let gap = t.u(4.);
         div().flex_1().min_w_0().flex().gap(gap).p(gap).child(self.sidebar(cx)).child(
             div()
+                .id("gallery")
+                .overflow_y_scroll()
                 .flex_1()
                 .min_w_0()
                 .flex()
@@ -44,7 +46,8 @@ impl Lab {
                 .child(header(cx))
                 .child(div().flex().gap(gap).children(STATS.map(|stat| stat_card(stat, cx))))
                 .child(div().flex().gap(gap).child(buttons(cx)).child(self.controls(cx)))
-                .child(div().flex().gap(gap).items_start().child(alert(cx)).child(menu(cx))),
+                .child(div().flex().gap(gap).items_start().child(alert(cx)).child(menu(cx)))
+                .child(self.form(cx)),
         )
     }
 
@@ -133,7 +136,7 @@ fn header(cx: &Context<Lab>) -> Div {
         )
 }
 
-fn card(name: &'static str, cx: &App) -> Div {
+pub(super) fn card(name: &'static str, cx: &App) -> Div {
     let t = tokens(cx);
     panel(cx).flex_1().min_w_0().flex().flex_col().gap(t.u(3.)).p(t.u(4.)).child(eyebrow(name, cx))
 }
