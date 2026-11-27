@@ -110,3 +110,42 @@ fn a_number_input_steps_with_the_arrows_and_stays_in_its_range() {
     press(&mut cx, window.into(), "down down");
     assert_eq!(value(&mut cx), "3");
 }
+
+/// A number field between two stops.
+struct Between {
+    root: FocusHandle,
+    state: Entity<InputState>,
+    before: FocusHandle,
+    after: FocusHandle,
+}
+
+impl Render for Between {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        navigable(div().size_full())
+            .track_focus(&self.root)
+            .child(div().id("before").h(gpui_kit::px(30.)).track_focus(&self.before))
+            .child(number_input(&self.state, "Count", cx))
+            .child(div().id("after").h(gpui_kit::px(30.)).track_focus(&self.after))
+    }
+}
+
+#[test]
+fn shift_tab_leaves_a_number_input_backwards() {
+    let mut cx = app();
+    let (before, after) = cx.update(|cx| (cx.focus_handle().tab_stop(true), cx.focus_handle().tab_stop(true)));
+    let window = cx.add_window({
+        let (before, after) = (before.clone(), after.clone());
+        move |window, cx| {
+            let root = cx.focus_handle();
+            root.focus(window, cx);
+            let state = cx.new(|cx| InputState::new(window, cx).step(1.));
+            Between { root, state, before, after }
+        }
+    });
+    press(&mut cx, window.into(), "tab tab tab");
+    assert!(cx.update_window(window.into(), |_, w, _| after.is_focused(w)).unwrap(), "forwards: before, the field, after");
+    press(&mut cx, window.into(), "shift-tab");
+    assert!(cx.update_window(window.into(), |_, w, _| !before.is_focused(w) && !after.is_focused(w)).unwrap(), "back into the field");
+    press(&mut cx, window.into(), "shift-tab");
+    assert!(cx.update_window(window.into(), |_, w, _| before.is_focused(w)).unwrap(), "and out of it");
+}

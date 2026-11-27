@@ -87,9 +87,13 @@ impl TabStopMap {
         let order = self.order();
         let from = focused_id.and_then(|id| order.by_id.get(id).copied());
         let stop = |node: &&TabStopNode| node.tab_stop;
+        // Impulse: a handle tracked twice (a wrapper and its editor) is one stop: not the one just left.
+        let ahead = |node: &&TabStopNode| {
+            node.tab_stop && !focused_id.is_some_and(|id| self.focus_handle_at(node).id == *id)
+        };
         let found = match (from, forward) {
-            (Some(at), true) => order.nodes[at + 1..].iter().find(stop),
-            (Some(at), false) => order.nodes[..at].iter().rev().find(stop),
+            (Some(at), true) => order.nodes[at + 1..].iter().find(ahead),
+            (Some(at), false) => order.nodes[..at].iter().rev().find(ahead),
             (None, _) => None,
         };
         let found = found.or_else(|| match forward {

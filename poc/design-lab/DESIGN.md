@@ -148,7 +148,8 @@ sends commands back, nothing else.
 
 Keyboard (PoC):
 
-- Tab and Shift-Tab walk the window's tab stops in paint order: the kit's actions, handled on the app's root.
+- Tab and Shift-Tab walk the window's tab stops in paint order: the kit's actions, handled on the app's root. A
+  handle tracked twice (a number field's wrapper and its editor) is one stop (a fork change: stepping skips the focused id).
 - A collection is one tab stop (`roving`): the item focused, else its current one, so Tab leaves from where the keys
   moved and comes back to the current item. An item's focus is kept under its own id: a reorder keeps it. In a radio
   group (segmented) the arrows, Home and End pick and focus; in a list (`ListBox`) they move the focus only, Enter
