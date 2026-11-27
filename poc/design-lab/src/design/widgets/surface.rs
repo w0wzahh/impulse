@@ -22,15 +22,15 @@ pub fn pop(cx: &App) -> Div {
     face(&t.material.pop).rounded(t.radius(Radius::Lg))
 }
 
-/// How far a pop's nose stands out: the gap to leave between a pop and its target.
-pub fn nose_height(cx: &App) -> Pixels {
-    tokens(cx).u(2.5)
-}
-
-/// A `pop` whose nose points at `target`, on the side that faces it.
-pub fn pop_toward(target: Bounds<Pixels>, cx: &App) -> Div {
+/// A `pop` for `target`, and the gap to leave between them. It points at the target with a nose on the side that
+/// faces it, unless the theme has noses off.
+pub fn pop_toward(target: Bounds<Pixels>, cx: &App) -> (Div, Pixels) {
     let t = tokens(cx);
-    pop(cx).nose(Nose::toward(target, t.u(7.), nose_height(cx), t.u(1.5), t.u(1.25)))
+    if !t.nose {
+        return (pop(cx), t.u(1.5));
+    }
+    let height = t.u(2.5);
+    (pop(cx).nose(Nose::toward(target, t.u(7.), height, t.u(1.5), t.u(1.25))), height)
 }
 
 /// What opens over the page: drawn after it, its focus rings included, with its own rings over it.
@@ -81,8 +81,10 @@ fn filled(face: &Face) -> Div {
 #[cfg(test)]
 mod tests {
     use gpui_kit::{Corners, NoseShape, point, size};
+    use tweak_theme::{Knobs, Overrides, resolve};
 
     use super::*;
+    use crate::design::testing::app;
 
     fn nose_on(target: Bounds<Pixels>) -> NoseShape {
         nose_in(px(200.), Nose::toward(target, px(28.), px(10.), px(6.), px(5.)))
@@ -133,5 +135,19 @@ mod tests {
             assert!((base - width / 2.).abs() < 1e-3, "{width} {height} {tip}: {base}");
             assert!(shape.blend <= shape.height);
         }
+    }
+
+    #[test]
+    fn a_pop_points_with_a_nose_unless_the_theme_has_noses_off() {
+        let cx = app();
+        let above = target(130., 40., 40., 30.);
+        let (mut pop, gap) = cx.update(|cx| pop_toward(above, cx));
+        assert!(pop.style().nose.is_some());
+        let (mut plain, short) = cx.update(|cx| {
+            crate::design::set(cx, &resolve(&Knobs { nose: false, ..Knobs::default() }, &Overrides::default(), None));
+            pop_toward(above, cx)
+        });
+        assert!(plain.style().nose.is_none());
+        assert!(px(0.) < short && short < gap, "{short:?} {gap:?}");
     }
 }

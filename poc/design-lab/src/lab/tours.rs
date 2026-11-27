@@ -2,7 +2,7 @@
 
 use tweak_theme::{Choices, Stage};
 
-use crate::design::tour::{Anchor, Fact, Route, Side, Signal, Step, Tour};
+use crate::design::tour::{Anchor, Fact, Look, Route, Side, Signal, Step, Tour};
 
 pub mod anchor {
     use super::Anchor;
@@ -41,6 +41,7 @@ pub mod route {
 pub static STAGE_IMAGE: Tour = Tour {
     id: "stage-image",
     start: route::LIBRARY,
+    look: Look::NONE,
     steps: &[
         Step::press("open", anchor::TWEAKS).skip_if(fact::TWEAKS_OPEN),
         Step::press("stage", anchor::STAGE).side(Side::Left),
@@ -54,6 +55,7 @@ pub static STAGE_IMAGE: Tour = Tour {
 pub static LAUNCH: Tour = Tour {
     id: "launch",
     start: route::LIBRARY,
+    look: Look::NONE,
     steps: &[
         Step::press("pick", anchor::GAMES).side(Side::Right),
         Step::press("launch", anchor::LAUNCH).skip_if(fact::RUNNING),
@@ -64,10 +66,12 @@ pub static LAUNCH: Tour = Tour {
 pub static WELCOME: Tour = Tour {
     id: "welcome",
     start: route::LIBRARY,
+    // The onboarding only dims, bar the small gear; the list is big, so its hole is wider.
+    look: Look::NONE.ring(false),
     steps: &[
-        Step::show("library", anchor::GAMES).side(Side::Right),
+        Step::show("library", anchor::GAMES).side(Side::Right).look(Look::NONE.pad(3.)),
         Step::show("launch", anchor::LAUNCH),
-        Step::show("tweaks", anchor::TWEAKS),
+        Step::show("tweaks", anchor::TWEAKS).look(Look::NONE.ring(true)),
         Step::show("look", anchor::STAGE).side(Side::Left).at(route::TWEAKS),
     ],
 };

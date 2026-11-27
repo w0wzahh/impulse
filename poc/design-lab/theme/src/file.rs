@@ -194,6 +194,18 @@ mod tests {
     }
 
     #[test]
+    fn noses_are_on_unless_the_file_turns_them_off() {
+        assert!(knobs("{}").nose);
+        assert!(!knobs(r#"{ "nose": false }"#).nose);
+        let mut patch = extending("impulse");
+        let before = read(&[&patch]).0;
+        let delta = changes(&before, &Knobs { nose: false, ..before.clone() });
+        assert_eq!(delta.keys().collect::<Vec<_>>(), ["nose"]);
+        patch.extend(delta);
+        assert!(!read(&[&patch]).0.nose);
+    }
+
+    #[test]
     fn overrides_are_read_key_by_key() {
         let (_, overrides) = read(&[&parse(r##"{ "overrides": { "page": "#1A1D19", "text": "white", "bg": "#000000" } }"##).unwrap()]);
         assert_eq!(overrides, Overrides { page: Some(Oklch::from_hex(0x1A1D19)), ..Overrides::default() });

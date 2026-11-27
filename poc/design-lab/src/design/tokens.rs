@@ -24,6 +24,8 @@ pub struct Material {
 pub struct Tokens {
     pub dark: bool,
     pub character: Character,
+    /// A pop points at its target with a nose.
+    pub nose: bool,
     pub color: Palette<Hsla>,
     pub material: Material,
     pub thumb_shadow: BoxShadow,
@@ -40,6 +42,7 @@ impl Tokens {
         Self {
             dark: theme.dark,
             character: theme.character,
+            nose: theme.nose,
             color: theme.palette.map(hsla),
             material: Material { panel: face(&m.panel), pop: face(&m.pop), bar: face(&m.bar) },
             thumb_shadow: shadow(&theme.thumb_shadow),

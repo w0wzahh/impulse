@@ -80,6 +80,8 @@ pub struct Character {
     pub ticks: bool,
     /// A featured panel has accent corners.
     pub brackets: bool,
+    /// A tour outlines its target, unless a tour or a step says otherwise.
+    pub tour_ring: bool,
 }
 
 const fn face(size: f32, weight: f32, mono: bool, caps: bool, tracking: f32) -> Type {
@@ -113,6 +115,7 @@ const SOFT: Character = Character {
     pills: true,
     ticks: false,
     brackets: false,
+    tour_ring: true,
 };
 
 /// Impulse's, at a 14 px body: names in capitals, metadata in mono.
@@ -138,6 +141,7 @@ const HUD: Character = Character {
     pills: false,
     ticks: true,
     brackets: true,
+    tour_ring: true,
 };
 
 impl Character {

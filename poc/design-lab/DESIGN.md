@@ -78,6 +78,7 @@ far as it is understood. No file, or a broken one, is the base preset.
 | `font`, `mono` | families (`system-ui` the platform's), with per-script fallbacks (Cyrillic, CJK) | PoC, no fallbacks |
 | `style` | `soft` (the web), `hud` (Impulse): the widgets' character | PoC |
 | `motion` | `none`, `reduced`, `full` | new |
+| `nose` | `true`, `false`: a pop points at its target with a nose (see Noses) | PoC |
 
 `style` resolves to a struct (`Character`): the text roles' table, the controls' heights and captions by size, a
 filled or washed pick, pills or squares, ticks for a stepped slider, a featured panel's brackets. Only `style` is in
@@ -218,6 +219,7 @@ onboarding. A tour highlights a target (the window dimmed, a rounded feathered h
 pub static STAGE_IMAGE: Tour = Tour {
     id: "stage-image",
     start: route::LIBRARY,
+    look: Look::NONE,
     steps: &[
         Step::press("open", anchor::TWEAKS).skip_if(fact::TWEAKS_OPEN),
         Step::press("stage", anchor::STAGE).side(Side::Left),
@@ -233,6 +235,11 @@ pub static STAGE_IMAGE: Tour = Tour {
   `wait(signal)` (the user acts elsewhere and the app reports it; no dim, a banner with End tour). `.skip_if(fact)` skips
   a step whose state is already there; `.at(route)` navigates first (onboarding shows; a step without it expects the
   user there); `.side` places the tip. No branching: a variant is another tour. Every blocking step has Skip step.
+- Look: `Look` has `ring` (an outline around the target) and `pad` (the hole's margin, in density units), each optional,
+  `Look::NONE.ring(false).pad(3.)`: a tour's `look:`, or a step's `.look(..)`.
+  A step's wins over its tour's, which wins over the theme's: the ring's default is `Character::tour_ring`
+  (both styles on), the pad's 1.5. A tip's nose follows the theme's `nose` knob alone. The gap to the target is the
+  nose's height, or a small one without a nose; there is no gap of its own: a wider `pad` moves the tip out with the hole.
 - Names: `Anchor` (with an optional item key: a row, an option), `Signal`, `Fact`, `Route` are kit newtypes; the app
   declares consts, so a typo does not compile, and a tour stays data (plugins, updates without a release, later).
 - Kit: anchors, the data, the runner (dim, hole, tip, input and focus), `signal`, events `Finished`, `Exited`. App: the
@@ -268,10 +275,12 @@ face cannot: the border, the blur's edge and the shadow keep the old outline, an
 border, the backdrop (blur, bend, rim) and the shadow's clip take one outline from one SDF, so the nose goes in it.
 
 - Shape: a wedge with a rounded tip melted into the box by a smooth minimum, soft as Apple's, not a triangle. Sizes are
-  density units (`nose_height` is 2.5, the width 7, the tip 1.5, the bend 1.25).
-- `pop_toward(target, cx)` is a `pop` with the nose: the side that faces the target, its axis on the middle of what the
+  density units (the height 2.5, the width 7, the tip 1.5, the bend 1.25).
+- `pop_toward(target, cx)` is a `pop` with the nose and the gap to leave: the side that faces the target, its axis on the middle of what the
   target shares with that edge, clamped inside the corners; none where the target is beside no side, such as a lost
-  tour tip. The nose lies outside the layout box: a consumer leaves `nose_height` between the pop and its target.
+  tour tip. The nose lies outside the layout box: a consumer leaves that gap between the pop and its target.
+- The `nose` knob turns them off for every pop at once; a pop then leaves a small gap instead (`pop_toward` returns
+  both). No tour or step overrides the user's off.
 - The tour's tip uses it. The shadow itself stays the box's (at 12 px of blur a nose's own shadow is not seen); its
   clip follows the nose, or the shadow shows through a translucent nose.
 - Not done: the dropdown's list (a menu needs none), tooltips (none yet), the D3D11 draw.

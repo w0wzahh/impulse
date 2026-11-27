@@ -246,4 +246,6 @@ pub struct Theme {
     /// Under a switch's or slider's knob; a face's shadows are in its `Face`.
     pub thumb_shadow: Shadow,
     pub stage: StageLook,
+    /// A pop points at its target with a nose.
+    pub nose: bool,
 }

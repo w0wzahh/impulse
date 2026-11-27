@@ -21,8 +21,8 @@ use crate::design::{
     Role, Text, hsla, tokens,
     tour::Tours,
     widgets::{
-        Dropdown, MenuEvent, Press, Size, Slider, Variant, anchor, button, eyebrow, frame, hint, icon_button, pop, segmented, swatch, text,
-        title,
+        Dropdown, MenuEvent, Press, Size, Slider, Variant, anchor, button, eyebrow, frame, hint, icon_button, pop, segmented, swatch,
+        switch, text, title,
     },
 };
 
@@ -136,14 +136,14 @@ impl Lab {
                 .child(self.stage_menu(knobs.stage, cx))
                 .when(matches!(knobs.stage, Stage::Image | Stage::Video), |group| self.media(knobs, group, cx)),
             group("DENSITY", cx).child(pick("density", knobs.density, |k, v| k.density = v)),
-            group("SHAPE", cx).child(range("Radius", knobs.radius, RADIUS, 0, |k, v| k.radius = v, cx)).child(range(
-                "Text",
-                knobs.text,
-                TEXT,
-                1,
-                |k, v| k.text = v,
-                cx,
-            )),
+            group("SHAPE", cx)
+                .child(range("Radius", knobs.radius, RADIUS, 0, |k, v| k.radius = v, cx))
+                .child(range("Text", knobs.text, TEXT, 1, |k, v| k.text = v, cx))
+                .child(
+                    div().flex().items_center().justify_between().child(hint("Nose: a pop points at its target", cx)).child(
+                        switch("nose", "Nose", knobs.nose, cx).on_press(move |_, _, cx| tweak(cx, |knobs| knobs.nose = !knobs.nose)),
+                    ),
+                ),
             group("THEME FILE", cx).child(
                 div()
                     .flex()

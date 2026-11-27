@@ -20,9 +20,44 @@ pub struct Signal(pub &'static str);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Route(pub &'static str);
 
+/// How a step is drawn. A field left out follows the tour's `look`, then the theme's.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Look {
+    /// An outline around the target.
+    ring: Option<bool>,
+    /// The margin of the hole around the target, in density units.
+    pad: Option<f32>,
+}
+
+impl Look {
+    pub const NONE: Self = Self { ring: None, pad: None };
+
+    pub const fn ring(self, on: bool) -> Self {
+        Self { ring: Some(on), ..self }
+    }
+
+    pub const fn pad(self, units: f32) -> Self {
+        Self { pad: Some(units), ..self }
+    }
+
+    /// What is drawn: mine, else the tour's, else the theme's ring and the default pad.
+    fn shown(self, tour: Self, theme_ring: bool) -> Shown {
+        Shown { ring: self.ring.or(tour.ring).unwrap_or(theme_ring), pad: self.pad.or(tour.pad).unwrap_or(PAD) }
+    }
+}
+
+/// The hole's margin around a target, in density units, unless a tour or a step says otherwise.
+const PAD: f32 = 1.5;
+
+struct Shown {
+    ring: bool,
+    pad: f32,
+}
+
 pub struct Tour {
     pub id: &'static str,
     pub start: Route,
+    pub look: Look,
     pub steps: &'static [Step],
 }
 
@@ -33,6 +68,7 @@ pub struct Step {
     side: Side,
     skip_if: Option<Fact>,
     at: Option<Route>,
+    look: Look,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,7 +117,12 @@ impl Step {
         Self { side, ..self }
     }
 
+    /// How it is drawn, over its tour's and the theme's.
+    pub const fn look(self, look: Look) -> Self {
+        Self { look, ..self }
+    }
+
     const fn new(id: &'static str, does: Does) -> Self {
-        Self { id, does, side: Side::Bottom, skip_if: None, at: None }
+        Self { id, does, side: Side::Bottom, skip_if: None, at: None, look: Look::NONE }
     }
 }

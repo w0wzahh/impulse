@@ -11,7 +11,7 @@ use gpui_kit::{
     Render, Role as Aria, SharedString, TestAppContext, Window, div, point, prelude::*, px,
 };
 
-use super::{Anchor, Fact, Guide, Route, Says, Signal, Step, Tour, TourEvent, Tours};
+use super::{Anchor, Fact, Guide, Look, Route, Says, Signal, Step, Tour, TourEvent, Tours};
 use crate::design::{
     testing::{app, draw, press},
     widgets::{ListBox, Press, anchor, control, navigable},
@@ -27,12 +27,13 @@ const HOME: Route = Route("home");
 static TOUR: Tour = Tour {
     id: "t",
     start: HOME,
+    look: Look::NONE,
     steps: &[Step::press("a", A), Step::show("skipped", B).skip_if(SET), Step::wait("w", DONE), Step::show("c", B)],
 };
 
-static PICK: Tour = Tour { id: "pick", start: HOME, steps: &[Step::press("row", LIST)] };
+static PICK: Tour = Tour { id: "pick", start: HOME, look: Look::NONE, steps: &[Step::press("row", LIST)] };
 
-static LOST: Tour = Tour { id: "lost", start: HOME, steps: &[Step::show("gone", Anchor::new("gone"))] };
+static LOST: Tour = Tour { id: "lost", start: HOME, look: Look::NONE, steps: &[Step::show("gone", Anchor::new("gone"))] };
 
 struct Probe {
     set: Rc<Cell<bool>>,
@@ -204,4 +205,17 @@ fn a_list_target_takes_a_press_on_any_row() {
     run.update(|tours, cx| tours.start(&PICK, cx));
     press(&mut run.cx, run.window, "down enter");
     assert_eq!(run.events.borrow().len(), 2, "an arrow within the target keeps the focus there");
+}
+
+#[test]
+fn a_step_looks_as_it_says_else_as_its_tour_says_else_as_the_theme_says() {
+    let tour = Look::NONE.ring(false).pad(3.);
+    let step = Look::NONE.ring(true);
+    let shown = step.shown(tour, false);
+    assert_eq!((shown.ring, shown.pad), (true, 3.));
+    let shown = Look::NONE.shown(tour, true);
+    assert_eq!((shown.ring, shown.pad), (false, 3.));
+    let shown = Look::NONE.shown(Look::NONE, true);
+    assert_eq!((shown.ring, shown.pad), (true, 1.5));
+    assert!(!Look::NONE.shown(Look::NONE, false).ring);
 }

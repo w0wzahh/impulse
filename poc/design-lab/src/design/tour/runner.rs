@@ -11,7 +11,7 @@ use gpui_kit::{
 use super::{Does, Fact, Route, Side, Signal, Tour};
 use crate::design::{
     Radius, Role, Text, tokens,
-    widgets::{Press, Pressed, Size, Target, Variant, button, eyebrow, hint, nose_height, pop, pop_toward, target, text},
+    widgets::{Press, Pressed, Size, Target, Variant, button, eyebrow, hint, pop, pop_toward, target, text},
 };
 
 /// What a runner asks its app.
@@ -328,7 +328,8 @@ impl Render for Tours {
             return layer.child(div().absolute().left_0().right_0().bottom(px(56.)).flex().justify_center().child(banner));
         }
         let screen = Bounds::new(Point::default(), window.viewport_size());
-        let pad = t.u(1.5);
+        let look = step.look.shown(tour.look, t.character.tour_ring);
+        let pad = t.u(look.pad);
         let (target, hole) = (hole, hole.map(|hole| hole.dilate(pad).intersect(&screen)));
         let radius = t.radius(Radius::Lg) + pad;
         let dim = black().opacity(0.55);
@@ -354,12 +355,15 @@ impl Render for Tours {
         let walls = walls
             .into_iter()
             .map(|wall| div().absolute().left(wall.left()).top(wall.top()).w(wall.size.width).h(wall.size.height).occlude());
-        let ring = hole.map(|h| {
+        let ring = hole.filter(|_| look.ring).map(|h| {
             let ring = div().absolute().left(h.left()).top(h.top()).w(h.size.width).h(h.size.height);
             ring.rounded(radius).border_2().border_color(t.color.accent.base)
         });
-        let tip = hole
-            .map_or_else(|| pop(cx), |hole| pop_toward(hole, cx))
+        let (tip, gap) = match hole {
+            Some(hole) => pop_toward(hole, cx),
+            None => (pop(cx), px(0.)),
+        };
+        let tip = tip
             .id("tour-tip")
             .occlude()
             .w(px(300.))
@@ -371,7 +375,6 @@ impl Render for Tours {
             .child(text(Text::Body, says(Says::Step(tour.id, step.id)), cx).text_color(t.color.text_1))
             .when(lost && hole.is_none(), |tip| tip.child(hint(says(Says::Missing), cx)))
             .child(buttons);
-        let gap = nose_height(cx);
         let tip = match hole {
             Some(hole) => {
                 let (corner, side, offset) = match step.side {

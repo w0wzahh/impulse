@@ -47,6 +47,8 @@ pub struct Knobs {
     pub blur: f32,
     /// How much of the page's color covers the media, 0 to 1.
     pub dim: f32,
+    /// A pop points at its target with a nose; off, none does.
+    pub nose: bool,
 }
 
 impl Default for Knobs {
@@ -74,6 +76,7 @@ impl Default for Knobs {
             media: None,
             blur: 24.,
             dim: 0.5,
+            nose: true,
         }
     }
 }
