@@ -39,6 +39,8 @@ fn the_tabs_are_one_stop_and_the_arrows_pick_and_move_the_focus() {
     assert_eq!(picked.get(), 1);
     press(&mut cx, window, "end");
     assert_eq!(picked.get(), 2);
-    press(&mut cx, window, "right left");
-    assert_eq!(picked.get(), 1, "the last tab has no next; the focus went with the pick");
+    press(&mut cx, window, "right");
+    assert_eq!(picked.get(), 2, "the last tab has no next");
+    press(&mut cx, window, "left");
+    assert_eq!(picked.get(), 1, "the focus was on the last tab");
 }

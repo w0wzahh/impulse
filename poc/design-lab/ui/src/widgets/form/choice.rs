@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui_kit::{App, Div, ElementId, Hsla, Role as Aria, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
 
 use crate::widgets::{
-    control::{Press, control},
+    control::control,
     roving::{self, OnPick},
     text::styled,
 };
@@ -45,16 +45,14 @@ impl RenderOnce for Segmented {
             false => track.p(px(3.)).gap(px(2.)).bg(c.hover),
         });
         let cells = options.into_iter().zip(&handles).enumerate().map(|(index, (option, handle))| {
-            let on_pick = on_pick.clone();
             let lit = (index == current).then_some(if solid { (c.accent.base, c.accent.fg) } else { (c.accent.soft, c.accent.ink) });
-            control(cell(option.clone(), lit, t).id(index), Aria::RadioButton, option, cx)
-                .track_focus(handle)
+            let cell = control(cell(option.clone(), lit, t).id(option.clone()), Aria::RadioButton, option, cx)
                 .aria_toggled(if index == current { Toggled::True } else { Toggled::False })
                 .flex_1()
                 .h_full()
                 .cursor_pointer()
-                .when(lit.is_none(), |cell| cell.hover(move |style| style.text_color(c.text_1)))
-                .on_activate(move |_, window, cx| on_pick(index, window, cx))
+                .when(lit.is_none(), |cell| cell.hover(move |style| style.text_color(c.text_1)));
+            roving::pick_item(cell, handle, index, &on_pick)
         });
         roving::pick_keys(track.role(Aria::RadioGroup).aria_label(name).children(cells), handles, on_pick)
     }

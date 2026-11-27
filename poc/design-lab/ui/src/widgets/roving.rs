@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{App, ElementId, FocusHandle, InteractiveElement, Window};
+use gpui_kit::{App, Div, ElementId, FocusHandle, InteractiveElement, Stateful, Window};
+
+use super::control::Press;
 
 pub(super) type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
@@ -18,7 +20,8 @@ pub(super) fn stops(
     let handles: Vec<FocusHandle> = window.with_id(id, |window| {
         items.into_iter().map(|item| window.use_keyed_state(item, cx, |_, cx| cx.focus_handle()).read(cx).clone()).collect()
     });
-    let stop = rest.map(|rest| handles.iter().position(|handle| handle.is_focused(window)).unwrap_or(rest));
+    let last = handles.len().saturating_sub(1);
+    let stop = rest.map(|rest| handles.iter().position(|handle| handle.is_focused(window)).unwrap_or(rest.min(last)));
     handles.into_iter().enumerate().map(|(at, handle)| handle.tab_stop(Some(at) == stop)).collect()
 }
 
@@ -44,5 +47,15 @@ pub(super) fn pick_keys<E: InteractiveElement>(group: E, handles: Vec<FocusHandl
         handles[next].focus(window, cx);
         on_pick(next, window, cx);
         cx.stop_propagation();
+    })
+}
+
+/// An item of a radio-like group on its focus `handle`: a pick by a click or assistive tech takes the focus too, as a
+/// key's does.
+pub(super) fn pick_item(item: Stateful<Div>, handle: &FocusHandle, index: usize, on_pick: &OnPick) -> Stateful<Div> {
+    let (focus, on_pick) = (handle.clone(), on_pick.clone());
+    item.track_focus(handle).on_activate(move |_, window, cx| {
+        focus.focus(window, cx);
+        on_pick(index, window, cx);
     })
 }

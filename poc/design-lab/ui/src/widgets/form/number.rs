@@ -9,7 +9,7 @@ use crate::{
 const GLYPH: f32 = 12.;
 const WIDTH: f32 = 120.;
 
-/// A number field over `state`, `-` and `+` at its sides, named `name`; the caller sizes it. The state is the caller's,
+/// A number field over `state`, `-` and `+` at its sides, named `name`, 120 px wide unless the caller sizes it. The state is the caller's,
 /// as a text field's is: `InputState::new(..).step(1.).min(0.).max(100.)`, `default_value` for the first. Up and Down
 /// step it, the keys it takes are digits, and it clamps to its range on a step and on blur; its text is the value, and
 /// a `Change` event says when it moved. The buttons take no focus: the field keeps it.

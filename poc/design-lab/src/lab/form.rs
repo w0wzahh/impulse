@@ -14,7 +14,7 @@ const QUALITY: [&str; 3] = ["Low", "Medium", "High"];
 const PAGES: [&str; 3] = ["Mods", "Hotkeys", "About"];
 
 pub(super) struct Form {
-    checks: [bool; 3],
+    checks: [bool; NOTIFY.len()],
     quality: usize,
     page: usize,
     fps: Entity<InputState>,
@@ -49,7 +49,7 @@ impl Lab {
         let on = form.checks.iter().filter(|&&on| on).count();
         let all = match on {
             0 => Check::Off,
-            3 => Check::On,
+            n if n == NOTIFY.len() => Check::On,
             _ => Check::Mixed,
         };
         let (lab, picker) = (cx.weak_entity(), cx.weak_entity());
@@ -74,7 +74,7 @@ impl Lab {
                                 all,
                                 "notify-all",
                                 cx.listener(move |lab, _, _, cx| {
-                                    lab.form.checks = [on < 3; 3];
+                                    lab.form.checks.fill(on < NOTIFY.len());
                                     cx.notify();
                                 }),
                                 cx,

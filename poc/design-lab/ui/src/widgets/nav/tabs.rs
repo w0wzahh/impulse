@@ -6,7 +6,7 @@ use crate::{
     Text, tokens,
     widgets::{
         Size,
-        control::{Press, control},
+        control::control,
         roving::{self, OnPick},
         text::styled,
     },
@@ -42,7 +42,6 @@ impl RenderOnce for Tabs {
         let c = t.color;
         let sizing = t.character.controls[Size::Md as usize];
         let tabs = labels.into_iter().zip(&handles).enumerate().map(|(index, (label, handle))| {
-            let on_pick = on_pick.clone();
             let picked = index == current;
             let tab = styled(div(), Text::Label, t)
                 .id(label.clone())
@@ -52,19 +51,16 @@ impl RenderOnce for Tabs {
                 .px(t.u(3.))
                 .text_size(t.text(sizing.text))
                 .cursor_pointer()
-                // Its underline sits over the strip's hairline.
-                .mb(px(-1.))
                 .border_b_2()
                 .border_color(if picked { c.accent.base } else { c.accent.base.opacity(0.) })
                 .text_color(if picked { c.text_1 } else { c.text_2 })
                 .when(!picked, |tab| tab.hover(move |style| style.text_color(c.text_1)))
                 .child(label.clone());
-            control(tab, Aria::Tab, label, cx)
-                .track_focus(handle)
-                .aria_selected(picked)
-                .on_activate(move |_, window, cx| on_pick(index, window, cx))
+            roving::pick_item(control(tab, Aria::Tab, label, cx).aria_selected(picked), handle, index, &on_pick)
         });
-        let strip = div().id(id).flex().gap(t.u(1.)).border_b_1().border_color(c.stroke_1);
+        // The hairline is the first child, so the picked tab's underline paints over it: a border would paint after them.
+        let hairline = div().absolute().left_0().right_0().bottom_0().h(px(1.)).bg(c.stroke_1);
+        let strip = div().id(id).relative().flex().gap(t.u(1.)).child(hairline);
         roving::pick_keys(strip.role(Aria::TabList).aria_label(name).children(tabs), handles, on_pick)
     }
 }

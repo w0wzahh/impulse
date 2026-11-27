@@ -5,7 +5,7 @@ use gpui_kit::{App, ElementId, Role as Aria, SharedString, Toggled, Window, div,
 use crate::{
     Radius, Text, tokens,
     widgets::{
-        control::{Press, control},
+        control::control,
         roving::{self, OnPick},
         text::styled,
     },
@@ -52,7 +52,6 @@ impl RenderOnce for RadioGroup {
         let t = tokens(cx);
         let c = t.color;
         let items = options.into_iter().zip(&handles).enumerate().map(|(index, (option, handle))| {
-            let on_pick = on_pick.clone();
             let picked = index == current;
             let circle = div()
                 .size(px(SIDE))
@@ -76,10 +75,8 @@ impl RenderOnce for RadioGroup {
                 .when(!picked, |row| row.hover(move |style| style.text_color(c.text_1)))
                 .child(circle)
                 .child(option.clone());
-            control(row, Aria::RadioButton, option, cx)
-                .track_focus(handle)
-                .aria_toggled(if picked { Toggled::True } else { Toggled::False })
-                .on_activate(move |_, window, cx| on_pick(index, window, cx))
+            let radio = control(row, Aria::RadioButton, option, cx).aria_toggled(if picked { Toggled::True } else { Toggled::False });
+            roving::pick_item(radio, handle, index, &on_pick)
         });
         let group = div().id(id).flex().map(|group| if horizontal { group.gap(t.u(5.)) } else { group.flex_col().gap(t.u(2.)) });
         roving::pick_keys(group.role(Aria::RadioGroup).aria_label(name).children(items), handles, on_pick)
