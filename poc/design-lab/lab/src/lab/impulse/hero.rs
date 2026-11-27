@@ -14,7 +14,7 @@ use super::{
     data::{CHEATS, GAMES, Support},
     square,
 };
-use crate::{icons::Icon, tours};
+use crate::lab::{icons::Icon, tours};
 
 impl ImpulseScreen {
     pub(super) fn hero(&self, cx: &Context<Self>) -> impl IntoElement {

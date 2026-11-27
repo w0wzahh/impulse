@@ -344,24 +344,31 @@ Each change stays small and is listed in `vendor/README.md`; a new release is co
 
 ## Gallery
 
-`gallery/` (`tweak-gallery`) is the kit's storybook, built only on `tweak-ui`'s public surface: a tree of stories at the
-left, the open story on a canvas, the knobs docked at the right, the kit's `Stage` behind all of it.
+`gallery/` (`tweak-gallery`) is the kit's storybook, built only on `tweak-ui`'s public surface and self-contained (its
+own fonts for the `impulse` preset, gpui-kit's stock icons, its own macOS video decoder): a tree of stories at the left,
+the open story on a canvas, the knobs docked at the right, the kit's `Stage` behind all of it. It goes with `theme/`
+and `ui/` to the `tweak-ui` repository; nothing in it names Impulse.
 
 - A story is a small view with its own state, made once by `fn(&mut Window, &mut App) -> AnyView` from the registry
   (`stories::STORIES`) and kept while another is open. One file per control, in the kit's folders (`stories/form/`,
   `menu/`, `nav/`); its sections are named as Storybook's: Playground, Variants, States. Only kit controls: a missing
-  one (an alert, a menu's items) is a gap in the kit, not a div in a story.
-- `Screens/Impulse` is a `fill` story: Impulse's window over the whole canvas, with its own title bar, whose gear
-  sends `ToggleTweaks`. The tours' bridge is the window's: a route opens that story, and facts read its view.
-- The dock is the app's: it reads and writes the look through `look`, and the clipboard, the file picker and the
-  tours' catalog are the gallery's. The stage is global, so no story shows two stages: one stage, one look.
-- `cargo run` opens Impulse; `STORY=form/checkbox cargo run` opens that story; `LAB_TWEAKS=0` hides the dock. A tour
-  left by picking another story shows its missing step and offers End tour.
+  one (an alert, a menu's items) is a gap in the kit, not a div in a story. Every new control gets its story here.
+- The Tour story shows the kit's tour runner over its own samples: a tour is data (steps over anchors), the gallery's
+  `Guide` says what holds and what to say, a route opens the story. The tours of an app stay the app's.
+- The dock is the app's: it reads and writes the look through `look`; the clipboard and the file picker are its own.
+  The stage is global, so no story shows two stages: one stage, one look.
+- `cargo run` opens the first story; `STORY=form/checkbox cargo run` opens that one; `LAB_TWEAKS=0` hides the dock;
+  `LAB_TOUR=1` starts the Tour story's tour.
+
+`lab/` (`impulse-lab`) is the Impulse mock and stays in this repository: Impulse's window drawn from the kit, its tweaks
+popup, its tours (the use cases and the onboarding) and the old kit screen. It copies the gallery's dock and decoder
+rather than share them: two consumers of the kit, and the mock goes when Impulse takes the kit. No new control is added
+to it; a control of the kit is the gallery's.
 
 ## Kit layout
 
-Now `theme/`, `ui/` and `gallery/` (the app: the lab) are crates of this workspace, a virtual one, and the gallery
-reaches the others through their public surface. `tweak-ui`, a separate repository, later:
+Now `theme/`, `ui/`, `gallery/` and `lab/` (the Impulse mock) are crates of this workspace, a virtual one; the gallery
+and the lab reach the kit through its public surface. `tweak-ui`, a separate repository, later:
 
 - `tweak-theme`: knobs, the file, presets, resolution. No GPUI. It also writes the web's `theme.css`: one source for
   both.
@@ -369,7 +376,8 @@ reaches the others through their public surface. `tweak-ui`, a separate reposito
   components, stage, overlays (tour, dialog, menu, toast).
 - `vendor/`: the GPUI fork. gpui-kit pulls `gpui-pre` from crates.io, so each app repeats the kit's
   `[patch.crates-io]` lines.
-- `gallery`: the stories, one per control, and the app that shows them (see Gallery); a screenshot per preset in the tests, later.
+- `gallery`: the stories, one per control, and the app that shows them (see Gallery); a screenshot per preset in the
+  tests, later. The lab stays in Impulse's repository and takes the kit as a dependency, with the `[patch]` lines.
 
 
 ## Impulse

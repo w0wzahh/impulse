@@ -1,36 +1,21 @@
-//! The lab as the tours see it: what holds, where a route goes, the texts.
+//! The gallery as the tour sees it: nothing is a fact, a route is the Tour story, the texts.
 
 use gpui_kit::{App, SharedString, WeakEntity, Window};
 
 use tweak_ui::tour::{Fact, Guide, Route, Says};
 
-use crate::{
-    app::Gallery,
-    stories::IMPULSE,
-    tours::{self, fact, route},
-};
+use crate::{app::Gallery, stories::STORIES, tours};
 
-pub(super) struct GalleryGuide(pub WeakEntity<Gallery>);
+pub(crate) struct GalleryGuide(pub WeakEntity<Gallery>);
 
 impl Guide for GalleryGuide {
-    fn holds(&self, fact: Fact, cx: &App) -> bool {
-        self.0.upgrade().is_some_and(|gallery| {
-            let gallery = gallery.read(cx);
-            match fact {
-                fact::TWEAKS_OPEN => gallery.tweaks,
-                fact::RUNNING => gallery.impulse().is_some_and(|screen| screen.read(cx).running()),
-                _ => false,
-            }
-        })
+    fn holds(&self, _: Fact, _: &App) -> bool {
+        false
     }
 
-    fn go(&self, route: Route, window: &mut Window, cx: &mut App) {
-        self.0
-            .update(cx, |gallery, cx| {
-                gallery.select(IMPULSE, window, cx);
-                gallery.show_tweaks(route == route::TWEAKS, cx);
-            })
-            .ok();
+    fn go(&self, _: Route, window: &mut Window, cx: &mut App) {
+        let story = STORIES.iter().position(|story| story.slug() == "tour/tour").expect("the Tour story is registered");
+        self.0.update(cx, |gallery, cx| gallery.select(story, window, cx)).ok();
     }
 
     fn says(&self, text: Says, _: &App) -> SharedString {

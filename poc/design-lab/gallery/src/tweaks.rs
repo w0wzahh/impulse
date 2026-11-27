@@ -3,7 +3,7 @@
 use std::{path::Path, sync::Arc};
 
 use gpui_kit::{
-    App, ClipboardItem, Context, Div, IntoElement, ParentElement, PathPromptOptions, SharedString, Styled, WeakEntity, div, prelude::*, px,
+    App, ClipboardItem, Context, Div, IntoElement, ParentElement, PathPromptOptions, SharedString, Styled, div, prelude::*, px,
 };
 
 use tweak_theme::{
@@ -14,19 +14,12 @@ use tweak_ui::{
     Role, hsla,
     look::{self, tweak},
     tokens,
-    tour::Tours,
     widgets::{
-        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, anchor, bar, button, eyebrow, hint, icon_button, segmented, swatch,
-        switch, title,
+        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, bar, button, eyebrow, hint, icon_button, segmented, swatch, switch, title,
     },
 };
 
-use crate::{
-    app::Gallery,
-    faces::select_face,
-    icons::Icon,
-    tours::{self, TOURS},
-};
+use crate::{app::Gallery, faces::select_face, icons::Icon};
 
 /// The dock's width: its part's size comes from here, not from what it draws.
 pub(crate) const WIDTH: f32 = 320.;
@@ -48,20 +41,7 @@ impl Gallery {
             .occlude()
             .overflow_y_scroll()
             .child(header)
-            .child(self.tours_group(cx))
             .children(self.knobs(cx))
-    }
-
-    /// The catalog: a help section would list these by topic.
-    fn tours_group(&self, cx: &Context<Self>) -> Div {
-        let starts = TOURS.iter().enumerate().map(|(at, &tour)| {
-            let runner = self.tours.clone();
-            let (variant, role) =
-                if self.finished.contains(&tour.id) { (Variant::Soft, Role::Accent) } else { (Variant::Outline, Role::Neutral) };
-            button(("tour", at), tours::text(tour.id, "title"), variant, role, Size::Sm, cx)
-                .on_press(move |_, _, cx| runner.update(cx, |runner, cx| runner.start(tour, cx)))
-        });
-        group("TOURS: IMPULSE", cx).child(div().flex().flex_col().items_start().gap(px(6.)).children(starts))
     }
 
     /// Every knob's control, in the popup's order.
@@ -168,7 +148,6 @@ impl Gallery {
         )
         .open(self.stage_menu)
         .width(px(160.))
-        .anchor(tours::anchor::STAGE)
     }
 
     /// An image or video stage's file, its blur or frame cap, and its dim.
@@ -180,34 +159,25 @@ impl Gallery {
             .justify_between()
             .gap(px(6.))
             .child(hint(name.unwrap_or_else(|| "No file".into()), cx).min_w_0().truncate())
-            .child(anchor(
-                tours::anchor::MEDIA,
-                button("media", "Choose file", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press({
-                    let runner = self.tours.downgrade();
-                    move |_, _, cx| choose(runner.clone(), cx)
-                }),
-            ));
+            .child(button("media", "Choose file", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| choose(cx)));
         let pace = match knobs.stage {
             // Whole frames: the knob takes the rounded value, so the thumb snaps to it.
             Stage::Video => range("Max fps", knobs.fps, FPS, 0, |k, v| k.fps = v.round(), cx),
             _ => range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx),
         };
         let dim = range("Dim: the page's color over it", knobs.dim, (0., 1.), 2, |k, v| k.dim = v, cx);
-        group.child(file).child(pace).child(anchor(tours::anchor::DIM, dim))
+        group.child(file).child(pace).child(dim)
     }
 }
 
-/// The stage's file, from the system's picker; a tour waiting for one goes on, the same file too.
-fn choose(runner: WeakEntity<Tours>, cx: &mut App) {
+/// The stage's file, from the system's picker.
+fn choose(cx: &mut App) {
     let chosen = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
     cx.spawn(async move |cx| {
         let Ok(Ok(Some(paths))) = chosen.await else { return };
         if let Some(path) = paths.first().and_then(|path| path.to_str()) {
             let path: Arc<str> = path.into();
-            cx.update(|cx| {
-                tweak(cx, |knobs| knobs.media = Some(path));
-                runner.update(cx, |runner, cx| runner.signal(tours::signal::MEDIA, cx)).ok();
-            });
+            cx.update(|cx| tweak(cx, |knobs| knobs.media = Some(path)));
         }
     })
     .detach();

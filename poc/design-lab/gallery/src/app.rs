@@ -2,23 +2,18 @@
 
 use std::fs;
 
-use crate::{
-    guide::GalleryGuide,
-    impulse::ImpulseScreen,
-    stories::{IMPULSE, STORIES},
-    tours, tweaks, video,
-};
+use crate::{guide::GalleryGuide, stories::STORIES, tours, tweaks, video};
 use gpui_kit::{
     AnyView, App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div,
     prelude::*, px,
 };
 use tweak_ui::{
     Part, Role, Stage, Text, look, part, tokens,
-    tour::{TourEvent, Tours},
+    tour::Tours,
     widgets::{Press, Size, Variant, button, hint, navigable, styled, title},
 };
 
-actions!(gallery, [ToggleTweaks]);
+actions!(gallery, [ToggleTweaks, StartTour]);
 
 pub fn bind_keys(cx: &mut App) {
     tweak_ui::widgets::bind_keys(cx);
@@ -42,9 +37,7 @@ pub struct Gallery {
     focus: FocusHandle,
     stage: Entity<Stage>,
     /// Over everything, pops included.
-    pub(crate) tours: Entity<Tours>,
-    /// The tours done: the catalog marks them.
-    pub(crate) finished: Vec<&'static str>,
+    tours: Entity<Tours>,
     /// The dock drawn apart: a video frame redraws the root, not it.
     tweaks_part: Entity<Part>,
 }
@@ -54,35 +47,27 @@ impl Gallery {
         let stage = cx.new(|cx| Stage::new(video::player(), window, cx));
         let guide = GalleryGuide(cx.weak_entity());
         let tours = cx.new(|cx| Tours::new(guide, window, cx));
-        cx.subscribe(&tours, |gallery, _, event: &TourEvent, cx| {
-            if let TourEvent::Finished(id) = *event {
-                gallery.finished.push(id);
-                cx.notify();
-            }
-        })
-        .detach();
         // Keys reach the gallery's actions only through a focused element, so a control closed under focus hands it back.
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         cx.on_focus_lost(window, |gallery, window, cx| gallery.focus.focus(window, cx)).detach();
-        if let Some(tour) = std::env::var("LAB_TOUR").ok().and_then(|id| tours::TOURS.into_iter().find(|tour| tour.id == id)) {
-            tours.update(cx, |tours, cx| tours.start(tour, cx));
+        if std::env::var_os("LAB_TOUR").is_some() {
+            tours.update(cx, |tours, cx| tours.start(&tours::DEMO, cx));
         }
         let tweaks_part = part(cx, |gallery, _, cx| gallery.tweaks_dock(cx).into_any_element());
         let mut gallery = Self {
-            story: IMPULSE,
+            story: 0,
             views: vec![None; STORIES.len()],
             tweaks: std::env::var("LAB_TWEAKS").ok().is_none_or(|open| open != "0"),
             stage_menu: false,
             focus,
             stage,
             tours,
-            finished: Vec::new(),
             tweaks_part,
         };
         // `STORY=form/checkbox` opens that story.
         let first = std::env::var("STORY").ok().and_then(|slug| STORIES.iter().position(|story| story.slug() == slug));
-        gallery.select(first.unwrap_or(IMPULSE), window, cx);
+        gallery.select(first.unwrap_or(0), window, cx);
         gallery
     }
 
@@ -95,17 +80,9 @@ impl Gallery {
         cx.notify();
     }
 
-    /// The Impulse story's screen, once it has been opened.
-    pub(crate) fn impulse(&self) -> Option<Entity<ImpulseScreen>> {
-        self.views[IMPULSE].clone()?.downcast().ok()
-    }
-
     /// Opens or closes the dock, its stage menu closed.
     pub(crate) fn show_tweaks(&mut self, open: bool, cx: &mut Context<Self>) {
         (self.tweaks, self.stage_menu) = (open, false);
-        if let Some(impulse) = self.impulse().filter(|_| open) {
-            impulse.update(cx, |screen, cx| screen.close_menu(cx));
-        }
         cx.notify();
     }
 
@@ -127,16 +104,16 @@ impl Gallery {
     }
 
     fn canvas(&self, cx: &Context<Self>) -> impl IntoElement {
-        let (t, story) = (tokens(cx), &STORIES[self.story]);
+        let t = tokens(cx);
         let view = self.views[self.story].clone().expect("the open story has a view");
-        let canvas = div().flex_1().min_w_0().h_full().flex().flex_col();
-        match story.fill {
-            // A whole screen has no heading: its own title bar carries the gear.
-            true => canvas.child(div().flex_1().min_h_0().flex().child(view)),
-            false => canvas
-                .child(self.heading(cx))
-                .child(div().id("canvas").flex_1().min_h_0().overflow_y_scroll().px(t.u(6.)).pb(t.u(8.)).child(view)),
-        }
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .child(self.heading(cx))
+            .child(div().id("canvas").flex_1().min_h_0().overflow_y_scroll().px(t.u(6.)).pb(t.u(8.)).child(view))
     }
 }
 
@@ -148,6 +125,7 @@ impl Render for Gallery {
             .track_focus(&self.focus)
             .key_context("Gallery")
             .on_action(cx.listener(|gallery, _: &ToggleTweaks, _, cx| gallery.show_tweaks(!gallery.tweaks, cx)))
+            .on_action(cx.listener(|gallery, _: &StartTour, _, cx| gallery.tours.update(cx, |tours, cx| tours.start(&tours::DEMO, cx))))
             .size_full()
             .relative()
             .text_color(t.color.text_2)

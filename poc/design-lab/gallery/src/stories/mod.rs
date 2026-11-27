@@ -6,6 +6,7 @@ mod menu;
 mod nav;
 mod surface;
 mod text;
+mod tour;
 
 use gpui_kit::{AnyView, App, Context, Div, IntoElement, Render, Window, div, prelude::*};
 use tweak_ui::{
@@ -13,11 +14,10 @@ use tweak_ui::{
     widgets::{eyebrow, text},
 };
 
-/// A page of the sidebar's tree. A `fill` story is a whole screen: it takes the canvas and its own heading.
+/// A page of the sidebar's tree.
 pub struct Story {
     pub group: &'static str,
     pub name: &'static str,
-    pub fill: bool,
     pub make: fn(&mut Window, &mut App) -> AnyView,
 }
 
@@ -29,15 +29,11 @@ impl Story {
 }
 
 const fn story(group: &'static str, name: &'static str, make: fn(&mut Window, &mut App) -> AnyView) -> Story {
-    Story { group, name, fill: false, make }
+    Story { group, name, make }
 }
-
-/// Where the Impulse screen is: the tours and the first story.
-pub const IMPULSE: usize = 0;
 
 /// In the sidebar's order: a group's stories together.
 pub static STORIES: &[Story] = &[
-    Story { group: "Screens", name: "Impulse", fill: true, make: crate::impulse::make },
     story("Text", "Roles", text::make),
     story("Surface", "Surfaces", surface::make),
     story("Button", "Button", button::make),
@@ -52,6 +48,7 @@ pub static STORIES: &[Story] = &[
     story("Menu", "Dropdown", menu::dropdown::make),
     story("Menu", "List box", menu::list::make),
     story("Nav", "Tabs", nav::tabs::make),
+    story("Tour", "Tour", tour::make),
 ];
 
 /// A story's view from its state's constructor.
@@ -96,13 +93,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_registry_names_every_story_once_with_a_group_together_and_impulse_first() {
+    fn the_registry_names_every_story_once_with_a_group_together() {
         let slugs: Vec<_> = STORIES.iter().map(Story::slug).collect();
         let mut seen = slugs.clone();
         seen.sort();
         seen.dedup();
         assert_eq!(seen.len(), slugs.len());
-        assert_eq!(STORIES[IMPULSE].slug(), "screens/impulse");
         let groups: Vec<_> = STORIES.iter().map(|story| story.group).collect();
         assert!(
             groups.chunk_by(|a, b| a == b).count() == groups.iter().collect::<std::collections::HashSet<_>>().len(),

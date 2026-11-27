@@ -11,7 +11,7 @@ use super::{
     data::{CHEATS, Kind},
     number,
 };
-use crate::icons::Icon;
+use crate::lab::icons::Icon;
 
 impl ImpulseScreen {
     pub(super) fn control(&self, index: usize, cx: &Context<Self>) -> AnyElement {

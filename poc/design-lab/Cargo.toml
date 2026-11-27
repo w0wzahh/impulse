@@ -1,6 +1,6 @@
 # Its own workspace: the PoC stays out of Impulse's crate graph and checks.
 [workspace]
-members = ["theme", "ui", "gallery"]
+members = ["theme", "ui", "gallery", "lab"]
 default-members = ["gallery"]
 resolver = "3"
 
