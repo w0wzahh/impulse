@@ -315,7 +315,7 @@ build on it rather than from scratch: `Dialog`, `AlertDialog`, `Sheet`, `Toast`,
 focus trap, `VirtualList`. Motion is there too: `Transition`, `spring`, `Presence` (enter and exit), `MotionReveal`,
 `Sequence`, `Stagger`, `Keyframes`, `Easing`, and the operating system's reduced-motion setting read into
 `App::reduce_motion`, which every one of them honors. The kit's Motion is a policy over these (durations, easings,
-the user's bound), not an engine.
+the user's bound), not an engine. What to reuse, and how the layers meet, is a rule: `.claude/rules/tweak-ui.md`.
 
 ## Tooltips
 

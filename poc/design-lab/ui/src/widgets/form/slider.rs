@@ -27,7 +27,8 @@ struct Held {
     sent: Option<(f32, f32)>,
 }
 
-/// A value in `range`, named `name`, set by a press or a drag anywhere along it, the arrows, or assistive tech.
+/// A value in `range`, named `name`, set by a press or a drag anywhere along it, the arrows, or assistive tech. It takes
+/// a width (`.w(..)`); a stepped one in a ticked style is as wide as its ticks.
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,
@@ -99,7 +100,7 @@ impl RenderOnce for Slider {
                 // A track's ends sit half a thumb in, so the thumb stays inside the hitbox at either end.
                 let (start, width) = match ticks {
                     Some(_) => (bounds.left(), bounds.size.width),
-                    None => (bounds.left() + px(THUMB / 2.), bounds.size.width - px(THUMB)),
+                    None => (bounds.left() + px(THUMB / 2.), (bounds.size.width - px(THUMB)).max(px(1.))),
                 };
                 match ticks {
                     Some(count) => {

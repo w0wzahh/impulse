@@ -31,7 +31,7 @@ impl Render for Numbers {
             .child(section("HALVES", cx).child(number_input(&self.halves, "Halves")))
             .child(
                 section("WIDTH AND GLYPHS", cx)
-                    .child(number_input(&self.wide, "Wide").width(px(200.)).glyphs(icons::CHEVRON_DOWN, icons::CHEVRON_UP)),
+                    .child(number_input(&self.wide, "Wide").w(px(200.)).glyphs(icons::CHEVRON_DOWN, icons::CHEVRON_UP)),
             )
     }
 }

@@ -12,8 +12,8 @@ use crate::{
 };
 
 /// A switch named `name`, in the kit's look over gpui-base's: its role, focus and state are the primitive's. It is an
-/// element as any other: styled (`.w(..)`, `.ml_auto()`), given a `.tip(..)`, an `on_hover`. Without `on_press` it is a
-/// look-only sample: no tab stop.
+/// element as any other: styled (`.w(..)`, `.ml_auto()`), given a `.tip(..)`, an `on_hover`. `disabled` gates `on_press`,
+/// not a raw `on_click`. Without `on_press` it is a look-only sample: no tab stop.
 #[derive(IntoElement)]
 pub struct Switch {
     face: Base,
