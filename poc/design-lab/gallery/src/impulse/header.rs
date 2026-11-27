@@ -1,20 +1,19 @@
 //! The title bar: the brand, the search, the remote panel, the account (the lab's gear opens the tweaks), the
 //! window's buttons.
 
-use gpui_kit::{Context, Div, FontWeight, IntoElement, Stateful, TextTransform, div, prelude::*, px};
+use gpui_kit::{Action, Context, Div, FontWeight, IntoElement, Stateful, TextTransform, div, prelude::*, px};
 use tweak_ui::{
     Radius, Text,
     widgets::{Edge, Press, anchor, bar, frame, icon_button, keycap, text},
 };
 
 use super::{ImpulseScreen, square};
-use crate::{icons::Icon, tours};
+use crate::{app::ToggleTweaks, icons::Icon, tours};
 
 impl ImpulseScreen {
     pub(super) fn header(&self, cx: &Context<Self>) -> impl IntoElement {
         let t = tweak_ui::tokens(cx);
         let c = t.color;
-        let tweaks = self.tweaks.clone();
         let brand = div()
             .font_family(t.font().clone())
             .text_size(t.text(16.))
@@ -40,7 +39,7 @@ impl ImpulseScreen {
             .child(keycap("search-key", "Ctrl K", cx).flex_none());
         let account = tool("settings", "Settings", Icon::Settings, cx)
             .gap(t.u(2.5))
-            .on_press(move |_, window, cx| tweaks(window, cx))
+            .on_press(|_, window, cx| window.dispatch_action(ToggleTweaks.boxed_clone(), cx))
             .child(text(Text::Body, "Player", cx).text_size(t.text(13.)).font_weight(FontWeight::SEMIBOLD).text_color(c.text_1));
         let caption = |id, name, glyph: Icon| icon_button(id, name, glyph.svg(12., c.text_3), 12., cx).w(px(44.)).h_full().rounded_none();
         bar(Edge::Bottom, cx)

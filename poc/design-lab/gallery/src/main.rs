@@ -1,16 +1,16 @@
-//! A lab for the design engine: a sample screen and the knobs that restyle it live.
+//! The gallery of the kit's controls: a tree of stories, the open one on a canvas, and the knobs that restyle it live.
 //!
 //! `LAB_KNOBS='{"surface":"glass"}'` lays those keys over `theme.json` for the run; with the `shot` feature,
-//! `LAB_SHOT=out.png` saves the first frames to a PNG and quits; `LAB_TWEAKS=1` (the popup open),
+//! `LAB_SHOT=out.png` saves the first frames to a PNG and quits; `STORY=form/checkbox` (that story open), `LAB_TWEAKS=0` (the dock closed),
 //! `LAB_LIVE=1` (a run on), `LAB_ART=hero.jpg`, `LAB_TOUR=launch` (a tour started) and `LAB_KEYS="tab tab"` (keys
 //! typed first) set up a shot.
 
 mod app;
-mod form;
 mod guide;
 mod icons;
 mod impulse;
-mod showcase;
+mod sidebar;
+mod stories;
 mod tours;
 mod tweaks;
 mod video;
@@ -25,7 +25,7 @@ fn main() {
         load_fonts(cx);
         app::bind_keys(cx);
         app::open_look(cx);
-        let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
+        let bounds = Bounds::centered(None, size(px(1600.), px(860.)), cx);
         let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
         let (window, _) =
             gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| app::Gallery::new(window, cx))).expect("window opens");

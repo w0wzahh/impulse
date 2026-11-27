@@ -5,29 +5,30 @@ use gpui_kit::{App, SharedString, WeakEntity, Window};
 use tweak_ui::tour::{Fact, Guide, Route, Says};
 
 use crate::{
-    app::{Gallery, Screen},
+    app::Gallery,
+    stories::IMPULSE,
     tours::{self, fact, route},
 };
 
-pub(super) struct LabGuide(pub WeakEntity<Gallery>);
+pub(super) struct GalleryGuide(pub WeakEntity<Gallery>);
 
-impl Guide for LabGuide {
+impl Guide for GalleryGuide {
     fn holds(&self, fact: Fact, cx: &App) -> bool {
-        self.0.upgrade().is_some_and(|lab| {
-            let lab = lab.read(cx);
+        self.0.upgrade().is_some_and(|gallery| {
+            let gallery = gallery.read(cx);
             match fact {
-                fact::TWEAKS_OPEN => lab.tweaks,
-                fact::RUNNING => lab.impulse.read(cx).running(),
+                fact::TWEAKS_OPEN => gallery.tweaks,
+                fact::RUNNING => gallery.impulse().is_some_and(|screen| screen.read(cx).running()),
                 _ => false,
             }
         })
     }
 
-    fn go(&self, route: Route, _: &mut Window, cx: &mut App) {
+    fn go(&self, route: Route, window: &mut Window, cx: &mut App) {
         self.0
-            .update(cx, |lab, cx| {
-                lab.screen = Screen::Impulse;
-                lab.show_tweaks(route == route::TWEAKS, cx);
+            .update(cx, |gallery, cx| {
+                gallery.select(IMPULSE, window, cx);
+                gallery.show_tweaks(route == route::TWEAKS, cx);
             })
             .ok();
     }

@@ -1,10 +1,9 @@
-//! The knobs, live, in a popup over the screen: every control here writes one knob through the kit's `look`.
+//! The knobs, live, docked at the gallery's right: every control here writes one knob through the kit's `look`.
 
 use std::{path::Path, sync::Arc};
 
 use gpui_kit::{
-    App, ClipboardItem, Context, Div, IntoElement, ParentElement, PathPromptOptions, SharedString, StyleRefinement, Styled, WeakEntity,
-    div, prelude::*, px,
+    App, ClipboardItem, Context, Div, IntoElement, ParentElement, PathPromptOptions, SharedString, Styled, WeakEntity, div, prelude::*, px,
 };
 
 use tweak_theme::{
@@ -17,44 +16,28 @@ use tweak_ui::{
     tokens,
     tour::Tours,
     widgets::{
-        Dropdown, MenuEvent, Press, Size, Slider, Variant, anchor, button, eyebrow, frame, hint, icon_button, pop, segmented, swatch,
+        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, anchor, bar, button, eyebrow, frame, hint, icon_button, segmented, swatch,
         switch, text, title,
     },
 };
 
 use crate::{
-    app::{Gallery, Screen},
+    app::Gallery,
     icons::Icon,
     tours::{self, TOURS},
 };
 
-/// Under the title bar, over the status bar.
-const INSET: (f32, f32) = (60., 40.);
-
-/// Where the popup sits: its part's size comes from here, not from what it draws.
-pub(super) fn place(cx: &App) -> StyleRefinement {
-    StyleRefinement::default().absolute().top(px(INSET.0)).bottom(px(INSET.1)).right(tokens(cx).u(3.)).w(px(320.))
-}
+/// The dock's width: its part's size comes from here, not from what it draws.
+pub(crate) const WIDTH: f32 = 320.;
 
 impl Gallery {
-    pub(super) fn tweaks_popup(&self, cx: &Context<Self>) -> impl IntoElement {
+    pub(crate) fn tweaks_dock(&self, cx: &Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
-        let screens = [Screen::Impulse, Screen::Kit];
-        let current = screens.iter().position(|&screen| screen == self.screen).unwrap_or(0);
-        let this = cx.weak_entity();
         let header = div().flex().items_center().justify_between().child(title("Tweaks", cx)).child(
             icon_button("close-tweaks", "Close tweaks", Icon::Close.svg(12., t.color.text_3), 28., cx)
-                .on_press(cx.listener(|lab, _, _, cx| lab.show_tweaks(false, cx))),
+                .on_press(cx.listener(|gallery, _, _, cx| gallery.show_tweaks(false, cx))),
         );
-        // The pick keeps the focus: it stays mounted while the screens swap.
-        let screen = segmented("screen", "Screen", ["Impulse", "Kit"], current, move |at, _, cx| {
-            this.update(cx, |lab, cx| {
-                lab.screen = screens[at];
-                cx.notify();
-            })
-            .ok();
-        });
-        pop(cx)
+        bar(Edge::Left, cx)
             .id("tweaks")
             .size_full()
             .p(t.u(4.))
@@ -64,7 +47,6 @@ impl Gallery {
             .occlude()
             .overflow_y_scroll()
             .child(header)
-            .child(group("SCREEN", cx).child(screen))
             .child(self.tours_group(cx))
             .children(self.knobs(cx))
     }
@@ -78,7 +60,7 @@ impl Gallery {
             button(("tour", at), tours::text(tour.id, "title"), variant, role, Size::Sm, cx)
                 .on_press(move |_, _, cx| runner.update(cx, |runner, cx| runner.start(tour, cx)))
         });
-        group("TOURS", cx).child(div().flex().flex_col().items_start().gap(px(6.)).children(starts))
+        group("TOURS: IMPULSE", cx).child(div().flex().flex_col().items_start().gap(px(6.)).children(starts))
     }
 
     /// Every knob's control, in the popup's order.
@@ -184,8 +166,8 @@ impl Gallery {
             if let MenuEvent::Pick(at) = event {
                 tweak(cx, |knobs| knobs.stage = Stage::ALL[at]);
             }
-            this.update(cx, |lab, cx| {
-                lab.stage_menu = matches!(event, MenuEvent::Open(true));
+            this.update(cx, |gallery, cx| {
+                gallery.stage_menu = matches!(event, MenuEvent::Open(true));
                 cx.notify();
             })
             .ok();

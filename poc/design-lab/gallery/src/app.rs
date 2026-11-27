@@ -1,29 +1,28 @@
-//! The lab window: the stage, a screen (Impulse's window or the kit's gallery) and the tweaks in a popup over it,
-//! all drawn with `design`.
+//! The gallery window: the stage behind a tree of stories, the open story on the canvas, the knobs docked at its right.
 
-use std::{fs, rc::Rc};
+use std::fs;
 
-use crate::{form, guide::LabGuide, impulse::ImpulseScreen, tours, tweaks, video};
+use crate::{
+    guide::GalleryGuide,
+    impulse::ImpulseScreen,
+    stories::{IMPULSE, STORIES},
+    tours, tweaks, video,
+};
 use gpui_kit::{
-    App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div, prelude::*,
+    AnyView, App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div,
+    prelude::*, px,
 };
 use tweak_ui::{
-    Part, Stage, Text, look, part, tokens,
+    Part, Role, Stage, Text, look, part, tokens,
     tour::{TourEvent, Tours},
-    widgets::{Dismiss, navigable, overlay, styled},
+    widgets::{Press, Size, Variant, button, hint, navigable, styled, title},
 };
 
-actions!(lab, [ToggleTweaks]);
+actions!(gallery, [ToggleTweaks]);
 
 pub fn bind_keys(cx: &mut App) {
     tweak_ui::widgets::bind_keys(cx);
     cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Gallery"))]);
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Screen {
-    Impulse,
-    Kit,
 }
 
 /// `theme.json` in the working directory, `LAB_KNOBS` over it for the run.
@@ -34,94 +33,134 @@ pub fn open_look(cx: &mut App) {
 }
 
 pub struct Gallery {
-    pub(crate) screen: Screen,
-    /// The tweaks popup is open, and its stage menu.
+    /// The open story, and each one's view once made: its state lives while another is open.
+    pub(crate) story: usize,
+    views: Vec<Option<AnyView>>,
+    /// The knobs are docked, and their stage menu is open.
     pub(crate) tweaks: bool,
     pub(crate) stage_menu: bool,
-    pub(crate) focus: FocusHandle,
-    pub(crate) impulse: Entity<ImpulseScreen>,
-    pub(crate) stage: Entity<Stage>,
+    focus: FocusHandle,
+    stage: Entity<Stage>,
     /// Over everything, pops included.
     pub(crate) tours: Entity<Tours>,
     /// The tours done: the catalog marks them.
     pub(crate) finished: Vec<&'static str>,
-    /// The tweaks popup drawn apart: a video frame redraws the root, not it.
-    pub(crate) tweaks_part: Entity<Part>,
-    // The gallery's sample state: what a real app would keep.
-    pub(crate) picked_row: usize,
-    pub(crate) toggles: [bool; 3],
-    pub(crate) form: form::Form,
+    /// The dock drawn apart: a video frame redraws the root, not it.
+    tweaks_part: Entity<Part>,
 }
 
 impl Gallery {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let lab = cx.weak_entity();
-        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| drop(lab.update(cx, |lab, cx| lab.show_tweaks(!lab.tweaks, cx))));
-        let impulse = cx.new(|cx| ImpulseScreen::new(toggle, window, cx));
         let stage = cx.new(|cx| Stage::new(video::player(), window, cx));
-        let guide = LabGuide(cx.weak_entity());
+        let guide = GalleryGuide(cx.weak_entity());
         let tours = cx.new(|cx| Tours::new(guide, window, cx));
-        cx.subscribe(&tours, |lab, _, event: &TourEvent, cx| {
+        cx.subscribe(&tours, |gallery, _, event: &TourEvent, cx| {
             if let TourEvent::Finished(id) = *event {
-                lab.finished.push(id);
+                gallery.finished.push(id);
                 cx.notify();
             }
         })
         .detach();
-        // Keys reach the lab's actions only through a focused element, so a control closed under focus hands it back.
+        // Keys reach the gallery's actions only through a focused element, so a control closed under focus hands it back.
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        cx.on_focus_lost(window, |lab, window, cx| lab.focus.focus(window, cx)).detach();
-        let tweaks = std::env::var_os("LAB_TWEAKS").is_some();
+        cx.on_focus_lost(window, |gallery, window, cx| gallery.focus.focus(window, cx)).detach();
         if let Some(tour) = std::env::var("LAB_TOUR").ok().and_then(|id| tours::TOURS.into_iter().find(|tour| tour.id == id)) {
             tours.update(cx, |tours, cx| tours.start(tour, cx));
         }
-        let tweaks_part = part(cx, |lab, _, cx| lab.tweaks_popup(cx).into_any_element());
-        let form = form::Form::new(window, cx);
-        Self {
-            screen: Screen::Impulse,
-            tweaks,
+        let tweaks_part = part(cx, |gallery, _, cx| gallery.tweaks_dock(cx).into_any_element());
+        let mut gallery = Self {
+            story: IMPULSE,
+            views: vec![None; STORIES.len()],
+            tweaks: std::env::var("LAB_TWEAKS").is_ok_and(|open| open != "0"),
             stage_menu: false,
             focus,
-            impulse,
             stage,
             tours,
             finished: Vec::new(),
             tweaks_part,
-            picked_row: 0,
-            toggles: [true, false, true],
-            form,
-        }
+        };
+        // `STORY=form/checkbox` opens that story.
+        let first = std::env::var("STORY").ok().and_then(|slug| STORIES.iter().position(|story| story.slug() == slug));
+        gallery.select(first.unwrap_or(IMPULSE), window, cx);
+        gallery
     }
 
-    /// Opens or closes the tweaks, their stage menu closed.
+    /// Opens story `at`, making its view the first time.
+    pub(crate) fn select(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.views[at].is_none() {
+            self.views[at] = Some((STORIES[at].make)(window, cx));
+        }
+        self.story = at;
+        cx.notify();
+    }
+
+    /// The Impulse story's screen, once it has been opened.
+    pub(crate) fn impulse(&self) -> Option<Entity<ImpulseScreen>> {
+        self.views[IMPULSE].clone()?.downcast().ok()
+    }
+
+    /// Opens or closes the dock, its stage menu closed.
     pub(crate) fn show_tweaks(&mut self, open: bool, cx: &mut Context<Self>) {
         (self.tweaks, self.stage_menu) = (open, false);
-        if open {
-            self.impulse.update(cx, |screen, cx| screen.close_menu(cx));
+        if let Some(impulse) = self.impulse().filter(|_| open) {
+            impulse.update(cx, |screen, cx| screen.close_menu(cx));
         }
         cx.notify();
+    }
+
+    /// The story's name and the dock's switch, over the canvas.
+    fn heading(&self, cx: &Context<Self>) -> impl IntoElement {
+        let (t, story) = (tokens(cx), &STORIES[self.story]);
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_between()
+            .h(px(52.))
+            .px(t.u(6.))
+            .child(div().flex().items_baseline().gap(t.u(2.5)).child(title(story.name, cx)).child(hint(story.group, cx)))
+            .child(
+                button("tweaks-switch", if self.tweaks { "Hide tweaks" } else { "Tweaks" }, Variant::Ghost, Role::Neutral, Size::Md, cx)
+                    .on_press(cx.listener(|gallery, _, _, cx| gallery.show_tweaks(!gallery.tweaks, cx))),
+            )
+    }
+
+    fn canvas(&self, cx: &Context<Self>) -> impl IntoElement {
+        let (t, story) = (tokens(cx), &STORIES[self.story]);
+        let view = self.views[self.story].clone().expect("the open story has a view");
+        let canvas = div().flex_1().min_w_0().h_full().flex().flex_col();
+        match story.fill {
+            // A whole screen has no heading: its own title bar carries the gear.
+            true => canvas.child(div().flex_1().min_h_0().flex().child(view)),
+            false => canvas
+                .child(self.heading(cx))
+                .child(div().id("canvas").flex_1().min_h_0().overflow_y_scroll().px(t.u(6.)).pb(t.u(8.)).child(view)),
+        }
     }
 }
 
 impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
-        let screen = match self.screen {
-            Screen::Impulse => self.impulse.clone().into_any_element(),
-            Screen::Kit => self.showcase(cx).into_any_element(),
-        };
+        let dock = StyleRefinement::default().w(px(tweaks::WIDTH)).h_full().flex_none();
         navigable(styled(div(), Text::Body, t))
             .track_focus(&self.focus)
             .key_context("Gallery")
-            .on_action(cx.listener(|lab, _: &ToggleTweaks, _, cx| lab.show_tweaks(!lab.tweaks, cx)))
-            .on_action(cx.listener(|lab, _: &Dismiss, _, cx| lab.show_tweaks(false, cx)))
+            .on_action(cx.listener(|gallery, _: &ToggleTweaks, _, cx| gallery.show_tweaks(!gallery.tweaks, cx)))
             .size_full()
             .relative()
             .text_color(t.color.text_2)
             .child(self.stage.clone().cached(StyleRefinement::default().absolute().top_0().left_0().size_full()))
-            .child(div().absolute().size_full().flex().child(screen))
-            .when(self.tweaks, |root| root.child(overlay(self.tweaks_part.clone().cached(tweaks::place(cx)))))
+            .child(
+                div()
+                    .absolute()
+                    .size_full()
+                    .flex()
+                    .child(self.sidebar(cx))
+                    .child(self.canvas(cx))
+                    .when(self.tweaks, |root| root.child(self.tweaks_part.clone().cached(dock))),
+            )
             .child(Tours::layer(&self.tours))
     }
 }

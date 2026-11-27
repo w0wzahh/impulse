@@ -12,13 +12,12 @@ mod status;
 
 use std::{
     path::Path,
-    rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
 };
 
 use gpui_kit::{
-    App, Context, Div, Entity, IntoElement, Render, StyleRefinement, Task, Window,
+    AnyView, App, AppContext, Context, Div, Entity, IntoElement, Render, StyleRefinement, Task, Window,
     component::input::{InputEvent, InputState},
     div,
     prelude::*,
@@ -28,11 +27,7 @@ use tweak_ui::{Part, Radius, part, tokens, widgets::anchor};
 
 use super::tours;
 use data::{CHEATS, GAMES, Kind, PINNED};
-/// Opens or closes the lab's tweaks: the title bar's gear.
-pub type Toggle = Rc<dyn Fn(&mut Window, &mut App)>;
-
 pub struct ImpulseScreen {
-    tweaks: Toggle,
     /// `LAB_ART`: a picture for every hero.
     art: Option<Arc<Path>>,
     open: usize,
@@ -64,8 +59,13 @@ struct Parts {
     status: Entity<Part>,
 }
 
+/// The story: Impulse's window, over the whole canvas.
+pub fn make(window: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx| ImpulseScreen::new(window, cx)).into()
+}
+
 impl ImpulseScreen {
-    pub fn new(tweaks: Toggle, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut filter = |placeholder: &'static str| {
             let state = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
             cx.subscribe(&state, |_, _, event: &InputEvent, cx| {
@@ -104,7 +104,6 @@ impl ImpulseScreen {
             status: part(cx, |screen, _, cx| screen.status(cx).into_any_element()),
         };
         let mut screen = Self {
-            tweaks,
             art: std::env::var_os("LAB_ART").map(|path| Path::new(&path).into()),
             open: 0,
             favorites: GAMES.iter().map(|game| game.favorite).collect(),

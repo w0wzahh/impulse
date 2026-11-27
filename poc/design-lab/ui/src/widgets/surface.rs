@@ -8,6 +8,7 @@ pub enum Edge {
     Top,
     Right,
     Bottom,
+    Left,
 }
 
 const PANEL: Radius = Radius::Xl;
@@ -108,6 +109,7 @@ pub fn bar(edge: Edge, cx: &App) -> Div {
         Edge::Top => bar.border_t_1(),
         Edge::Right => bar.border_r_1(),
         Edge::Bottom => bar.border_b_1(),
+        Edge::Left => bar.border_l_1(),
     }
 }
 
