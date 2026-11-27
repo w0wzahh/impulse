@@ -17,6 +17,6 @@ In the gallery Cmd+, (or the heading's switch) shows or hides the tweaks. In the
 - `gallery/` - `tweak-gallery`, the kit's storybook, self-contained (its own fonts, stock icons): a tree of stories (`stories/`, one per kit control, in the kit's folders), the open story on a canvas, the tweaks docked at its right over the kit's `look`. Goes with the kit to its own repository.
 - `lab/` - `impulse-lab`, the Impulse mock: the sample Impulse window, its tweaks popup and tours, and the old kit screen; Impulse's fonts and svgs. A testbed that stays here: no new control goes in it, they are the gallery's.
 
-Where it goes and what is done: `DESIGN.md`.
+macOS and Windows only for now: the fork patches GPUI's Apple and Windows renderers, not the Linux one, and `LAB_SHOT` captures on macOS and Windows. Where it goes and what is done: `DESIGN.md`.
 
 GPUI gaps worked around now: no radial gradient (a stage blob is a blurred shadow), no gradient border (glass's lit edge is the backdrop's rim).

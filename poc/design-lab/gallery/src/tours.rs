@@ -14,8 +14,8 @@ pub mod anchor {
 pub mod route {
     use super::Route;
 
-    /// The Tour story.
-    pub const STORY: Route = Route("tour");
+    /// The Tour story, by its slug.
+    pub const STORY: Route = Route("tour/tour");
 }
 
 pub static DEMO: Tour = Tour {
@@ -32,20 +32,19 @@ pub static DEMO: Tour = Tour {
 
 /// A step's text, or the tour's `title`.
 pub fn text(tour: &str, key: &str) -> &'static str {
-    let texts = TEXTS.iter().find(|&&(id, _)| id == tour).map_or(&[][..], |&(_, texts)| texts);
-    texts.iter().find(|&&(at, _)| at == key).map_or("", |&(_, text)| text)
+    if tour != DEMO.id {
+        return "";
+    }
+    TEXTS.iter().find(|&&(at, _)| at == key).map_or("", |&(_, text)| text)
 }
 
-const TEXTS: &[(&str, &[(&str, &str)])] = &[(
-    "demo",
-    &[
-        ("title", "A tour of a page"),
-        ("samples", "A tour dims the page and rings what it talks about."),
-        ("check", "A press step waits for the user to press its target. Press the checkbox."),
-        ("count", "Next presses the target for the user: here it counts one. Press the button."),
-        ("tabs", "A show step only points. The tour is done."),
-    ],
-)];
+const TEXTS: &[(&str, &str)] = &[
+    ("title", "A tour of a page"),
+    ("samples", "A tour dims the page and rings what it talks about."),
+    ("check", "A press step waits for the user to press its target. Press the checkbox."),
+    ("count", "Next presses the target for the user: here it counts one. Press the button."),
+    ("tabs", "A show step only points. The tour is done."),
+];
 
 #[cfg(test)]
 mod tests {

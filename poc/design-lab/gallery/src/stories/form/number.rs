@@ -1,7 +1,10 @@
 use gpui_kit::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window, component::input::InputState, prelude::*, px};
 use tweak_ui::widgets::{hint, number_input};
 
-use crate::stories::{page, section, view};
+use crate::{
+    icons,
+    stories::{page, section, view},
+};
 
 struct Numbers {
     whole: Entity<InputState>,
@@ -28,7 +31,7 @@ impl Render for Numbers {
             .child(section("HALVES", cx).child(number_input(&self.halves, "Halves")))
             .child(
                 section("WIDTH AND GLYPHS", cx)
-                    .child(number_input(&self.wide, "Wide").width(px(200.)).glyphs("icons/chevron-down.svg", "icons/chevron-up.svg")),
+                    .child(number_input(&self.wide, "Wide").width(px(200.)).glyphs(icons::CHEVRON_DOWN, icons::CHEVRON_UP)),
             )
     }
 }

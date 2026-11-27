@@ -15,11 +15,12 @@ use tweak_ui::{
     look::{self, tweak},
     tokens,
     widgets::{
-        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, bar, button, eyebrow, hint, icon_button, segmented, swatch, switch, title,
+        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, bar, button, eyebrow, hint, icon, icon_button, segmented, swatch, switch,
+        title,
     },
 };
 
-use crate::{app::Gallery, faces::select_face, icons::Icon};
+use crate::{app::Gallery, faces::select_face, icons};
 
 /// The dock's width: its part's size comes from here, not from what it draws.
 pub(crate) const WIDTH: f32 = 320.;
@@ -28,7 +29,7 @@ impl Gallery {
     pub(crate) fn tweaks_dock(&self, cx: &Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
         let header = div().flex().items_center().justify_between().child(title("Tweaks", cx)).child(
-            icon_button("close-tweaks", "Close tweaks", Icon::Close.svg(12., t.color.text_3), 28., cx)
+            icon_button("close-tweaks", "Close tweaks", icon(icons::CLOSE, 12., t.color.text_3), 28., cx)
                 .on_press(cx.listener(|gallery, _, _, cx| gallery.show_tweaks(false, cx))),
         );
         bar(Edge::Left, cx)
@@ -44,7 +45,6 @@ impl Gallery {
             .children(self.knobs(cx))
     }
 
-    /// Every knob's control, in the popup's order.
     fn knobs(&self, cx: &Context<Self>) -> Vec<Div> {
         let knobs = look::knobs(cx);
         // The sliders show the accent drawn; a drag from `auto` sets it.
@@ -126,7 +126,7 @@ impl Gallery {
         ]
     }
 
-    /// Six options: a segmented row would not fit the popup.
+    /// Six options: a segmented row would not fit the dock.
     fn stage_menu(&self, current: Stage, cx: &Context<Self>) -> Dropdown {
         let at = Stage::ALL.iter().position(|&stage| stage == current).unwrap_or(0);
         let this = cx.weak_entity();
