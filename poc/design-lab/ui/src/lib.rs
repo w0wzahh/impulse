@@ -1,5 +1,6 @@
 //! The design engine's GPUI side: a resolved theme as the tokens widgets read, and gpui-component's theme from them.
 
+pub mod look;
 mod part;
 mod stage;
 #[cfg(test)]
@@ -26,8 +27,8 @@ pub fn tokens(cx: &App) -> &Tokens {
     &cx.global::<Current>().0
 }
 
-/// Converts a resolved theme once and repaints every window.
-pub fn set(cx: &mut App, theme: &tweak_theme::Theme) {
+/// Converts a resolved theme once and repaints every window: `look`'s, the one writer.
+pub(crate) fn set(cx: &mut App, theme: &tweak_theme::Theme) {
     let tokens = Tokens::new(theme);
     stock(&tokens, cx);
     cx.set_global(Current(tokens));

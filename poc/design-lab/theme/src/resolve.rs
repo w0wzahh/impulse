@@ -4,7 +4,7 @@
 use crate::{
     accent::Picked,
     color::{BLACK, Oklch, Rgba, WHITE},
-    knobs::{BLUR, CONTRAST, FROST, GROUND, Knobs, LENS, LIFT, Mode, Overrides, Stage, Surface, VEIL},
+    knobs::{BLUR, CONTRAST, FPS, FROST, GROUND, Knobs, LENS, LIFT, Mode, Overrides, Stage, Surface, VEIL},
     style::Character,
     theme::{Backdrop, Blob, Face, Material, Media, Metrics, Palette, Pattern, Shadow, StageLook, Theme, Tone},
 };
@@ -183,6 +183,7 @@ fn stage(knobs: &Knobs, accent: Oklch, text_1: Oklch, base: Oklch, dark: bool, c
         path: path.clone(),
         video: knobs.stage == Stage::Video,
         blur: knobs.blur.clamp(BLUR.0, BLUR.1),
+        fps: knobs.fps.clamp(FPS.0, FPS.1).round() as u32,
         dim: base.alpha(knobs.dim.clamp(0., 1.)).into(),
     });
     StageLook { base: base.into(), pattern, blobs, media }

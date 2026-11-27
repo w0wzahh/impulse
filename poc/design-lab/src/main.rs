@@ -16,7 +16,7 @@ fn main() {
         gpui_kit::init(cx);
         load_fonts(cx);
         lab::bind_keys(cx);
-        lab::document::open(cx);
+        lab::open_look(cx);
         let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
         let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
         let (window, _) = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| lab::Lab::new(window, cx))).expect("window opens");

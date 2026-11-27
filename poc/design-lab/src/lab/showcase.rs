@@ -2,11 +2,12 @@
 
 use gpui_kit::{App, Context, Div, FontWeight, IntoElement, ParentElement, Role as Aria, Styled, div, prelude::*, px};
 
-use super::Lab;
 use tweak_ui::{
     Radius, Role, tokens,
     widgets::{ListBox, Press, Size, Variant, badge, button, control, eyebrow, figure, hint, name, panel, pop, switch, title},
 };
+
+use super::Lab;
 
 const GAMES: [(&str, &str); 6] = [
     ("Cyberpunk 2077", "12"),

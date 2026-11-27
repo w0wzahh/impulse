@@ -1,7 +1,6 @@
 //! The lab window: the stage, a screen (Impulse's window or the kit's gallery) and the tweaks in a popup over it,
 //! all drawn with `design`.
 
-pub mod document;
 mod guide;
 pub mod icons;
 mod impulse;
@@ -10,7 +9,7 @@ mod tours;
 mod tweaks;
 mod video;
 
-use std::rc::Rc;
+use std::{fs, rc::Rc};
 
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div, prelude::*,
@@ -18,7 +17,7 @@ use gpui_kit::{
 use guide::LabGuide;
 use impulse::ImpulseScreen;
 use tweak_ui::{
-    Part, Picked, Stage, Text, part, tokens,
+    Part, Stage, Text, look, part, tokens,
     tour::{TourEvent, Tours},
     widgets::{Dismiss, navigable, overlay, styled},
 };
@@ -36,6 +35,13 @@ enum Screen {
     Kit,
 }
 
+/// `theme.json` in the working directory, `LAB_KNOBS` over it for the run.
+pub fn open_look(cx: &mut App) {
+    const FILE: &str = "theme.json";
+    let session = std::env::var("LAB_KNOBS").ok();
+    look::open(cx, fs::read_to_string(FILE).ok().as_deref(), session.as_deref(), |json, _| drop(fs::write(FILE, json)));
+}
+
 pub struct Lab {
     screen: Screen,
     /// The tweaks popup is open, and its stage menu.
@@ -48,8 +54,6 @@ pub struct Lab {
     tours: Entity<Tours>,
     /// The tours done: the catalog marks them.
     finished: Vec<&'static str>,
-    /// The stage's cap, kept here: the tweaks part must not read the stage, which every frame redraws.
-    max_fps: u32,
     /// The tweaks popup drawn apart: a video frame redraws the root, not it.
     tweaks_part: Entity<Part>,
     // The gallery's sample state: what a real app would keep.
@@ -72,7 +76,6 @@ impl Lab {
             }
         })
         .detach();
-        cx.subscribe(&stage, |_, _, picked: &Picked, cx| document::suggest(cx, picked.clone())).detach();
         // Keys reach the lab's actions only through a focused element, so a control closed under focus hands it back.
         let focus = cx.focus_handle();
         focus.focus(window, cx);
@@ -91,7 +94,6 @@ impl Lab {
             stage,
             tours,
             finished: Vec::new(),
-            max_fps: Stage::DEFAULT_MAX_FPS,
             tweaks_part,
             picked_row: 0,
             toggles: [true, false, true],
@@ -104,12 +106,6 @@ impl Lab {
         if open {
             self.impulse.update(cx, |screen, cx| screen.close_menu(cx));
         }
-        cx.notify();
-    }
-
-    fn set_max_fps(&mut self, fps: u32, cx: &mut Context<Self>) {
-        self.max_fps = fps;
-        self.stage.update(cx, |stage, _| stage.set_max_fps(fps));
         cx.notify();
     }
 }

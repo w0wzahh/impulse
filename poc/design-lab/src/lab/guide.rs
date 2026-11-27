@@ -2,11 +2,12 @@
 
 use gpui_kit::{App, SharedString, WeakEntity, Window};
 
+use tweak_ui::tour::{Fact, Guide, Route, Says};
+
 use super::{
     Lab, Screen,
     tours::{self, fact, route},
 };
-use tweak_ui::tour::{Fact, Guide, Route, Says};
 
 pub(super) struct LabGuide(pub WeakEntity<Lab>);
 

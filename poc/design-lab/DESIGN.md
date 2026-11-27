@@ -14,7 +14,9 @@ Done in the PoC:
 
 - Theme: `theme/` is `tweak-theme`, no GPUI: knobs in OKLCH, source overrides, the file as a patch over a preset
   (`version`, `extends`, migration, a bad key skipped), presets `web` and `impulse`, resolution to plain data. The
-  lab's adapter maps it to GPUI once per change; its `document` keeps the file's patch apart from `LAB_KNOBS`.
+  kit maps it to GPUI once per change. The kit's `look` is the look's one owner: the app's file as a patch, a run's
+  keys over it (the lab's `LAB_KNOBS`), never saved, and the stage's suggested accent; the app reads and writes the
+  file (`look::open` takes its text and a `save`). The tweaks UI is the app's own, on `look::tweak`.
 - Surfaces: bars, panels and pops by one recipe; washes over them; `flat`, `subtle`, `glass` with `veil`, `frost`,
   `lens`, and a pop's own veil and frost.
 - Style: `soft` and `hud` characters, text roles, control heights; Impulse's main window and the kit's gallery drawn
@@ -70,7 +72,7 @@ far as it is understood. No file, or a broken one, is the base preset.
 | `lens` | px glass bends at its edge | PoC |
 | `pop_veil`, `pop_frost` | the same for what opens over the page: menus, popovers, dialogs | PoC |
 | `stage` | `plain`, `clean`, `noisy`, `grid`, `image`, `video`; `animated` for blobs that drift | PoC, no `animated` |
-| `media`, `blur`, `dim` | an image or video stage's file, px of blur (an image's), the page's color over it | PoC |
+| `media`, `blur`, `dim`, `fps` | an image or video stage's file, px of blur (an image's), the page's color over it, frames a second at most (a video's) | PoC |
 | `density` | `compact`, `comfortable`, `spacious`: paddings and gaps | PoC |
 | `scale` | the whole UI's zoom, controls included | new |
 | `radius` | px of the largest step | PoC |
@@ -201,7 +203,7 @@ Impulse's host maps it to the kit's components, so the kit's props may change an
   three frames ahead, looping. On Windows `crates/video` keeps the decoder and the device's lifetime (NV12 through
   `paint_surface`). Paced only while the window is shown. Until the first frame, or if it cannot play, the base;
   a file that fails midway stops on its last frame; a still poster comes with motion. A track's rotation is not
-  applied yet: `paint_surface` has none. `Stage::set_max_fps` caps the frames drawn (`DEFAULT_MAX_FPS` 30), on a
+  applied yet: `paint_surface` has none. The knob `fps` caps the frames drawn (30), on a
   grid so a cap at the video's own rate drops none; a frame over the cap is decoded, not drawn.
 - `animated`: blobs drift, paced at 30 fps; still when motion is off.
 

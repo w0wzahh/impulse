@@ -1,4 +1,4 @@
-//! The knobs, live, in a popup over the screen: every control here writes one knob through `tweak`.
+//! The knobs, live, in a popup over the screen: every control here writes one knob through the kit's `look`.
 
 use std::{path::Path, sync::Arc};
 
@@ -8,17 +8,13 @@ use gpui_kit::{
 };
 
 use tweak_theme::{
-    ACCENTS, Accent, BLUR, CONTRAST, Choices, FROST, GROUND, Knobs, LENS, LIFT, Oklch, PRESETS, RADIUS, Stage, Surface, TEXT, VEIL,
+    ACCENTS, Accent, BLUR, CONTRAST, Choices, FPS, FROST, GROUND, Knobs, LENS, LIFT, Oklch, PRESETS, RADIUS, Stage, Surface, TEXT, VEIL,
 };
 
-use super::{
-    Lab, Screen,
-    document::{self, tweak},
-    icons::Icon,
-    tours::{self, TOURS},
-};
 use tweak_ui::{
-    Role, Text, hsla, tokens,
+    Role, Text, hsla,
+    look::{self, tweak},
+    tokens,
     tour::Tours,
     widgets::{
         Dropdown, MenuEvent, Press, Size, Slider, Variant, anchor, button, eyebrow, frame, hint, icon_button, pop, segmented, swatch,
@@ -26,10 +22,14 @@ use tweak_ui::{
     },
 };
 
+use super::{
+    Lab, Screen,
+    icons::Icon,
+    tours::{self, TOURS},
+};
+
 /// Under the title bar, over the status bar.
 const INSET: (f32, f32) = (60., 40.);
-/// A video stage's frame cap.
-const FPS: (f32, f32) = (1., 60.);
 
 /// Where the popup sits: its part's size comes from here, not from what it draws.
 pub(super) fn place(cx: &App) -> StyleRefinement {
@@ -83,15 +83,15 @@ impl Lab {
 
     /// Every knob's control, in the popup's order.
     fn knobs(&self, cx: &Context<Self>) -> Vec<Div> {
-        let knobs = document::knobs(cx);
+        let knobs = look::knobs(cx);
         // The sliders show the accent drawn; a drag from `auto` sets it.
-        let (auto, accent) = (knobs.accent == Accent::AUTO, document::accent(cx));
+        let (auto, accent) = (knobs.accent == Accent::AUTO, look::accent(cx));
         let picked = (!auto).then(|| accent.hex());
         let (variant, role) = if auto { (Variant::Soft, Role::Accent) } else { (Variant::Outline, Role::Neutral) };
         vec![
             group("PRESET", cx).child(div().flex().gap(px(6.)).children(PRESETS.iter().map(|&(name, _)| {
                 let label = name[..1].to_uppercase() + &name[1..];
-                button(name, label, Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(move |_, _, cx| document::pick(cx, name))
+                button(name, label, Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(move |_, _, cx| look::pick(cx, name))
             }))),
             group("ACCENT", cx)
                 .child(
@@ -150,13 +150,13 @@ impl Lab {
                     .flex_wrap()
                     .gap(px(6.))
                     .child(button("copy", "Copy JSON", Variant::Soft, Role::Accent, Size::Sm, cx).on_press(|_, _, cx| {
-                        if let Some(json) = document::json(cx) {
+                        if let Some(json) = look::json(cx) {
                             cx.write_to_clipboard(ClipboardItem::new_string(json));
                         }
                     }))
                     .child(button("paste", "Paste", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| {
                         if let Some(json) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                            document::paste(cx, &json);
+                            look::paste(cx, &json);
                         }
                     })),
             ),
@@ -211,15 +211,10 @@ impl Lab {
                     move |_, _, cx| choose(runner.clone(), cx)
                 }),
             ));
-        let pace = if knobs.stage == Stage::Video {
-            let this = cx.weak_entity();
-            // Whole frames: the shown value is rounded, so the thumb snaps to it.
-            let cap = Slider::new("max-fps", "Max fps", self.max_fps as f32, FPS, move |fps, _, cx| {
-                this.update(cx, |lab, cx| lab.set_max_fps(fps.round() as u32, cx)).ok();
-            });
-            labeled("Max fps", self.max_fps.to_string(), cap, cx)
-        } else {
-            range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx)
+        let pace = match knobs.stage {
+            // Whole frames: the knob takes the rounded value, so the thumb snaps to it.
+            Stage::Video => range("Max fps", knobs.fps, FPS, 0, |k, v| k.fps = v.round(), cx),
+            _ => range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx),
         };
         let dim = range("Dim: the page's color over it", knobs.dim, (0., 1.), 2, |k, v| k.dim = v, cx);
         group.child(file).child(pace).child(anchor(tours::anchor::DIM, dim))
@@ -253,10 +248,6 @@ fn pick<T: Choices>(id: &'static str, current: T, set: fn(&mut Knobs, T)) -> imp
 
 fn range(name: &'static str, value: f32, bounds: (f32, f32), decimals: usize, set: impl Fn(&mut Knobs, f32) + 'static, cx: &App) -> Div {
     let slider = Slider::new(name, name, value, bounds, move |value, _, cx| tweak(cx, |knobs| set(knobs, value)));
-    labeled(name, format!("{value:.decimals$}"), slider, cx)
-}
-
-fn labeled(name: &'static str, shown: String, slider: Slider, cx: &App) -> Div {
-    let shown = hint(SharedString::from(shown), cx).text_color(tokens(cx).color.text_2);
+    let shown = hint(SharedString::from(format!("{value:.decimals$}")), cx).text_color(tokens(cx).color.text_2);
     div().flex().flex_col().gap(px(4.)).child(div().flex().justify_between().child(hint(name, cx)).child(shown)).child(slider)
 }

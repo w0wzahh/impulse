@@ -160,6 +160,8 @@ pub struct Media<C = Rgba> {
     pub video: bool,
     /// px, an image's only.
     pub blur: f32,
+    /// A video's frames a second, at most.
+    pub fps: u32,
     pub dim: C,
 }
 
@@ -184,6 +186,7 @@ impl<C: Copy> StageLook<C> {
                 path: media.path.clone(),
                 video: media.video,
                 blur: media.blur,
+                fps: media.fps,
                 dim: f(media.dim),
             }),
         }

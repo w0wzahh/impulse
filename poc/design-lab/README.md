@@ -15,7 +15,7 @@ The gear in the title bar or Cmd+, opens the tweaks; Escape closes them. LAUNCH 
 
 - `theme/` - `tweak-theme`, no GPUI: `color` (OKLCH: mixes, ink, gamut), `knobs` (what the user turns, source overrides), `style` (the widgets' character: text roles, control sizes), `file` (a patch over a preset: version, extends, a bad key skipped), `resolve` (`theme.css` as one pure function, run on a change) into `theme`'s plain data; `presets/impulse.json` is today's Impulse.
 - `ui/` - `tweak-ui`, the kit: the resolved theme as tokens, gpui-component's theme, `widgets` (read only the tokens), the stage, tours.
-- `src/lab/` - the window: Impulse's main window (`impulse/`) or the kit's gallery (`showcase`), the tweaks in a popup, and the `document` they edit, all built from `tweak-ui`.
+- `src/lab/` - the window: Impulse's main window (`impulse/`) or the kit's gallery (`showcase`), the tweaks in a popup over the kit's `look`, all built from `tweak-ui`.
 
 Where it goes and what is done: `DESIGN.md`.
 

@@ -47,6 +47,8 @@ pub struct Knobs {
     pub blur: f32,
     /// How much of the page's color covers the media, 0 to 1.
     pub dim: f32,
+    /// The frames a video stage draws a second, at most; one over it is decoded, not drawn.
+    pub fps: f32,
     /// A pop points at its target with a nose; off, none does.
     pub nose: bool,
 }
@@ -76,6 +78,7 @@ impl Default for Knobs {
             media: None,
             blur: 24.,
             dim: 0.5,
+            fps: 30.,
             nose: true,
         }
     }
@@ -106,6 +109,7 @@ pub const VEIL: (f32, f32) = (0., 1.);
 pub const FROST: (f32, f32) = (0., 32.);
 pub const LENS: (f32, f32) = (0., 40.);
 pub const BLUR: (f32, f32) = (0., 48.);
+pub const FPS: (f32, f32) = (1., 60.);
 
 /// The options of a knob in the order a picker shows them.
 pub trait Choices: Copy + PartialEq + 'static {

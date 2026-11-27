@@ -1382,7 +1382,6 @@ dependencies = [
  "objc2-core-media",
  "objc2-core-video",
  "objc2-foundation 0.3.2",
- "serde_json",
  "tweak-theme",
  "tweak-ui",
 ]
@@ -7353,6 +7352,7 @@ dependencies = [
  "image",
  "objc2-core-foundation",
  "objc2-core-video",
+ "serde_json",
  "tweak-theme",
 ]
 
