@@ -4,6 +4,7 @@ use crate::{
     Radius, tokens,
     widgets::{
         anchor::{Anchor, anchor_if},
+        control::control,
         roving,
     },
 };
@@ -102,4 +103,9 @@ pub fn list_row(id: impl Into<ElementId>, selected: bool, cx: &App) -> Stateful<
         true => row.bg(wash),
         false => row.hover(move |style| style.bg(c.hover)),
     })
+}
+
+/// A `list_row` that is a `ListBox`'s option named `name`: its role and its ring. The caller adds `on_activate`.
+pub fn list_option(id: impl Into<ElementId>, name: impl Into<SharedString>, selected: bool, cx: &App) -> Stateful<Div> {
+    control(list_row(id, selected, cx), Aria::ListBoxOption, name, cx)
 }

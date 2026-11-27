@@ -158,7 +158,7 @@ Keyboard (PoC):
 - A select opens on a press, Down or Up, with the focus on its current option; the list's keys are a list's. A pick
   or Escape closes it with the focus back on the trigger; Tab and Shift-Tab close it and move on from the trigger.
 - Escape is the kit's `Dismiss`: the innermost handler around the focus closes its pop, an open list before the app's
-  own (the lab's tweaks).
+  own.
 - Focus moved by the keyboard scrolls into view, its ring included, in every scroll container around it, the least it
   can, to its content box (a fork change: a scroll container takes `request_autoscroll`, so a text field's request
   reaches it too); drawn so a frame later. A pointer's focus does not scroll.

@@ -11,18 +11,19 @@ use tweak_theme::{
 };
 
 use tweak_ui::{
-    Role, Text, hsla,
+    Role, hsla,
     look::{self, tweak},
     tokens,
     tour::Tours,
     widgets::{
-        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, anchor, bar, button, eyebrow, frame, hint, icon_button, segmented, swatch,
-        switch, text, title,
+        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, anchor, bar, button, eyebrow, hint, icon_button, segmented, swatch,
+        switch, title,
     },
 };
 
 use crate::{
     app::Gallery,
+    faces::select_face,
     icons::Icon,
     tours::{self, TOURS},
 };
@@ -147,31 +148,24 @@ impl Gallery {
 
     /// Six options: a segmented row would not fit the popup.
     fn stage_menu(&self, current: Stage, cx: &Context<Self>) -> Dropdown {
-        let t = tokens(cx);
-        let trigger = |label| {
-            frame(cx)
-                .id("stage-menu")
-                .h(px(30.))
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(t.u(2.5))
-                .cursor_pointer()
-                .child(text(Text::Field, label, cx))
-                .child(Icon::ChevronDown.svg(11., t.color.text_3))
-        };
         let at = Stage::ALL.iter().position(|&stage| stage == current).unwrap_or(0);
         let this = cx.weak_entity();
-        Dropdown::new(trigger, "Stage", Stage::ALL.iter().map(|stage| stage.label()), at, move |event, _, cx| {
-            if let MenuEvent::Pick(at) = event {
-                tweak(cx, |knobs| knobs.stage = Stage::ALL[at]);
-            }
-            this.update(cx, |gallery, cx| {
-                gallery.stage_menu = matches!(event, MenuEvent::Open(true));
-                cx.notify();
-            })
-            .ok();
-        })
+        Dropdown::new(
+            |label| select_face("stage-menu", label, cx),
+            "Stage",
+            Stage::ALL.iter().map(|stage| stage.label()),
+            at,
+            move |event, _, cx| {
+                if let MenuEvent::Pick(at) = event {
+                    tweak(cx, |knobs| knobs.stage = Stage::ALL[at]);
+                }
+                this.update(cx, |gallery, cx| {
+                    gallery.stage_menu = matches!(event, MenuEvent::Open(true));
+                    cx.notify();
+                })
+                .ok();
+            },
+        )
         .open(self.stage_menu)
         .width(px(160.))
         .anchor(tours::anchor::STAGE)

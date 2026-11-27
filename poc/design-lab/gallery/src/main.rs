@@ -6,6 +6,7 @@
 //! typed first) set up a shot.
 
 mod app;
+mod faces;
 mod guide;
 mod icons;
 mod impulse;

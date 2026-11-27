@@ -8,7 +8,7 @@ use gpui_kit::{
 use crate::widgets::{
     anchor::{Anchor, anchor_if, pressing},
     control::{Dismiss, FocusNext, FocusPrev, Press, control},
-    menu::list::{ListBox, id_of, list_row},
+    menu::list::{ListBox, id_of, list_option},
     surface::{overlay, pop},
     text::text,
 };
@@ -136,7 +136,7 @@ impl Dropdown {
             .snap_to_window_with_margin(px(8.));
         let rows = options.into_iter().enumerate().map(|(at, option)| {
             let (pick, focus) = (on_event.clone(), focus.clone());
-            control(list_row(("option", at), at == current, cx), Aria::ListBoxOption, option.clone(), cx)
+            list_option(("option", at), option.clone(), at == current, cx)
                 .flex_none()
                 .h(px(30.))
                 .px(t.u(2.5))

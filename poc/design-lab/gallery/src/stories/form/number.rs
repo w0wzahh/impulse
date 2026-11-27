@@ -6,12 +6,14 @@ use crate::stories::{page, section, view};
 struct Numbers {
     whole: Entity<InputState>,
     halves: Entity<InputState>,
+    wide: Entity<InputState>,
 }
 
 pub fn make(window: &mut Window, cx: &mut App) -> AnyView {
     view(cx, |cx| Numbers {
         whole: cx.new(|cx| InputState::new(window, cx).step(1.).min(0.).max(100.).default_value("30")),
         halves: cx.new(|cx| InputState::new(window, cx).step(0.5).min(0.).max(10.).default_value("2.5")),
+        wide: cx.new(|cx| InputState::new(window, cx).step(1.).min(0.).max(100.).default_value("30")),
     })
 }
 
@@ -26,7 +28,7 @@ impl Render for Numbers {
             .child(section("HALVES", cx).child(number_input(&self.halves, "Halves")))
             .child(
                 section("WIDTH AND GLYPHS", cx)
-                    .child(number_input(&self.whole, "Wide").width(px(200.)).glyphs("icons/chevron-down.svg", "icons/chevron-up.svg")),
+                    .child(number_input(&self.wide, "Wide").width(px(200.)).glyphs("icons/chevron-down.svg", "icons/chevron-up.svg")),
             )
     }
 }

@@ -1,9 +1,9 @@
 //! The game list at the left: favorites first, a filter, `+ ADD`.
 
-use gpui_kit::{Context, Div, FontWeight, IntoElement, Role as Aria, Stateful, div, prelude::*, px};
+use gpui_kit::{Context, Div, FontWeight, IntoElement, Stateful, div, prelude::*, px};
 use tweak_ui::{
     Text, tokens,
-    widgets::{Edge, ListBox, Press, anchor, bar, control, frame, input, list_row, text},
+    widgets::{Edge, ListBox, Press, anchor, bar, frame, input, list_option, text},
 };
 
 use super::{
@@ -116,7 +116,7 @@ impl ImpulseScreen {
             (false, true) => c.text_3,
             (false, false) => c.text_2,
         };
-        control(list_row(("game", at), current, cx), Aria::ListBoxOption, game.name, cx)
+        list_option(("game", at), game.name, current, cx)
             .h(px(36.))
             .flex_none()
             .pl(t.u(4.))

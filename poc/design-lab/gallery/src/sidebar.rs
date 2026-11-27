@@ -1,9 +1,9 @@
 //! The tree of stories, by group, in the kit's own list.
 
-use gpui_kit::{Context, IntoElement, Role as Aria, div, prelude::*, px};
+use gpui_kit::{Context, IntoElement, div, prelude::*, px};
 use tweak_ui::{
     Text, tokens,
-    widgets::{Edge, ListBox, Press, bar, control, eyebrow, list_row, text, title},
+    widgets::{Edge, ListBox, Press, bar, eyebrow, list_option, text, title},
 };
 
 use crate::{app::Gallery, stories::STORIES};
@@ -26,13 +26,13 @@ impl Gallery {
                 tree = tree.child(eyebrow(group, cx).px(t.u(2.5)).pt(if at == 0 { px(0.) } else { t.u(4.) }).pb(t.u(1.)));
             }
             let selected = at == self.story;
-            let row = list_row(("story", at), selected, cx)
+            let row = list_option(("story", at), story.name, selected, cx)
                 .h(px(30.))
                 .px(t.u(2.5))
                 .text_color(if selected { c.text_1 } else { c.text_2 })
-                .child(text(Text::Body, story.name, cx));
-            tree = tree.rows([control(row, Aria::ListBoxOption, story.name, cx)
-                .on_activate(cx.listener(move |gallery, _, window, cx| gallery.select(at, window, cx)))]);
+                .child(text(Text::Body, story.name, cx))
+                .on_activate(cx.listener(move |gallery, _, window, cx| gallery.select(at, window, cx)));
+            tree = tree.rows([row]);
         }
         bar(Edge::Right, cx)
             .w(px(WIDTH))

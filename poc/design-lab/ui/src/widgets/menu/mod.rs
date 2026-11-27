@@ -4,4 +4,4 @@ mod dropdown;
 mod list;
 
 pub use dropdown::{Dropdown, MenuEvent};
-pub use list::{ListBox, list_row};
+pub use list::{ListBox, list_option, list_row};

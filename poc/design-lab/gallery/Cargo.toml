@@ -9,13 +9,9 @@ publish = false
 shot = ["gpui-kit/test-support"]
 
 [dependencies]
-gpui-kit = "=0.9.1"
+gpui-kit = { workspace = true }
 tweak-theme = { path = "../theme" }
 tweak-ui = { path = "../ui" }
-
-# Tests: a headless window.
-[dev-dependencies]
-gpui-kit = { version = "=0.9.1", features = ["test-support"] }
 
 # A video stage: the kit's frame type, the lab's AVFoundation decoder.
 [target.'cfg(target_os = "macos")'.dependencies]

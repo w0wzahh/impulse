@@ -72,7 +72,7 @@ impl Gallery {
         let mut gallery = Self {
             story: IMPULSE,
             views: vec![None; STORIES.len()],
-            tweaks: std::env::var("LAB_TWEAKS").is_ok_and(|open| open != "0"),
+            tweaks: std::env::var("LAB_TWEAKS").ok().is_none_or(|open| open != "0"),
             stage_menu: false,
             focus,
             stage,
@@ -190,7 +190,11 @@ pub fn shoot(window: gpui_kit::AnyWindowHandle, path: std::path::PathBuf, cx: &m
         }
         let shot = window.update(cx, |_, window, _| window.render_to_image());
         match shot {
-            Ok(Ok(image)) => image.save(&path).expect("shot saves"),
+            Ok(Ok(image)) => {
+                if let Err(error) = image.save(&path) {
+                    eprintln!("no shot at {}: {error}", path.display());
+                }
+            }
             other => eprintln!("no shot: {:?}", other.map(|result| result.err())),
         }
         cx.update(|cx| cx.quit());

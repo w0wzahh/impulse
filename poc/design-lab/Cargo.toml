@@ -4,6 +4,9 @@ members = ["theme", "ui", "gallery"]
 default-members = ["gallery"]
 resolver = "3"
 
+[workspace.dependencies]
+gpui-kit = "=0.9.1"
+
 [patch.crates-io]
 gpui-pre = { path = "../../vendor/gpui-pre" }
 gpui-pre-apple = { path = "../../vendor/gpui-pre-apple" }
