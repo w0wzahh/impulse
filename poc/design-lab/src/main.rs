@@ -5,7 +5,6 @@
 //! `LAB_LIVE=1` (a run on), `LAB_ART=hero.jpg`, `LAB_TOUR=launch` (a tour started) and `LAB_KEYS="tab tab"` (keys
 //! typed first) set up a shot.
 
-mod design;
 mod lab;
 
 use std::borrow::Cow;

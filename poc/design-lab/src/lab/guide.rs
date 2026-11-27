@@ -6,7 +6,7 @@ use super::{
     Lab, Screen,
     tours::{self, fact, route},
 };
-use crate::design::tour::{Fact, Guide, Route, Says};
+use tweak_ui::tour::{Fact, Guide, Route, Says};
 
 pub(super) struct LabGuide(pub WeakEntity<Lab>);
 

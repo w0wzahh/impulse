@@ -12,21 +12,21 @@ mod video;
 
 use std::rc::Rc;
 
-use crate::design::{
-    Part, Picked, Stage, Text, part, tokens,
-    tour::{TourEvent, Tours},
-    widgets::{Dismiss, navigable, overlay, styled},
-};
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div, prelude::*,
 };
 use guide::LabGuide;
 use impulse::ImpulseScreen;
+use tweak_ui::{
+    Part, Picked, Stage, Text, part, tokens,
+    tour::{TourEvent, Tours},
+    widgets::{Dismiss, navigable, overlay, styled},
+};
 
 actions!(lab, [ToggleTweaks]);
 
 pub fn bind_keys(cx: &mut App) {
-    crate::design::widgets::bind_keys(cx);
+    tweak_ui::widgets::bind_keys(cx);
     cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Lab"))]);
 }
 

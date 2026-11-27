@@ -7,13 +7,12 @@ use super::{
     ImpulseScreen,
     data::{CHEATS, COLLECTIONS, GAMES, Support},
 };
-use crate::{
-    design::{
-        Radius, Role, Text, tokens,
-        widgets::{Press, Size, Variant, button, control, icon_button, input, keycap, panel, switch, text},
-    },
-    lab::icons::Icon,
+use tweak_ui::{
+    Radius, Role, Text, tokens,
+    widgets::{Press, Size, Variant, button, control, icon_button, input, keycap, panel, switch, text},
 };
+
+use crate::lab::icons::Icon;
 
 const PINNED: &str = "Pinned";
 /// The control column's width: the widest control, so rows line up.

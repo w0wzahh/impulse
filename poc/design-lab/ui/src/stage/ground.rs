@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui_kit::{Bounds, Corners, Edges, ElementId, Hsla, Pixels, RenderImage, Rgba, Size, Window, fill, point, px, size};
 use image::{Frame, RgbaImage};
 
-use crate::design::{self as design, Pattern, StageLook};
+use crate::{self as kit, Pattern, StageLook};
 
 /// The look over `bounds`; keeps its picture under `id`.
 pub(super) fn paint(id: ElementId, look: &Arc<StageLook<Hsla>>, bounds: Bounds<Pixels>, window: &mut Window) {
@@ -119,7 +119,7 @@ struct Blob {
 }
 
 impl Blob {
-    fn new(blob: &design::Blob<Hsla>, w: f32, h: f32) -> Self {
+    fn new(blob: &kit::Blob<Hsla>, w: f32, h: f32) -> Self {
         let (rx, ry) = (blob.radii.0 * w, blob.radii.1 * h);
         let half = (rx * 0.4, ry * 0.4);
         let center = (blob.at.0 * w, blob.at.1 * h);

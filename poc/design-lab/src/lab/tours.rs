@@ -2,7 +2,7 @@
 
 use tweak_theme::{Choices, Stage};
 
-use crate::design::tour::{Anchor, Fact, Look, Route, Side, Signal, Step, Tour};
+use tweak_ui::tour::{Anchor, Fact, Look, Route, Side, Signal, Step, Tour};
 
 pub mod anchor {
     use super::Anchor;

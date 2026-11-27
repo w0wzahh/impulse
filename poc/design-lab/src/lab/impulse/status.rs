@@ -7,13 +7,12 @@ use super::{
     data::{CHEATS, GAMES},
     square,
 };
-use crate::{
-    design::{
-        Text, tokens,
-        widgets::{Edge, bar, icon_button, text},
-    },
-    lab::icons::Icon,
+use tweak_ui::{
+    Text, tokens,
+    widgets::{Edge, bar, icon_button, text},
 };
+
+use crate::lab::icons::Icon;
 
 impl ImpulseScreen {
     pub(super) fn status(&self, cx: &Context<Self>) -> impl IntoElement {

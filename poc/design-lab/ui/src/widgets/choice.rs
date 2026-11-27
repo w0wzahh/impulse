@@ -7,7 +7,7 @@ use super::{
     roving,
     text::styled,
 };
-use crate::design::{Radius, Text, Tokens, tokens};
+use crate::{Radius, Text, Tokens, tokens};
 
 type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 

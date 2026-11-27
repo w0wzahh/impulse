@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use gpui_kit::{AssetSource, Hsla, Result, SharedString, Svg, assets::Assets as KitAssets};
 
-use crate::design::widgets::icon;
+use tweak_ui::widgets::icon;
 
 macro_rules! icons {
     ($($name:ident = $file:literal),* $(,)?) => {

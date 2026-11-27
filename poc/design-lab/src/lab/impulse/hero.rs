@@ -10,13 +10,12 @@ use super::{
     data::{CHEATS, GAMES, Support},
     square,
 };
-use crate::{
-    design::{
-        Radius, Role, Text, tokens,
-        widgets::{Press, Size, Variant, anchor, pressable, text},
-    },
-    lab::{icons::Icon, tours},
+use tweak_ui::{
+    Radius, Role, Text, tokens,
+    widgets::{Press, Size, Variant, anchor, pressable, text},
 };
+
+use crate::lab::{icons::Icon, tours};
 
 impl ImpulseScreen {
     pub(super) fn hero(&self, cx: &Context<Self>) -> impl IntoElement {

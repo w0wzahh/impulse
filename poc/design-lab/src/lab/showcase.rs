@@ -3,7 +3,7 @@
 use gpui_kit::{App, Context, Div, FontWeight, IntoElement, ParentElement, Role as Aria, Styled, div, prelude::*, px};
 
 use super::Lab;
-use crate::design::{
+use tweak_ui::{
     Radius, Role, tokens,
     widgets::{ListBox, Press, Size, Variant, badge, button, control, eyebrow, figure, hint, name, panel, pop, switch, title},
 };

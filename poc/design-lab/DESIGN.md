@@ -329,7 +329,8 @@ Each change stays small and is listed in `vendor/README.md`; a new release is co
 
 ## Kit layout
 
-`tweak-ui`, a separate repository, later:
+Now `theme/` and `ui/` are crates of this workspace and the lab, its root package, reaches them through their public
+surface. `tweak-ui`, a separate repository, later:
 
 - `tweak-theme`: knobs, the file, presets, resolution. No GPUI. It also writes the web's `theme.css`: one source for
   both.

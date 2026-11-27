@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 
 use super::{Does, Fact, Route, Side, Signal, Tour};
-use crate::design::{
+use crate::{
     Radius, Role, Text, tokens,
     widgets::{Press, Pressed, Size, Target, Variant, button, eyebrow, hint, pop, pop_toward, target, text},
 };

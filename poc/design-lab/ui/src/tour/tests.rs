@@ -12,7 +12,7 @@ use gpui_kit::{
 };
 
 use super::{Anchor, Fact, Guide, Look, PAD, Route, Says, Signal, Step, Tour, TourEvent, Tours};
-use crate::design::{
+use crate::{
     testing::{app, draw, press},
     widgets::{ListBox, Press, anchor, control, navigable},
 };

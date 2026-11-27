@@ -1,6 +1,6 @@
 use gpui_kit::{App, Bounds, Deferred, Div, IntoElement, Nose, Pixels, Styled, deferred, div, prelude::*, px};
 
-use crate::design::{Face, Radius, tokens};
+use crate::{Face, Radius, tokens};
 
 /// The side of a bar that meets the content.
 #[derive(Clone, Copy, Debug)]
@@ -84,7 +84,7 @@ mod tests {
     use tweak_theme::{Knobs, Overrides, resolve};
 
     use super::*;
-    use crate::design::testing::app;
+    use crate::testing::app;
 
     fn nose_on(target: Bounds<Pixels>) -> NoseShape {
         nose_in(px(200.), Nose::toward(target, px(28.), px(10.), px(6.), px(5.)))
@@ -144,7 +144,7 @@ mod tests {
         let (mut pop, gap) = cx.update(|cx| pop_toward(above, cx));
         assert!(pop.style().nose.is_some());
         let (mut plain, short) = cx.update(|cx| {
-            crate::design::set(cx, &resolve(&Knobs { nose: false, ..Knobs::default() }, &Overrides::default(), None));
+            crate::set(cx, &resolve(&Knobs { nose: false, ..Knobs::default() }, &Overrides::default(), None));
             pop_toward(above, cx)
         });
         assert!(plain.style().nose.is_none());

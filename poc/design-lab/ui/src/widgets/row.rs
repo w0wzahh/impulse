@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use super::{control::control, text::styled};
-use crate::design::{Radius, Text, tokens};
+use crate::{Radius, Text, tokens};
 
 /// An svg at `path` in the app's assets, in `color`: an icon takes no color from its parent.
 pub fn icon(path: &'static str, size: f32, color: impl Into<Hsla>) -> Svg {

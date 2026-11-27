@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use super::control::control;
-use crate::design::tokens;
+use crate::tokens;
 
 const HEIGHT: f32 = 18.;
 const TRACK: f32 = 4.;

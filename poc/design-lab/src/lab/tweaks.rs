@@ -17,7 +17,7 @@ use super::{
     icons::Icon,
     tours::{self, TOURS},
 };
-use crate::design::{
+use tweak_ui::{
     Role, Text, hsla, tokens,
     tour::Tours,
     widgets::{

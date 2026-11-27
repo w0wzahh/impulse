@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 
 use super::anchor;
-use crate::design::tokens;
+use crate::tokens;
 
 actions!(
     kit,

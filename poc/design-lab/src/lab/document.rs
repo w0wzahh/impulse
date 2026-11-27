@@ -7,8 +7,6 @@ use std::{fs, path::PathBuf};
 use gpui_kit::{App, Global};
 use tweak_theme::{Accent, Knobs, Oklch, Patch, Picked, base, changes, extending, parse, read, resolve, stored};
 
-use crate::design;
-
 struct Document {
     path: PathBuf,
     file: Patch,
@@ -97,7 +95,7 @@ fn replace(cx: &mut App, file: Patch) {
 fn publish(cx: &mut App) {
     let doc = cx.global::<Document>();
     let (knobs, overrides) = read(&[&doc.file, &doc.session]);
-    design::set(cx, &resolve(&knobs, &overrides, doc.picked.as_ref()));
+    tweak_ui::set(cx, &resolve(&knobs, &overrides, doc.picked.as_ref()));
     cx.global_mut::<Document>().knobs = knobs;
 }
 

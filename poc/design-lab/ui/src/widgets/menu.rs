@@ -13,7 +13,7 @@ use super::{
     surface::{overlay, pop},
     text::text,
 };
-use crate::design::{Text, tokens};
+use crate::{Text, tokens};
 
 /// What a dropdown asks its owner, who keeps whether it is open.
 #[derive(Clone, Copy, Debug)]

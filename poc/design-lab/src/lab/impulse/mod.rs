@@ -26,8 +26,8 @@ use gpui_kit::{
 };
 
 use super::tours;
-use crate::design::{Part, Radius, part, tokens, widgets::anchor};
 use data::{CHEATS, GAMES, Kind, PINNED};
+use tweak_ui::{Part, Radius, part, tokens, widgets::anchor};
 
 /// Opens or closes the lab's tweaks: the title bar's gear.
 pub type Toggle = Rc<dyn Fn(&mut Window, &mut App)>;

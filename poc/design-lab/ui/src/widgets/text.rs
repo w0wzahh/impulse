@@ -1,6 +1,6 @@
 use gpui_kit::{App, Div, FontWeight, ParentElement, SharedString, Styled, TextTransform, div, px};
 
-use crate::design::{Radius, Role, Text, Tokens, tokens};
+use crate::{Radius, Role, Text, Tokens, tokens};
 
 /// A text role on any element: family, size, weight, case and tracking, all set, so nothing leaks from a parent.
 pub fn styled<E: Styled>(element: E, role: Text, t: &Tokens) -> E {

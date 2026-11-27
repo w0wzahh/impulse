@@ -7,13 +7,12 @@ use super::{
     data::{CHEATS, Kind},
     number,
 };
-use crate::{
-    design::{
-        Role, Text, tokens,
-        widgets::{Dropdown, MenuEvent, Press, Size, Slider, Variant, button, frame, input, switch, text},
-    },
-    lab::icons::Icon,
+use tweak_ui::{
+    Role, Text, tokens,
+    widgets::{Dropdown, MenuEvent, Press, Size, Slider, Variant, button, frame, input, switch, text},
 };
+
+use crate::lab::icons::Icon;
 
 impl ImpulseScreen {
     pub(super) fn control(&self, index: usize, cx: &Context<Self>) -> AnyElement {

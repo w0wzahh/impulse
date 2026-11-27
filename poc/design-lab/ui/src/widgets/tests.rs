@@ -8,7 +8,7 @@ use gpui_kit::{
 };
 
 use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, control, navigable};
-use crate::design::testing::{app, press, window_of};
+use crate::testing::{app, press, window_of};
 
 /// Five 40px rows in a 100px list, in order or reversed, and a stop after it.
 struct Rows {

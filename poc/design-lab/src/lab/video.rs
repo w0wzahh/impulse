@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use crate::design::Player;
+use tweak_ui::Player;
 
 #[cfg(target_os = "macos")]
 pub fn player() -> Player {
@@ -33,7 +33,7 @@ mod mac {
     };
     use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 
-    use crate::design::{Frame, Frames, Video};
+    use tweak_ui::{Frame, Frames, Video};
 
     /// Decoded frames waiting to be drawn.
     const AHEAD: usize = 3;

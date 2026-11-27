@@ -4,17 +4,16 @@
 use gpui_kit::{Context, Div, FontWeight, IntoElement, Stateful, TextTransform, div, prelude::*, px};
 
 use super::{ImpulseScreen, square};
-use crate::{
-    design::{
-        Radius, Text,
-        widgets::{Edge, Press, anchor, bar, frame, icon_button, keycap, text},
-    },
-    lab::{icons::Icon, tours},
+use tweak_ui::{
+    Radius, Text,
+    widgets::{Edge, Press, anchor, bar, frame, icon_button, keycap, text},
 };
+
+use crate::lab::{icons::Icon, tours};
 
 impl ImpulseScreen {
     pub(super) fn header(&self, cx: &Context<Self>) -> impl IntoElement {
-        let t = crate::design::tokens(cx);
+        let t = tweak_ui::tokens(cx);
         let c = t.color;
         let tweaks = self.tweaks.clone();
         let brand = div()
@@ -76,6 +75,6 @@ impl ImpulseScreen {
 
 /// A title bar button: its glyph lights on hover; the caller adds the rest.
 fn tool(id: &'static str, name: &'static str, glyph: Icon, cx: &Context<ImpulseScreen>) -> Stateful<Div> {
-    let t = crate::design::tokens(cx);
+    let t = tweak_ui::tokens(cx);
     icon_button(id, name, glyph.svg(16., t.color.text_3), 34., cx).w_auto().px(t.u(2.25)).rounded(t.radius(Radius::Base))
 }

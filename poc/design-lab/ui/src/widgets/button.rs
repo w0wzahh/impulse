@@ -1,7 +1,7 @@
 use gpui_kit::{App, BoxShadow, Div, ElementId, InteractiveElement, ParentElement, Role as Aria, SharedString, Stateful, Styled, div, px};
 
 use super::{control::control, text::styled};
-use crate::design::{Radius, Role, Text, tokens};
+use crate::{Radius, Role, Text, tokens};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {

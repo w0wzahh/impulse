@@ -7,13 +7,12 @@ use super::{
     data::{GAMES, Support},
     square,
 };
-use crate::{
-    design::{
-        Text, tokens,
-        widgets::{Edge, ListBox, Press, anchor, bar, control, frame, input, list_row, text},
-    },
-    lab::{icons::Icon, tours},
+use tweak_ui::{
+    Text, tokens,
+    widgets::{Edge, ListBox, Press, anchor, bar, control, frame, input, list_row, text},
 };
+
+use crate::lab::{icons::Icon, tours};
 
 pub(super) const WIDTH: f32 = 248.;
 
