@@ -4,8 +4,8 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use gpui_kit::{
     Anchor as Corner, AnyWindowHandle, App, Bounds, Context, Corners, Deferred, Div, Entity, EventEmitter, FocusHandle, IntoElement,
-    Keystroke, Point, Render, SharedString, Stateful, StyleRefinement, Subscription, Task, Window, anchored, black, canvas, deferred, div,
-    fill, point, prelude::*, px,
+    Keystroke, Pixels, Point, Render, SharedString, Stateful, StyleRefinement, Subscription, Task, Window, anchored, black, canvas,
+    deferred, div, fill, point, prelude::*, px,
 };
 
 use super::{Does, Fact, Route, Side, Signal, Tour};
@@ -43,6 +43,8 @@ pub enum TourEvent {
 
 /// How long a missing target is waited for before the tip says so.
 const PATIENCE: Duration = Duration::from_secs(2);
+/// The width of the ring, as `border_2`.
+const RING: Pixels = px(2.);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Button {
@@ -360,9 +362,11 @@ impl Render for Tours {
             ring.rounded(radius).border_2().border_color(t.color.accent.base)
         });
         let (tip, gap) = match hole {
+            // The ring lies inside the hole: the tip stops short of it.
             Some(hole) => pop_toward(hole, cx),
             None => (pop(cx), px(0.)),
         };
+        let gap = if look.ring { gap + RING } else { gap };
         let tip = tip
             .id("tour-tip")
             .occlude()

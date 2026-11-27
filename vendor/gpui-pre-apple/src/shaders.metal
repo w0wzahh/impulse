@@ -31,6 +31,7 @@ float quad_sdf_impl(float2 center_to_point, float corner_radius);
 float shape_sdf(float2 point, Bounds_ScaledPixels bounds,
                 Corners_ScaledPixels corner_radii, NoseShape nose);
 float4 nosed_quad(Quad quad, float2 position, float4 background, float4 border);
+Bounds_ScaledPixels nose_box(Bounds_ScaledPixels bounds, NoseShape nose, float2 point, thread float2 &local);
 float gaussian(float x, float sigma);
 float2 erf(float2 x);
 float blur_along_x(float x, float y, float sigma, float corner,
@@ -1103,13 +1104,10 @@ float quad_sdf_impl(float2 corner_center_to_point, float corner_radius) {
 // Impulse: the signed distance to a box and its nose, which `bounds` hold both: the box is `bounds` less
 // `nose.height` on the nose's side. The nose is a wedge, its tip rounded, melted into the box (polynomial smooth
 // minimum): the border, the backdrop's edge and the shadow's clip all follow the one outline.
-float shape_sdf(float2 point, Bounds_ScaledPixels bounds,
-                Corners_ScaledPixels corner_radii, NoseShape nose) {
-  if (nose.side == 0u) {
-    return quad_sdf(point, bounds, corner_radii);
-  }
-  // `local`: along the box's edge from the nose's axis, and out of the box. `nose.side` 1 to 4: `NoseShape::TOP`, `RIGHT`, `BOTTOM`, `LEFT`.
-  float2 local;
+// The box `bounds` hold with its nose; `local` is `point` along the box's edge from the nose's axis, and out of it.
+Bounds_ScaledPixels nose_box(Bounds_ScaledPixels bounds, NoseShape nose, float2 point, thread float2 &local) {
+  local = float2(0.);
+  // `nose.side` 1 to 4: `NoseShape::TOP`, `RIGHT`, `BOTTOM`, `LEFT`.
   if (nose.side == 1u) {
     bounds.origin.y += nose.height;
     bounds.size.height -= nose.height;
@@ -1120,11 +1118,21 @@ float shape_sdf(float2 point, Bounds_ScaledPixels bounds,
   } else if (nose.side == 3u) {
     bounds.size.height -= nose.height;
     local = float2(point.x - (bounds.origin.x + nose.at), point.y - (bounds.origin.y + bounds.size.height));
-  } else {
+  } else if (nose.side == 4u) {
     bounds.origin.x += nose.height;
     bounds.size.width -= nose.height;
     local = float2(point.y - (bounds.origin.y + nose.at), bounds.origin.x - point.x);
   }
+  return bounds;
+}
+
+float shape_sdf(float2 point, Bounds_ScaledPixels bounds,
+                Corners_ScaledPixels corner_radii, NoseShape nose) {
+  if (nose.side == 0u) {
+    return quad_sdf(point, bounds, corner_radii);
+  }
+  float2 local;
+  bounds = nose_box(bounds, nose, point, local);
   float body = quad_sdf(point, bounds, corner_radii);
   // The wedge's tip is `nose.tip` below the nose's top; its sides go down the slope. Below the box's edge it stays as
   // it is at the edge: a cut there would be an outline inside the box, and the wedge never reaches the box's sides.
@@ -1395,6 +1403,12 @@ fragment float4 backdrop_blur_fragment(BackdropPassFragmentInput input [[stage_i
   return sum / total;
 }
 
+// A glint where the edge faces the light (top left), half on the far side, faint along the rest.
+float rim_glint(float2 normal) {
+  float facing = dot(normal, float2(-0.7071, -0.7071));
+  return pow(abs(facing), 4.) * (facing > 0. ? 1. : 0.5);
+}
+
 fragment float4 backdrop_composite_fragment(BackdropPassFragmentInput input [[stage_in]],
                                             constant BackdropPass *pass [[buffer(1)]],
                                             texture2d<float> source [[texture(0)]]) {
@@ -1403,25 +1417,45 @@ fragment float4 backdrop_composite_fragment(BackdropPassFragmentInput input [[st
   float2 at = input.source;
   float2 bend = 0.;
   float rim = 0.;
+  // A nose has no bevel of its own: a point of it takes the box's at the edge, as its own distance would fold along
+  // its axis.
+  bool nosed = pass->nose.side != 0u;
+  float2 local;
+  Bounds_ScaledPixels box = nose_box(pass->bounds, pass->nose, p, local);
+  float2 low = float2(box.origin.x, box.origin.y);
+  float2 on_box = nosed ? clamp(p, low, low + float2(box.size.width, box.size.height)) : p;
+  float bevel_distance = nosed ? quad_sdf(on_box, box, pass->corner_radii) : distance;
   // Liquid glass: a convex bevel twice the refraction wide bends in what lies beyond the edge, and the edge glints.
   float bevel = pass->refraction * 2.;
-  bool in_bevel = bevel > 0. && -distance < bevel;
-  if (-distance < max(bevel, pass->rim_width + 1.)) {
+  bool in_bevel = bevel > 0. && -bevel_distance < bevel;
+  if (in_bevel || -distance < pass->rim_width + 1.) {
     float2 normal = float2(shape_sdf(p + float2(1., 0.), pass->bounds, pass->corner_radii, pass->nose) -
                                shape_sdf(p - float2(1., 0.), pass->bounds, pass->corner_radii, pass->nose),
                            shape_sdf(p + float2(0., 1.), pass->bounds, pass->corner_radii, pass->nose) -
                                shape_sdf(p - float2(0., 1.), pass->bounds, pass->corner_radii, pass->nose));
     normal /= max(length(normal), 1e-4);
     if (in_bevel) {
+      float2 bend_normal = normal;
+      if (nosed) {
+        bend_normal = float2(quad_sdf(on_box + float2(1., 0.), box, pass->corner_radii) -
+                                 quad_sdf(on_box - float2(1., 0.), box, pass->corner_radii),
+                             quad_sdf(on_box + float2(0., 1.), box, pass->corner_radii) -
+                                 quad_sdf(on_box - float2(0., 1.), box, pass->corner_radii));
+        bend_normal /= max(length(bend_normal), 1e-4);
+      }
       // Snell through a quarter-circle bevel of glass (n 1.5): flat inside, `refraction` at the edge (the turn
       // there is sqrt(5) / 2).
-      float slope = asin(saturate(1. + distance / bevel));
+      float slope = asin(saturate(1. + bevel_distance / bevel));
       float turn = tan(slope - asin(sin(slope) / 1.5)) / 1.118034;
-      bend = normal * pass->refraction * turn * (pass->source.size.width / pass->target.size.width);
+      bend = bend_normal * pass->refraction * turn * (pass->source.size.width / pass->target.size.width);
     }
-    // A glint where the edge faces the light (top left), half on the far side, faint along the rest.
-    float facing = dot(normal, float2(-0.7071, -0.7071));
-    float glint = pow(abs(facing), 4.) * (facing > 0. ? 1. : 0.5);
+    float glint = rim_glint(normal);
+    if (nosed) {
+      // Both of the nose's slopes glint as the brighter does, or the other would have no edge.
+      float2 across = pass->nose.side == 1u || pass->nose.side == 3u ? float2(-normal.x, normal.y)
+                                                                      : float2(normal.x, -normal.y);
+      glint = mix(glint, max(glint, rim_glint(across)), saturate(quad_sdf(p, box, pass->corner_radii) / 4.));
+    }
     rim = pass->rim * (0.15 + 0.85 * glint) * saturate(pass->rim_width + 0.5 + distance);
   }
   // Unpremultiplied, so a clear backdrop in a transparent window stays clear.

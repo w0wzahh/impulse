@@ -238,8 +238,9 @@ pub static STAGE_IMAGE: Tour = Tour {
 - Look: `Look` has `ring` (an outline around the target) and `pad` (the hole's margin, in density units), each optional,
   `Look::NONE.ring(false).pad(3.)`: a tour's `look:`, or a step's `.look(..)`.
   A step's wins over its tour's, which wins over the theme's: the ring's default is `Character::tour_ring`
-  (both styles on), the pad's 1.5. A tip's nose follows the theme's `nose` knob alone. The gap to the target is the
-  nose's height, or a small one without a nose; there is no gap of its own: a wider `pad` moves the tip out with the hole.
+  (both styles on), the pad's `PAD`. A tip's nose follows the theme's `nose` knob alone. The gap to the target is the
+  nose's height, or a small one without a nose, and the ring's width if there is a ring; there is no gap of its own: a
+  wider `pad` moves the tip out with the hole.
 - Names: `Anchor` (with an optional item key: a row, an option), `Signal`, `Fact`, `Route` are kit newtypes; the app
   declares consts, so a typo does not compile, and a tour stays data (plugins, updates without a release, later).
 - Kit: anchors, the data, the runner (dim, hole, tip, input and focus), `signal`, events `Finished`, `Exited`. App: the
@@ -281,6 +282,9 @@ border, the backdrop (blur, bend, rim) and the shadow's clip take one outline fr
   tour tip. The nose lies outside the layout box: a consumer leaves that gap between the pop and its target.
 - The `nose` knob turns them off for every pop at once; a pop then leaves a small gap instead (`pop_toward` returns
   both). No tour or step overrides the user's off.
+- On glass the nose's bevel is the box's, extended flat into the nose (a bevel wider than the nose would fold along
+  its axis: a dark diamond under it), and the rim's light, which comes from the top left, is mirrored over its two
+  slopes: the one turned away would have no edge.
 - The tour's tip uses it. The shadow itself stays the box's (at 12 px of blur a nose's own shadow is not seen); its
   clip follows the nose, or the shadow shows through a translucent nose.
 - Not done: the dropdown's list (a menu needs none), tooltips (none yet), the D3D11 draw.

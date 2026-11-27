@@ -11,7 +11,7 @@ use gpui_kit::{
     Render, Role as Aria, SharedString, TestAppContext, Window, div, point, prelude::*, px,
 };
 
-use super::{Anchor, Fact, Guide, Look, Route, Says, Signal, Step, Tour, TourEvent, Tours};
+use super::{Anchor, Fact, Guide, Look, PAD, Route, Says, Signal, Step, Tour, TourEvent, Tours};
 use crate::design::{
     testing::{app, draw, press},
     widgets::{ListBox, Press, anchor, control, navigable},
@@ -216,6 +216,6 @@ fn a_step_looks_as_it_says_else_as_its_tour_says_else_as_the_theme_says() {
     let shown = Look::NONE.shown(tour, true);
     assert_eq!((shown.ring, shown.pad), (false, 3.));
     let shown = Look::NONE.shown(Look::NONE, true);
-    assert_eq!((shown.ring, shown.pad), (true, 1.5));
+    assert_eq!((shown.ring, shown.pad), (true, PAD));
     assert!(!Look::NONE.shown(Look::NONE, false).ring);
 }

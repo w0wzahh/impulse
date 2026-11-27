@@ -47,7 +47,7 @@ impl Look {
 }
 
 /// The hole's margin around a target, in density units, unless a tour or a step says otherwise.
-const PAD: f32 = 1.5;
+const PAD: f32 = 0.5;
 
 struct Shown {
     ring: bool,
