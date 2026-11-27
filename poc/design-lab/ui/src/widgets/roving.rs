@@ -1,6 +1,10 @@
 //! Roving focus: a collection is one tab stop; keys move the focus within it.
 
-use gpui_kit::{App, ElementId, FocusHandle, Window};
+use std::rc::Rc;
+
+use gpui_kit::{App, ElementId, FocusHandle, InteractiveElement, Window};
+
+pub(super) type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// A focus handle per item, kept under the collection's `id` and the item's own, so a reordered item keeps its focus.
 /// The tab stop is the item focused, else `rest`: Tab leaves from where the keys moved, and comes back to `rest`.
@@ -30,4 +34,15 @@ pub(super) fn moved(handles: &[FocusHandle], key: &str, window: &Window) -> Opti
         _ => return None,
     };
     (to != at && to <= last).then_some(to)
+}
+
+/// A radio-like group's keys: the arrows, Home and End move the focus and pick. Items are keyed by their labels, so a
+/// reorder keeps each one's focus.
+pub(super) fn pick_keys<E: InteractiveElement>(group: E, handles: Vec<FocusHandle>, on_pick: OnPick) -> E {
+    group.on_key_down(move |event, window, cx| {
+        let Some(next) = moved(&handles, &event.keystroke.key, window) else { return };
+        handles[next].focus(window, cx);
+        on_pick(next, window, cx);
+        cx.stop_propagation();
+    })
 }

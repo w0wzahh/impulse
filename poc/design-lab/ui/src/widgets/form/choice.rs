@@ -4,12 +4,10 @@ use gpui_kit::{App, Div, ElementId, Hsla, Role as Aria, SharedString, Stateful, 
 
 use crate::widgets::{
     control::{Press, control},
-    roving,
+    roving::{self, OnPick},
     text::styled,
 };
 use crate::{Radius, Text, Tokens, tokens};
-
-type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// One of a few options, a radio group: one tab stop, at the current option; the arrows, Home and End pick.
 /// Soft: the current one in the accent's wash, in a well (the web's `ToggleGroup`). Solid: filled with the accent, in
@@ -37,7 +35,7 @@ pub fn segmented(
 impl RenderOnce for Segmented {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { id, name, options, current, on_pick } = self;
-        let handles = roving::stops(id.clone(), (0..options.len()).map(ElementId::from), Some(current), window, cx);
+        let handles = roving::stops(id.clone(), options.iter().cloned().map(ElementId::from), Some(current), window, cx);
         let t = tokens(cx);
         let c = t.color;
         let solid = t.character.solid_pick;
@@ -58,12 +56,7 @@ impl RenderOnce for Segmented {
                 .when(lit.is_none(), |cell| cell.hover(move |style| style.text_color(c.text_1)))
                 .on_activate(move |_, window, cx| on_pick(index, window, cx))
         });
-        track.role(Aria::RadioGroup).aria_label(name).children(cells).on_key_down(move |event, window, cx| {
-            let Some(next) = roving::moved(&handles, &event.keystroke.key, window) else { return };
-            handles[next].focus(window, cx);
-            on_pick(next, window, cx);
-            cx.stop_propagation();
-        })
+        roving::pick_keys(track.role(Aria::RadioGroup).aria_label(name).children(cells), handles, on_pick)
     }
 }
 
