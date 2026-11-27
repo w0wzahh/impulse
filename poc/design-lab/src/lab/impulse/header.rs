@@ -2,13 +2,12 @@
 //! window's buttons.
 
 use gpui_kit::{Context, Div, FontWeight, IntoElement, Stateful, TextTransform, div, prelude::*, px};
-
-use super::{ImpulseScreen, square};
 use tweak_ui::{
     Radius, Text,
     widgets::{Edge, Press, anchor, bar, frame, icon_button, keycap, text},
 };
 
+use super::{ImpulseScreen, square};
 use crate::lab::{icons::Icon, tours};
 
 impl ImpulseScreen {

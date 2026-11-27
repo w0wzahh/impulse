@@ -1,17 +1,16 @@
 //! The mods: collections, a filter with the save switch and RESET, then pinned first and the trainer's categories,
 //! each foldable.
 
-use gpui_kit::{AnyElement, Context, Div, FontWeight, IntoElement, Role as Aria, SharedString, Toggled, div, prelude::*, px};
+use gpui_kit::{AnyElement, Context, Div, FontWeight, IntoElement, Role as Aria, SharedString, Stateful, Toggled, div, prelude::*, px};
+use tweak_ui::{
+    Radius, Role, Text, tokens,
+    widgets::{Press, Row, Size, Variant, button, control, icon_button, input, keycap, rows, switch, text},
+};
 
 use super::{
     ImpulseScreen,
     data::{CHEATS, COLLECTIONS, GAMES, Support},
 };
-use tweak_ui::{
-    Radius, Role, Text, tokens,
-    widgets::{Press, Size, Variant, button, control, icon_button, input, keycap, panel, switch, text},
-};
-
 use crate::lab::icons::Icon;
 
 const PINNED: &str = "Pinned";
@@ -36,7 +35,7 @@ impl ImpulseScreen {
                 None => sections.push((cheat.category, vec![at])),
             }
         }
-        let (mut rows, mut number, mut shown) = (Vec::new(), 0, 0);
+        let (mut list, mut number, mut shown) = (Vec::<Row>::new(), 0, 0);
         for (title, cheats) in sections {
             let cheats: Vec<_> = cheats
                 .into_iter()
@@ -51,9 +50,9 @@ impl ImpulseScreen {
             }
             shown += cheats.len();
             let folded = self.folded.contains(&title);
-            rows.push(self.section(title, cheats.len(), folded, !rows.is_empty(), cx));
+            list.push(self.section(title, cheats.len(), folded, cx).into());
             if !folded {
-                rows.extend(cheats.into_iter().map(|(at, number)| self.cheat_row(at, number, cx)));
+                list.extend(cheats.into_iter().map(|(at, number)| self.cheat_row(at, number, cx).into()));
             }
         }
         let filter = div()
@@ -63,22 +62,13 @@ impl ImpulseScreen {
             .pl(t.u(3.5))
             .pr(t.u(2.))
             .gap(t.u(2.5))
-            .border_b_1()
-            .border_color(c.stroke_1)
             .child(text(Text::Field, "/", cx).font_weight(FontWeight::BOLD).text_color(c.accent.ink))
             .child(div().flex_1().min_w_0().child(input(&self.cheat_filter, Text::Field, cx)))
             .child(text(Text::Tag, format!("{shown:02} mods"), cx).flex_none().font_weight(FontWeight::MEDIUM).text_color(c.text_4))
             .child(self.saved_bar(cx));
-        let list = panel(cx)
-            .overflow_hidden()
-            .flex()
-            .flex_col()
-            .child(self.collections(cx))
-            .child(filter)
-            .children(rows)
-            .when(shown == 0, |list| {
-                list.child(text(Text::Meta, "No mods match the filter", cx).px(t.u(3.5)).py(t.u(4.)).text_color(c.text_3))
-            });
+        let list = rows().row(self.collections(cx)).row(filter).rows(list).when(shown == 0, |list| {
+            list.row(text(Text::Meta, "No mods match the filter", cx).px(t.u(3.5)).py(t.u(4.)).text_color(c.text_3))
+        });
         div()
             .flex()
             .flex_col()
@@ -132,8 +122,6 @@ impl ImpulseScreen {
             .pl(t.u(3.5))
             .pr(t.u(1.5))
             .gap(t.u(2.))
-            .border_b_1()
-            .border_color(c.stroke_1)
             .child(div().flex_1().min_w_0().flex().gap(t.u(1.5)).children(chips))
             .child(
                 icon_button("collection-add", "Add a collection", Icon::Plus.svg(13., c.text_3), 28., cx)
@@ -183,7 +171,7 @@ impl ImpulseScreen {
             )
     }
 
-    fn section(&self, title: &'static str, count: usize, folded: bool, divided: bool, cx: &Context<Self>) -> AnyElement {
+    fn section(&self, title: &'static str, count: usize, folded: bool, cx: &Context<Self>) -> Div {
         let t = tokens(cx);
         let c = t.color;
         let chevron = if folded { Icon::ChevronRight } else { Icon::ChevronDown };
@@ -194,9 +182,6 @@ impl ImpulseScreen {
             .items_center()
             .px(t.u(3.5))
             .gap(t.u(2.5))
-            .border_b_1()
-            .when(divided, |header| header.border_t_1())
-            .border_color(c.stroke_1)
             .when(title == PINNED, |header| header.child(Icon::Pin.svg(13., c.accent.base)))
             .child(text(Text::Heading, title, cx).text_color(c.text_1))
             .child(text(Text::Meta, format!("{count:02}"), cx).text_color(c.text_3))
@@ -210,10 +195,9 @@ impl ImpulseScreen {
                     cx.notify();
                 }),
             ))
-            .into_any_element()
     }
 
-    fn cheat_row(&self, index: usize, number: usize, cx: &Context<Self>) -> AnyElement {
+    fn cheat_row(&self, index: usize, number: usize, cx: &Context<Self>) -> Stateful<Div> {
         let t = tokens(cx);
         let c = t.color;
         let cheat = &CHEATS[index];
@@ -232,8 +216,6 @@ impl ImpulseScreen {
             .items_center()
             .px(t.u(3.5))
             .gap(t.u(3.))
-            .border_b_1()
-            .border_color(c.stroke_1)
             .map(|row| match live {
                 true => row.bg(c.accent.soft.opacity(0.3)),
                 false => row.hover(move |style| style.bg(c.hover)),
@@ -299,7 +281,6 @@ impl ImpulseScreen {
                     .opacity(if running { 1. } else { 0.4 })
                     .child(self.control(index, cx)),
             )
-            .into_any_element()
     }
 }
 

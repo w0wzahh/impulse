@@ -22,5 +22,5 @@ pub use list::ListBox;
 pub use menu::{Dropdown, MenuEvent};
 pub use row::{icon, icon_button, input, keycap, list_row};
 pub use slider::Slider;
-pub use surface::{Edge, bar, brackets, frame, overlay, panel, pop, pop_toward};
+pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows};
 pub use text::{badge, eyebrow, figure, hint, name, styled, text, title};

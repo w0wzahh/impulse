@@ -1,13 +1,12 @@
 //! The panels over the mods: the map's (none linked here) and the session's clock.
 
 use gpui_kit::{Context, Div, FontWeight, SharedString, div, prelude::*, px, relative};
-
-use super::{ImpulseScreen, data::CHEATS, square};
 use tweak_ui::{
     Role, Text, tokens,
     widgets::{Size, Variant, brackets, button, panel, text},
 };
 
+use super::{ImpulseScreen, data::CHEATS, square};
 use crate::lab::icons::Icon;
 
 const MAP_HEIGHT: f32 = 204.;

@@ -1,17 +1,16 @@
 //! The control at the right of a mod's row, one per kind.
 
 use gpui_kit::{AnyElement, Context, Div, IntoElement, Stateful, div, prelude::*, px};
+use tweak_ui::{
+    Role, Text, tokens,
+    widgets::{Dropdown, MenuEvent, Press, Size, Slider, Variant, button, frame, input, switch, text},
+};
 
 use super::{
     ImpulseScreen,
     data::{CHEATS, Kind},
     number,
 };
-use tweak_ui::{
-    Role, Text, tokens,
-    widgets::{Dropdown, MenuEvent, Press, Size, Slider, Variant, button, frame, input, switch, text},
-};
-
 use crate::lab::icons::Icon;
 
 impl ImpulseScreen {

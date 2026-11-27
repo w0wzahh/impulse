@@ -4,17 +4,16 @@ use gpui_kit::{
     Context, Div, IntoElement, ObjectFit, SharedString, Stateful, Toggled, div, img, linear_color_stop, linear_gradient, prelude::*, px,
     relative,
 };
+use tweak_ui::{
+    Radius, Role, Text, tokens,
+    widgets::{Press, Size, Variant, anchor, pressable, text},
+};
 
 use super::{
     ImpulseScreen,
     data::{CHEATS, GAMES, Support},
     square,
 };
-use tweak_ui::{
-    Radius, Role, Text, tokens,
-    widgets::{Press, Size, Variant, anchor, pressable, text},
-};
-
 use crate::lab::{icons::Icon, tours};
 
 impl ImpulseScreen {

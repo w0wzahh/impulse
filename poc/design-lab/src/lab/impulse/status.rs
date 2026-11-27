@@ -1,17 +1,16 @@
 //! The status bar: the project's links, the run, the log and the hotkeys' state, the version.
 
 use gpui_kit::{Context, IntoElement, div, prelude::*, px};
+use tweak_ui::{
+    Text, tokens,
+    widgets::{Edge, bar, icon_button, text},
+};
 
 use super::{
     ImpulseScreen,
     data::{CHEATS, GAMES},
     square,
 };
-use tweak_ui::{
-    Text, tokens,
-    widgets::{Edge, bar, icon_button, text},
-};
-
 use crate::lab::icons::Icon;
 
 impl ImpulseScreen {

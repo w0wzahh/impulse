@@ -1,4 +1,4 @@
-use gpui_kit::{App, Bounds, Deferred, Div, IntoElement, Nose, Pixels, Styled, deferred, div, prelude::*, px};
+use gpui_kit::{App, Bounds, Deferred, Div, Hsla, IntoElement, Nose, Pixels, Stateful, Styled, Window, deferred, div, prelude::*, px};
 
 use crate::{Face, Radius, tokens};
 
@@ -10,10 +10,70 @@ pub enum Edge {
     Bottom,
 }
 
+const PANEL: Radius = Radius::Xl;
+
 /// A card or panel on the stage.
 pub fn panel(cx: &App) -> Div {
     let t = tokens(cx);
-    face(&t.material.panel).rounded(t.radius(Radius::Xl))
+    face(&t.material.panel).rounded(t.radius(PANEL))
+}
+
+/// A `panel` of rows edge to edge: a hairline between each two (CSS `divide-y`), none after the last; the first and
+/// last round their outer corners to the panel's inside, so a row's hover or wash keeps to its corners.
+#[derive(IntoElement)]
+pub struct Rows {
+    rows: Vec<Row>,
+}
+
+pub enum Row {
+    Plain(Div),
+    Stateful(Stateful<Div>),
+}
+
+impl From<Div> for Row {
+    fn from(row: Div) -> Self {
+        Self::Plain(row)
+    }
+}
+
+impl From<Stateful<Div>> for Row {
+    fn from(row: Stateful<Div>) -> Self {
+        Self::Stateful(row)
+    }
+}
+
+pub fn rows() -> Rows {
+    Rows { rows: Vec::new() }
+}
+
+impl Rows {
+    pub fn row(mut self, row: impl Into<Row>) -> Self {
+        self.rows.push(row.into());
+        self
+    }
+
+    pub fn rows(mut self, rows: impl IntoIterator<Item = impl Into<Row>>) -> Self {
+        self.rows.extend(rows.into_iter().map(Into::into));
+        self
+    }
+}
+
+impl RenderOnce for Rows {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(cx);
+        // The face's 1 px border lies outside its rows.
+        let (inside, hairline) = ((t.radius(PANEL) - px(1.)).max(px(0.)), t.color.stroke_1);
+        let last = self.rows.len().saturating_sub(1);
+        fn place<E: Styled + FluentBuilder>(row: E, at: usize, last: usize, inside: Pixels, hairline: Hsla) -> E {
+            row.when(at > 0, |row| row.border_t_1().border_color(hairline))
+                .when(at == 0, |row| row.rounded_t(inside))
+                .when(at == last, |row| row.rounded_b(inside))
+        }
+        panel(cx).overflow_hidden().flex().flex_col().children(self.rows.into_iter().enumerate().map(|(at, row)| match row {
+            Row::Plain(row) => place(row, at, last, inside, hairline).into_any_element(),
+            Row::Stateful(row) => place(row, at, last, inside, hairline).into_any_element(),
+        }))
+    }
 }
 
 /// A float over the page: menus, popovers, dialogs.
