@@ -2,11 +2,14 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{AppContext, Context, Entity, FocusHandle, IntoElement, Render, Window, component::input::InputState, div, prelude::*};
+use gpui_kit::{
+    AppContext, Context, Entity, FocusHandle, IntoElement, MouseButton, MouseDownEvent, PlatformInput, Render, Window,
+    component::input::InputState, div, point, prelude::*, px,
+};
 
 use super::{Check, checkbox, number_input, radio_group, switch};
 use crate::{
-    testing::{app, press, window_of},
+    testing::{app, draw, press, window_of},
     widgets::navigable,
 };
 
@@ -150,10 +153,11 @@ fn shift_tab_leaves_a_number_input_backwards() {
     assert!(cx.update_window(window.into(), |_, w, _| before.is_focused(w)).unwrap(), "and out of it");
 }
 
-/// A switch and a disabled checkbox and switch, each counting its presses, and a stop after them.
+/// A switch, a disabled checkbox, a disabled switch and a look-only checkbox, each in a 40 px row and counting its
+/// presses, and a stop after them.
 struct Toggles {
     root: FocusHandle,
-    presses: Rc<Cell<[usize; 3]>>,
+    presses: Rc<Cell<[usize; 4]>>,
     after: FocusHandle,
 }
 
@@ -167,30 +171,69 @@ impl Render for Toggles {
                 presses.set(counts);
             }
         };
+        let row = |control: gpui_kit::AnyElement| div().h(gpui_kit::px(40.)).flex().items_center().child(control);
         navigable(div().size_full())
             .track_focus(&self.root)
-            .child(switch("on", "On", false, cx).on_press(counter(0)))
-            .child(checkbox("off-box", "Off", false).disabled(true).on_press(counter(1)))
-            .child(switch("off-switch", "Off", false, cx).disabled(true).on_press(counter(2)))
+            .child(row(switch("on", "On", false, cx).on_press(counter(0)).into_any_element()))
+            .child(row(checkbox("off-box", "Off", false).disabled(true).on_press(counter(1)).into_any_element()))
+            .child(row(switch("off-switch", "Off", false, cx).disabled(true).on_press(counter(2)).into_any_element()))
+            .child(row(checkbox("sample", "Sample", false).into_any_element()))
             .child(div().id("after").h(gpui_kit::px(30.)).track_focus(&self.after))
     }
 }
 
 #[test]
-fn a_switch_presses_and_a_disabled_control_is_no_stop_and_takes_no_press() {
+fn a_switch_presses_and_a_disabled_or_look_only_control_takes_no_stop_press_or_click_focus() {
     let mut cx = app();
-    let presses = Rc::new(Cell::new([0; 3]));
-    let after = cx.update(|cx| cx.focus_handle().tab_stop(true));
+    let presses = Rc::new(Cell::new([0; 4]));
+    let (after, root) = (cx.update(|cx| cx.focus_handle().tab_stop(true)), Rc::new(std::cell::RefCell::new(None)));
     let window = window_of(&mut cx, {
-        let (presses, after) = (presses.clone(), after.clone());
-        move |root| Toggles { root, presses, after }
+        let (presses, after, root) = (presses.clone(), after.clone(), root.clone());
+        move |handle| {
+            *root.borrow_mut() = Some(handle.clone());
+            Toggles { root: handle, presses, after }
+        }
     });
+    let focused =
+        |cx: &mut gpui_kit::TestAppContext, handle: &FocusHandle| cx.update_window(window, |_, w, _| handle.is_focused(w)).unwrap();
     press(&mut cx, window, "tab space");
-    assert_eq!(presses.get(), [1, 0, 0], "the switch is the one stop and Space presses it");
-    press(&mut cx, window, "enter");
-    assert_eq!(presses.get(), [2, 0, 0]);
-    press(&mut cx, window, "tab");
-    assert!(cx.update_window(window, |_, w, _| after.is_focused(w)).unwrap(), "Tab goes past the disabled ones to the next stop");
-    press(&mut cx, window, "space enter");
-    assert_eq!(presses.get(), [2, 0, 0], "nothing disabled was pressed");
+    assert_eq!(presses.get(), [1, 0, 0, 0], "the switch is the one stop and Space presses it");
+    press(&mut cx, window, "enter tab");
+    assert_eq!(presses.get(), [2, 0, 0, 0]);
+    assert!(focused(&mut cx, &after), "Tab goes past the disabled ones and the sample to the next stop");
+    // A click on each of the others, at the left end of its row.
+    let root = root.borrow().clone().unwrap();
+    let click = |cx: &mut gpui_kit::TestAppContext, y: f32| {
+        cx.update_window(window, |_, w, cx| {
+            for event in [
+                PlatformInput::MouseDown(MouseDownEvent {
+                    button: MouseButton::Left,
+                    position: point(px(5.), px(y)),
+                    modifiers: Default::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }),
+                PlatformInput::MouseUp(gpui_kit::MouseUpEvent {
+                    button: MouseButton::Left,
+                    position: point(px(5.), px(y)),
+                    modifiers: Default::default(),
+                    click_count: 1,
+                }),
+            ] {
+                w.dispatch_event(event, cx);
+            }
+        })
+        .unwrap();
+        draw(cx, window);
+    };
+    cx.update_window(window, |_, w, cx| root.focus(w, cx)).unwrap();
+    draw(&mut cx, window);
+    for y in [60., 100.] {
+        click(&mut cx, y);
+    }
+    assert_eq!(presses.get(), [2, 0, 0, 0], "a click on a disabled control presses nothing");
+    click(&mut cx, 140.);
+    assert!(focused(&mut cx, &root), "a click on a look-only sample does not take the focus");
+    click(&mut cx, 20.);
+    assert_eq!(presses.get(), [3, 0, 0, 0], "a click on the switch presses it");
 }

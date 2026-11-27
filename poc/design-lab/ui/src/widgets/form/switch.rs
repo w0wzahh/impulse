@@ -5,10 +5,8 @@ use gpui_kit::{App, ClickEvent, ElementId, SharedString, Window, base::Switch as
 use super::choice::cell;
 use crate::{
     Radius, tokens,
-    widgets::control::{DISABLED, Press, ring},
+    widgets::control::{DISABLED, OnPress, press_if, ring},
 };
-
-type OnPress = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A switch named `name`, in the kit's look over gpui-base's: its role, focus and state are the primitive's. Without
 /// `on_press` it is a look-only sample: no tab stop.
@@ -55,7 +53,8 @@ pub fn switch(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool,
 }
 
 impl Switch {
-    /// Takes no press and no focus, and is read as disabled.
+    /// Takes no press and no focus, and is read as disabled. As gpui-base's, a left press on it stops there: a pressable
+    /// row under it does not get it.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -71,9 +70,6 @@ impl RenderOnce for Switch {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let Self { face, disabled, on_press } = self;
         let face = face.disabled(disabled).tab_stop(on_press.is_some());
-        match on_press.filter(|_| !disabled) {
-            Some(handler) => face.on_press(move |event, window, cx| handler(event, window, cx)),
-            None => face,
-        }
+        press_if(face, on_press, disabled)
     }
 }

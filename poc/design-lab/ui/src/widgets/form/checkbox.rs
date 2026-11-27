@@ -11,15 +11,13 @@ use crate::{
     Radius, tokens,
     widgets::{
         button::glyph,
-        control::{DISABLED, Press, ring},
+        control::{DISABLED, OnPress, press_if, ring},
         icon,
     },
 };
 
 const SIDE: f32 = 16.;
 const GLYPH: f32 = 12.;
-
-type OnPress = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A checkbox's state; `Mixed` is a select-all over some of its items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,9 +104,6 @@ impl RenderOnce for Checkbox {
             .when(check == Check::Off && !disabled, |face| face.hover(move |style| style.bg(c.hover)))
             .when_some(mark, |face, path| face.child(icon(path, GLYPH, c.accent.fg)));
         let face = ring(face, false, cx);
-        match on_press.filter(|_| !disabled) {
-            Some(handler) => face.on_press(move |event, window, cx| handler(event, window, cx)),
-            None => face,
-        }
+        press_if(face, on_press, disabled)
     }
 }

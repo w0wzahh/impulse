@@ -299,7 +299,9 @@ accessibility while the app owns the look. Check it before building a control. U
 and `Positioner`, gpui-component's text fields, and, as the primitive under the kit's own function, `Checkbox` and `Switch`
 (role, name, the keyed focus handle and its tab stop, state styles, disabled; the kit adds the look through `.styles`
 with its tokens, the ring (`control::ring`), and the press on the primitive: its `on_change` is not used, the kit's
-press has no value). Each is moved behind its function, so no caller changes. Equivalents of what the kit wrote itself, kept for now because the kit's
+press has no value). Each is moved behind its function, so no caller changes: `switch` returns a builder, `Switch`, as
+`checkbox` does, with `.on_press` and `.disabled`. A look-only one (no press) is no stop and a click does not focus it:
+the primitive tracks focus whenever it is enabled, and `press_if` stops the click's focus. Equivalents of what the kit wrote itself, kept for now because the kit's
 `control` (a ring on keyboard focus only, the tour's press hook, `Press`) and its roving keys are not theirs (their
 tabs and toggle group have no arrow keys): `Radio`, `Toggle`, `Tabs`,
 `Slider` (ranges, a log scale, touch), `Select`, `Collapsible` (a show or hide only), `Progress`. Not built yet, to

@@ -4,8 +4,8 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AccessibleAction, App, Bounds, ClickEvent, Div, InteractiveElement, KeyBinding, KeyboardButton, KeyboardClickEvent, Outline,
-    Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, px,
+    AccessibleAction, App, Bounds, ClickEvent, Div, InteractiveElement, KeyBinding, KeyboardButton, KeyboardClickEvent, MouseButton,
+    Outline, Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, px,
 };
 
 use super::anchor;
@@ -51,6 +51,17 @@ pub(crate) fn ring<E: InteractiveElement>(element: E, item: bool, cx: &App) -> E
 
 /// The opacity of a control that is unavailable.
 pub(crate) const DISABLED: f32 = 0.5;
+
+pub(crate) type OnPress = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// `element` with its press, if it has one and is available. Without, it is a look-only sample or unavailable: no press,
+/// no tab stop, and a click on it does not focus it either, as gpui-base's primitives would.
+pub(crate) fn press_if<E: Press>(element: E, handler: Option<OnPress>, disabled: bool) -> E {
+    match handler.filter(|_| !disabled) {
+        Some(handler) => element.on_press(move |event, window, cx| handler(event, window, cx)),
+        None => element.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default()),
+    }
+}
 
 pub trait Press: StatefulInteractiveElement + Sized {
     /// A tab stop that `handler` answers: focus and activation come together, so nothing takes focus it cannot use.
