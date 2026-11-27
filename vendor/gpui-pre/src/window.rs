@@ -16,7 +16,7 @@ use crate::{
     Keystroke, KeystrokeEvent, LayoutId, LineLayoutIndex, Modifiers, ModifiersChangedEvent,
     MonochromeSprite, MouseButton, MouseEvent, MouseMoveEvent, MouseUpEvent, Path, Pixels,
     PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point,
-    PolychromeSprite, Priority, PromptButton, PromptLevel, Quad, Render, RenderGlyphParams,
+    NoseShape, PolychromeSprite, Priority, PromptButton, PromptLevel, Quad, Render, RenderGlyphParams,
     RenderImage, RenderImageParams, RenderSvgParams, Replay, ResizeEdge, SMOOTH_SVG_SCALE_FACTOR,
     SUBPIXEL_VARIANTS_X, SUBPIXEL_VARIANTS_Y, ScaledPixels, Scene, Shadow, SharedString, Size,
     StrikethroughStyle, Style, SubpixelSprite, Subscription, SystemWindowTab,
@@ -4929,7 +4929,7 @@ impl Window {
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
     ) {
-        self.drop_shadows(bounds, corner_radii, shadows, false);
+        self.drop_shadows(bounds, corner_radii, shadows, false, NoseShape::default());
     }
 
     /// Paints the drop shadows from `shadows` outside `bounds` only, as CSS does: a translucent element does not show
@@ -4941,8 +4941,9 @@ impl Window {
         bounds: Bounds<Pixels>,
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
+        nose: NoseShape,
     ) {
-        self.drop_shadows(bounds, corner_radii, shadows, true);
+        self.drop_shadows(bounds, corner_radii, shadows, true, nose);
     }
 
     /// Impulse: `color` over the window but `hole`, a box of `corner_radii`, its edge fading over `feather`: a
@@ -4968,6 +4969,7 @@ impl Window {
             element_corner_radii: corner_radii.scale(scale_factor),
             inset: 0,
             outside: (feather.scale(scale_factor).0.round() as u32).max(1),
+            element_nose: NoseShape::default(),
         });
     }
 
@@ -4998,6 +5000,7 @@ impl Window {
 
     /// Paints what was drawn under `bounds` so far, blurred and saturated within `corner_radii`: CSS
     /// `backdrop-filter`. What is painted next lies over it. A renderer without a backdrop pass paints nothing.
+    /// `bounds` is the box; its `nose` stands on it.
     ///
     /// This method should only be called as part of the paint phase of element drawing.
     pub fn paint_backdrop(
@@ -5005,8 +5008,10 @@ impl Window {
         bounds: Bounds<Pixels>,
         corner_radii: Corners<Pixels>,
         filter: crate::BackdropFilter,
+        nose: NoseShape,
     ) {
         self.invalidator.debug_assert_paint();
+        let bounds = nose.grow(bounds);
 
         let scale_factor = self.scale_factor();
         let content_mask = self.snapped_content_mask();
@@ -5029,6 +5034,7 @@ impl Window {
             reach: self.cover_bounds(bounds.dilate(filter.blur * 3. + filter.refraction * 1.08)),
             corner_radii: corner_radii.scale(scale_factor),
             content_mask,
+            nose: nose.scale(scale_factor),
         });
     }
 
@@ -5038,13 +5044,14 @@ impl Window {
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
         outside: bool,
+        nose: NoseShape,
     ) {
         self.invalidator.debug_assert_paint();
 
         let scale_factor = self.scale_factor();
         let content_mask = self.snapped_content_mask();
         let opacity = self.element_opacity();
-        let element_bounds = self.cover_bounds(bounds);
+        let element_bounds = self.cover_bounds(nose.grow(bounds));
         let element_corner_radii = corner_radii.scale(scale_factor);
         for shadow in shadows {
             if shadow.inset {
@@ -5062,6 +5069,7 @@ impl Window {
                 element_corner_radii,
                 inset: 0,
                 outside: outside.into(),
+                element_nose: nose.scale(scale_factor),
             });
         }
     }
@@ -5074,13 +5082,14 @@ impl Window {
         bounds: Bounds<Pixels>,
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
+        nose: NoseShape,
     ) {
         self.invalidator.debug_assert_paint();
 
         let scale_factor = self.scale_factor();
         let content_mask = self.snapped_content_mask();
         let opacity = self.element_opacity();
-        let element_bounds = self.cover_bounds(bounds);
+        let element_bounds = self.cover_bounds(nose.grow(bounds));
         let element_corner_radii = corner_radii.scale(scale_factor);
         for shadow in shadows {
             if !shadow.inset {
@@ -5107,6 +5116,7 @@ impl Window {
                 element_corner_radii,
                 inset: 1,
                 outside: 0,
+                element_nose: nose.scale(scale_factor),
             });
         }
     }
@@ -5160,10 +5170,18 @@ impl Window {
     /// where the circular arcs meet. This will not display well when combined with dashed borders.
     /// Use `Corners::clamp_radii_for_quad_size` if the radii should fit within the bounds.
     pub fn paint_quad(&mut self, quad: PaintQuad) {
+        self.paint_nosed_quad(quad, NoseShape::default());
+    }
+
+    /// Impulse: [`Self::paint_quad`] with a nose standing on its bounds; the border is one width, the largest, along
+    /// the whole outline.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_nosed_quad(&mut self, quad: PaintQuad, nose: NoseShape) {
         self.invalidator.debug_assert_paint();
 
         let opacity = self.element_opacity();
-        let snapped_bounds = self.snap_bounds(quad.bounds);
+        let snapped_bounds = self.snap_bounds(nose.grow(quad.bounds));
         let snapped_border_widths = self.snap_border_widths(quad.border_widths);
         let quad = Quad {
             order: 0,
@@ -5174,9 +5192,10 @@ impl Window {
             corner_radii: quad.corner_radii.scale(self.scale_factor()),
             border_widths: snapped_border_widths,
             border_style: quad.border_style,
+            nose: nose.scale(self.scale_factor()),
         };
 
-        if !quad.background.is_transparent() {
+        if !quad.background.is_transparent() || nose.side != 0 {
             self.next_frame.scene.insert_primitive(quad);
             return;
         }

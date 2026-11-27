@@ -3,7 +3,7 @@
 
 use super::{build_pipeline_state, new_command_encoder_for_texture, pipeline_descriptor};
 use anyhow::{Context as _, Result};
-use gpui::{Backdrop, Bounds, Corners, DevicePixels, Point, ScaledPixels, Size, point, size};
+use gpui::{Backdrop, Bounds, Corners, DevicePixels, NoseShape, Point, ScaledPixels, Size, point, size};
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{
     MTLBuffer, MTLClearColor, MTLCommandBuffer, MTLCommandEncoder, MTLDevice, MTLLibrary, MTLPixelFormat,
@@ -28,6 +28,7 @@ pub struct BackdropPass {
     /// The composite's shape, saturation (CSS `saturate()`), liquid edge, px, and opacity.
     pub bounds: Bounds<ScaledPixels>,
     pub corner_radii: Corners<ScaledPixels>,
+    pub nose: NoseShape,
     pub saturation: f32,
     pub refraction: f32,
     pub rim: f32,
@@ -116,6 +117,7 @@ impl Backdrops {
         let pass = BackdropPass {
             bounds: backdrop.bounds,
             corner_radii: backdrop.corner_radii,
+            nose: backdrop.nose,
             saturation: backdrop.saturation,
             refraction: backdrop.refraction.0,
             rim: backdrop.rim,
@@ -163,6 +165,7 @@ fn plain_pass(
         sigma: 0.,
         bounds: Bounds::default(),
         corner_radii: Corners::default(),
+        nose: NoseShape::default(),
         saturation: 1.,
         refraction: 0.,
         rim: 0.,

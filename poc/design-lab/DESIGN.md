@@ -23,6 +23,8 @@ Done in the PoC:
 - Per-frame costs: the fork's and the kit's hot paths, cached parts of a view (see Measured).
 - Stage `image` and `video`, `accent: auto` (see Stage).
 - Tours: the kit's runner, anchors and data; the lab's three tours in its tweaks (see Tours).
+- Noses: a pop points at its target with a soft nose (`pop_toward`), drawn as part of the pop's outline, so a flat,
+  subtle or glass face has its fill, border, blur, edge and shadow clip follow it (see Noses).
 
 Next, in order:
 
@@ -30,7 +32,7 @@ Next, in order:
    list and a select, Escape, a focused element scrolled into view. Done for every control in the lab (see Keyboard).
 2. Motion: postponed; its prerequisite, cached parts, is done.
 3. Tours: done in the lab; a help screen, finished tours stored and the tip's motion come with Impulse.
-4. D3D11, with the video stage's frames from `crates/video`.
+4. D3D11, with the video stage's frames from `crates/video`: backdrops, outer shadows, the spotlight and noses.
 5. The cut: `tweak-ui`.
 6. Impulse.
 
@@ -259,6 +261,21 @@ pub static STAGE_IMAGE: Tour = Tour {
 - Help: tours by topic, search over the localized title and keywords, finished ones marked; a tour starts by
   `go(start)`.
 
+## Noses
+
+A popover's connector to its target. On the web a flat face can have one (a rotated square), a translucent or glass
+face cannot: the border, the blur's edge and the shadow keep the old outline, and the seam shows. Here the fill, the
+border, the backdrop (blur, bend, rim) and the shadow's clip take one outline from one SDF, so the nose goes in it.
+
+- Shape: a wedge with a rounded tip melted into the box by a smooth minimum, soft as Apple's, not a triangle. Sizes are
+  density units (`nose_height` is 2.5, the width 7, the tip 1.5, the bend 1.25).
+- `pop_toward(target, cx)` is a `pop` with the nose: the side that faces the target, its axis on the middle of what the
+  target shares with that edge, clamped inside the corners; none where the target is beside no side, such as a lost
+  tour tip. The nose lies outside the layout box: a consumer leaves `nose_height` between the pop and its target.
+- The tour's tip uses it. The shadow itself stays the box's (at 12 px of blur a nose's own shadow is not seen); its
+  clip follows the nose, or the shadow shows through a translucent nose.
+- Not done: the dropdown's list (a menu needs none), tooltips (none yet), the D3D11 draw.
+
 ## Motion
 
 Controls are what moves: hover, press and focus fade; a switch's thumb and a segmented pick slide; a check draws; a
@@ -283,11 +300,12 @@ approximate across a ligature, a wrap or a reordered script. A focus ring over e
 Per frame: tab stops as a log, a truncated text's measure cached, `BoundsTree`
 as a splitting R-tree. Cached views: an entity read dirties its readers; only the last frame's ranges replay; none
 while assistive tech is active. A tour's: `paint_spotlight` (a feathered `Shadow::outside`), `cache_views`,
-`capture_focus`, `hold_outside`; deferred draws prepaint in paint's order, so their hitboxes stack as painted.
+`capture_focus`, `hold_outside`; deferred draws prepaint in paint's order, so their hitboxes stack as painted. A pop's
+`Styled::nose` (see Noses).
 
 Next, by need:
 
-1. D3D11: backdrops and outer shadows.
+1. D3D11: backdrops, outer shadows, the spotlight and noses.
 2. A gradient border.
 3. Shadows as `Arc<[BoxShadow]>`: a styled element clones a `Vec` per frame now.
 4. An inverted backdrop (spotlight blur), the previous frame as a texture (reveal).

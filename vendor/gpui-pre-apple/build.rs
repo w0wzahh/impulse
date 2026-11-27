@@ -57,6 +57,7 @@ mod apple_build {
             "Underline".into(),
             "UnderlineInputIndex".into(),
             "Quad".into(),
+            "NoseShape".into(),
             "BorderStyle".into(),
             "SpriteInputIndex".into(),
             "MonochromeSprite".into(),

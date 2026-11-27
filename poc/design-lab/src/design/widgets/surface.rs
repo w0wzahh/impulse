@@ -1,4 +1,4 @@
-use gpui_kit::{App, Deferred, Div, IntoElement, Styled, deferred, div, prelude::*, px};
+use gpui_kit::{App, Bounds, Deferred, Div, IntoElement, Nose, Pixels, Styled, deferred, div, prelude::*, px};
 
 use crate::design::{Face, Radius, tokens};
 
@@ -20,6 +20,17 @@ pub fn panel(cx: &App) -> Div {
 pub fn pop(cx: &App) -> Div {
     let t = tokens(cx);
     face(&t.material.pop).rounded(t.radius(Radius::Lg))
+}
+
+/// How far a pop's nose stands out: the gap to leave between a pop and its target.
+pub fn nose_height(cx: &App) -> Pixels {
+    tokens(cx).u(2.5)
+}
+
+/// A `pop` whose nose points at `target`, on the side that faces it.
+pub fn pop_toward(target: Bounds<Pixels>, cx: &App) -> Div {
+    let t = tokens(cx);
+    pop(cx).nose(Nose::toward(target, t.u(7.), nose_height(cx), t.u(1.5), t.u(1.25)))
 }
 
 /// What opens over the page: drawn after it, its focus rings included, with its own rings over it.
@@ -65,4 +76,62 @@ fn face(face: &Face) -> Div {
 
 fn filled(face: &Face) -> Div {
     div().bg(face.fill).when_some(face.backdrop, |div, filter| div.backdrop_filter(filter))
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::{Corners, NoseShape, point, size};
+
+    use super::*;
+
+    fn nose_on(target: Bounds<Pixels>) -> NoseShape {
+        nose_in(px(200.), Nose::toward(target, px(28.), px(10.), px(6.), px(5.)))
+    }
+
+    fn nose_in(width: Pixels, nose: Nose) -> NoseShape {
+        let body = Bounds::new(point(px(100.), px(100.)), size(width, px(80.)));
+        nose.shape(body, Corners::all(px(12.)))
+    }
+
+    fn target(x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
+        Bounds::new(point(px(x), px(y)), size(px(width), px(height)))
+    }
+
+    #[test]
+    fn a_nose_stands_on_the_side_facing_its_target_centered_on_it() {
+        let above = nose_on(target(130., 40., 40., 30.));
+        assert_eq!((above.side, above.at), (NoseShape::TOP, 50.));
+        assert_eq!(nose_on(target(120., 200., 20., 20.)).side, NoseShape::BOTTOM);
+        assert_eq!(nose_on(target(310., 130., 10., 20.)).side, NoseShape::RIGHT);
+        let left = nose_on(target(40., 110., 50., 40.));
+        assert_eq!((left.side, left.at), (NoseShape::LEFT, 30.));
+    }
+
+    #[test]
+    fn a_nose_keeps_clear_of_the_corners_and_takes_the_middle_of_what_a_tall_target_shares() {
+        // A corner of 12, half the width 14, half the bend 2.5.
+        assert_eq!(nose_on(target(90., 40., 10., 30.)).at, 28.5);
+        assert_eq!(nose_on(target(300., 40., 10., 30.)).at, 171.5);
+        let tall = nose_on(target(320., 0., 40., 400.));
+        assert_eq!((tall.side, tall.at), (NoseShape::RIGHT, 40.));
+    }
+
+    #[test]
+    fn no_nose_where_the_target_is_not_beside_the_body_or_the_edge_is_too_short() {
+        assert_eq!(nose_on(target(150., 120., 40., 20.)), NoseShape::default());
+        assert_eq!(nose_on(target(150., 170., 40., 20.)), NoseShape::default());
+        let above = target(130., 40., 40., 30.);
+        assert_eq!(nose_in(px(50.), Nose::toward(above, px(28.), px(10.), px(6.), px(5.))), NoseShape::default());
+    }
+
+    #[test]
+    fn a_rounded_tip_keeps_the_base_width_and_the_bend_stays_under_the_height() {
+        let above = target(130., 40., 40., 30.);
+        for (width, height, tip, blend) in [(28., 10., 6., 5.), (16., 12., 8., 5.), (30., 8., 3., 40.)] {
+            let shape = nose_in(px(200.), Nose::toward(above, px(width), px(height), px(tip), px(blend)));
+            let base = (shape.height - shape.tip) * shape.slope + shape.tip * shape.slope.hypot(1.);
+            assert!((base - width / 2.).abs() < 1e-3, "{width} {height} {tip}: {base}");
+            assert!(shape.blend <= shape.height);
+        }
+    }
 }

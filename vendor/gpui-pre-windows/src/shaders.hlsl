@@ -498,6 +498,16 @@ float quarter_ellipse_sdf(float2 pt, float2 radii) {
 **
 */
 
+// A popover's nose: not drawn here yet, but the buffers' layout holds it.
+struct Nose {
+    uint side;
+    float at;
+    float height;
+    float tip;
+    float slope;
+    float blend;
+};
+
 struct Quad {
     uint order;
     uint border_style;
@@ -507,6 +517,7 @@ struct Quad {
     Hsla border_color;
     Corners corner_radii;
     Edges border_widths;
+    Nose nose;
 };
 
 struct QuadVertexOutput {
@@ -864,6 +875,7 @@ struct Shadow {
     Corners element_corner_radii;
     uint inset;
     uint pad; // align to 8 bytes
+    Nose element_nose;
 };
 
 struct ShadowVertexOutput {

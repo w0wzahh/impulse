@@ -767,6 +767,12 @@ pub trait Styled: Sized {
         self
     }
 
+    /// Stands a nose out of the element toward a target.
+    fn nose(mut self, nose: crate::Nose) -> Self {
+        self.style().nose = Some(nose);
+        self
+    }
+
     /// Sets the grid columns of this element.
     fn grid_cols(mut self, cols: u16) -> Self {
         self.style().grid_cols = Some(GridTemplate {

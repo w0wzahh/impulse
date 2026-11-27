@@ -11,7 +11,7 @@ use gpui_kit::{
 use super::{Does, Fact, Route, Side, Signal, Tour};
 use crate::design::{
     Radius, Role, Text, tokens,
-    widgets::{Press, Pressed, Size, Target, Variant, button, eyebrow, hint, pop, target, text},
+    widgets::{Press, Pressed, Size, Target, Variant, button, eyebrow, hint, nose_height, pop, pop_toward, target, text},
 };
 
 /// What a runner asks its app.
@@ -358,7 +358,8 @@ impl Render for Tours {
             let ring = div().absolute().left(h.left()).top(h.top()).w(h.size.width).h(h.size.height);
             ring.rounded(radius).border_2().border_color(t.color.accent.base)
         });
-        let tip = pop(cx)
+        let tip = hole
+            .map_or_else(|| pop(cx), |hole| pop_toward(hole, cx))
             .id("tour-tip")
             .occlude()
             .w(px(300.))
@@ -370,7 +371,7 @@ impl Render for Tours {
             .child(text(Text::Body, says(Says::Step(tour.id, step.id)), cx).text_color(t.color.text_1))
             .when(lost && hole.is_none(), |tip| tip.child(hint(says(Says::Missing), cx)))
             .child(buttons);
-        let gap = t.u(3.);
+        let gap = nose_height(cx);
         let tip = match hole {
             Some(hole) => {
                 let (corner, side, offset) = match step.side {

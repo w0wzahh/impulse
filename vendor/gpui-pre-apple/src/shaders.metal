@@ -28,6 +28,9 @@ float pick_corner_radius(float2 center_to_point, Corners_ScaledPixels corner_rad
 float quad_sdf(float2 point, Bounds_ScaledPixels bounds,
                Corners_ScaledPixels corner_radii);
 float quad_sdf_impl(float2 center_to_point, float corner_radius);
+float shape_sdf(float2 point, Bounds_ScaledPixels bounds,
+                Corners_ScaledPixels corner_radii, NoseShape nose);
+float4 nosed_quad(Quad quad, float2 position, float4 background, float4 border);
 float gaussian(float x, float sigma);
 float2 erf(float2 x);
 float blur_along_x(float x, float y, float sigma, float corner,
@@ -103,6 +106,10 @@ fragment float4 quad_fragment(QuadFragmentInput input [[stage_in]],
   Quad quad = quads[input.quad_id];
   float4 background_color = fill_color(quad.background, input.position.xy, quad.bounds,
     input.background_solid, input.background_color0, input.background_color1);
+
+  if (quad.nose.side != 0u) {
+    return nosed_quad(quad, input.position.xy, background_color, input.border_color);
+  }
 
   bool unrounded = quad.corner_radii.top_left == 0.0 &&
     quad.corner_radii.bottom_left == 0.0 &&
@@ -545,8 +552,8 @@ fragment float4 shadow_fragment(ShadowFragmentInput input [[stage_in]],
   // The inset shadow is the complement of the (blurred) hole rect, clipped to the element; an `outside` one, as
   // CSS's drop shadows, is clipped out of it. `saturate(0.5 + d / edge)` fades over `edge` pixels: 1 is antialiased.
   if (shadow.inset != 0u || shadow.outside != 0u) {
-    float element_distance = quad_sdf(input.position.xy, shadow.element_bounds,
-                                      shadow.element_corner_radii);
+    float element_distance = shape_sdf(input.position.xy, shadow.element_bounds,
+                                       shadow.element_corner_radii, shadow.element_nose);
     if (shadow.inset != 0u) {
       alpha = 1. - alpha;
       element_distance = -element_distance;
@@ -1093,6 +1100,56 @@ float quad_sdf_impl(float2 corner_center_to_point, float corner_radius) {
     }
 }
 
+// Impulse: the signed distance to a box and its nose, which `bounds` hold both: the box is `bounds` less
+// `nose.height` on the nose's side. The nose is a wedge, its tip rounded, melted into the box (polynomial smooth
+// minimum): the border, the backdrop's edge and the shadow's clip all follow the one outline.
+float shape_sdf(float2 point, Bounds_ScaledPixels bounds,
+                Corners_ScaledPixels corner_radii, NoseShape nose) {
+  if (nose.side == 0u) {
+    return quad_sdf(point, bounds, corner_radii);
+  }
+  // `local`: along the box's edge from the nose's axis, and out of the box. `nose.side` 1 to 4: `NoseShape::TOP`, `RIGHT`, `BOTTOM`, `LEFT`.
+  float2 local;
+  if (nose.side == 1u) {
+    bounds.origin.y += nose.height;
+    bounds.size.height -= nose.height;
+    local = float2(point.x - (bounds.origin.x + nose.at), bounds.origin.y - point.y);
+  } else if (nose.side == 2u) {
+    bounds.size.width -= nose.height;
+    local = float2(point.y - (bounds.origin.y + nose.at), point.x - (bounds.origin.x + bounds.size.width));
+  } else if (nose.side == 3u) {
+    bounds.size.height -= nose.height;
+    local = float2(point.x - (bounds.origin.x + nose.at), point.y - (bounds.origin.y + bounds.size.height));
+  } else {
+    bounds.origin.x += nose.height;
+    bounds.size.width -= nose.height;
+    local = float2(point.y - (bounds.origin.y + nose.at), bounds.origin.x - point.x);
+  }
+  float body = quad_sdf(point, bounds, corner_radii);
+  // The wedge's tip is `nose.tip` below the nose's top; its sides go down the slope. Below the box's edge it stays as
+  // it is at the edge: a cut there would be an outline inside the box, and the wedge never reaches the box's sides.
+  float2 q = float2(fabs(local.x), max(local.y, 0.) - (nose.height - nose.tip));
+  float inverse = rsqrt(1. + nose.slope * nose.slope);
+  float2 side = float2(nose.slope * inverse, inverse);
+  float wedge = q.x * side.x - q.y * side.y < 0. ? length(q) : q.x * side.y + q.y * side.x;
+  float nosed = wedge - nose.tip;
+  float blend = max(nose.blend, 0.001);
+  float melt = max(blend - fabs(body - nosed), 0.) / blend;
+  return min(body, nosed) - melt * melt * blend * 0.25;
+}
+
+// Impulse: a quad with a nose: one border width, the largest, along the whole outline.
+float4 nosed_quad(Quad quad, float2 position, float4 background, float4 border) {
+  float width = max(max(quad.border_widths.top, quad.border_widths.right),
+                    max(quad.border_widths.bottom, quad.border_widths.left));
+  float outer = shape_sdf(position, quad.bounds, quad.corner_radii, quad.nose);
+  float4 color = background;
+  if (width > 0.) {
+    color = mix(background, over(background, border), saturate(0.5 + outer + width));
+  }
+  return color * float4(1., 1., 1., saturate(0.5 - outer));
+}
+
 // A standard gaussian function, used for weighting samples
 float gaussian(float x, float sigma) {
   return exp(-(x * x) / (2. * sigma * sigma)) / (sqrt(2. * M_PI_F) * sigma);
@@ -1342,7 +1399,7 @@ fragment float4 backdrop_composite_fragment(BackdropPassFragmentInput input [[st
                                             constant BackdropPass *pass [[buffer(1)]],
                                             texture2d<float> source [[texture(0)]]) {
   float2 p = input.position.xy;
-  float distance = quad_sdf(p, pass->bounds, pass->corner_radii);
+  float distance = shape_sdf(p, pass->bounds, pass->corner_radii, pass->nose);
   float2 at = input.source;
   float2 bend = 0.;
   float rim = 0.;
@@ -1350,10 +1407,10 @@ fragment float4 backdrop_composite_fragment(BackdropPassFragmentInput input [[st
   float bevel = pass->refraction * 2.;
   bool in_bevel = bevel > 0. && -distance < bevel;
   if (-distance < max(bevel, pass->rim_width + 1.)) {
-    float2 normal = float2(quad_sdf(p + float2(1., 0.), pass->bounds, pass->corner_radii) -
-                               quad_sdf(p - float2(1., 0.), pass->bounds, pass->corner_radii),
-                           quad_sdf(p + float2(0., 1.), pass->bounds, pass->corner_radii) -
-                               quad_sdf(p - float2(0., 1.), pass->bounds, pass->corner_radii));
+    float2 normal = float2(shape_sdf(p + float2(1., 0.), pass->bounds, pass->corner_radii, pass->nose) -
+                               shape_sdf(p - float2(1., 0.), pass->bounds, pass->corner_radii, pass->nose),
+                           shape_sdf(p + float2(0., 1.), pass->bounds, pass->corner_radii, pass->nose) -
+                               shape_sdf(p - float2(0., 1.), pass->bounds, pass->corner_radii, pass->nose));
     normal /= max(length(normal), 1e-4);
     if (in_bevel) {
       // Snell through a quarter-circle bevel of glass (n 1.5): flat inside, `refraction` at the edge (the turn
