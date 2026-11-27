@@ -1,10 +1,17 @@
 //! The stories: samples of a kit control on the canvas, each a small view with its own state, in the kit's folders.
 
 mod button;
-mod checkbox;
+mod form;
+mod menu;
+mod nav;
+mod surface;
+mod text;
 
-use gpui_kit::{AnyView, App, Div, Render, Window, div, prelude::*};
-use tweak_ui::{tokens, widgets::eyebrow};
+use gpui_kit::{AnyView, App, Context, Div, IntoElement, Render, Window, div, prelude::*};
+use tweak_ui::{
+    Text, tokens,
+    widgets::{eyebrow, text},
+};
 
 /// A page of the sidebar's tree. A `fill` story is a whole screen: it takes the canvas and its own heading.
 pub struct Story {
@@ -31,8 +38,20 @@ pub const IMPULSE: usize = 0;
 /// In the sidebar's order: a group's stories together.
 pub static STORIES: &[Story] = &[
     Story { group: "Screens", name: "Impulse", fill: true, make: crate::impulse::make },
+    story("Text", "Roles", text::make),
+    story("Surface", "Surfaces", surface::make),
     story("Button", "Button", button::make),
-    story("Form", "Checkbox", checkbox::make),
+    story("Form", "Checkbox", form::checkbox::make),
+    story("Form", "Radio group", form::radio::make),
+    story("Form", "Switch", form::switch::make),
+    story("Form", "Segmented", form::segmented::make),
+    story("Form", "Slider", form::slider::make),
+    story("Form", "Number input", form::number::make),
+    story("Form", "Input", form::input::make),
+    story("Form", "Swatch", form::swatch::make),
+    story("Menu", "Dropdown", menu::dropdown::make),
+    story("Menu", "List box", menu::list::make),
+    story("Nav", "Tabs", nav::tabs::make),
 ];
 
 /// A story's view from its state's constructor.
@@ -53,6 +72,23 @@ fn section(title: &'static str, cx: &App) -> Div {
 /// Samples side by side.
 fn row(cx: &App) -> Div {
     div().flex().flex_wrap().items_center().gap(tokens(cx).u(3.))
+}
+
+/// A control and its label beside it.
+fn labelled(control: impl IntoElement, label: &'static str, cx: &App) -> Div {
+    div().flex().items_center().gap(tokens(cx).u(2.5)).child(control).child(text(Text::Body, label, cx))
+}
+
+/// A control's callback that sets its story's state: `set` runs on the view, which repaints.
+fn setter<V: 'static, T>(cx: &Context<V>, set: impl Fn(&mut V, T) + 'static) -> impl Fn(T, &mut Window, &mut App) + 'static {
+    let this = cx.weak_entity();
+    move |value, _, cx| {
+        this.update(cx, |view, cx| {
+            set(view, value);
+            cx.notify();
+        })
+        .ok();
+    }
 }
 
 #[cfg(test)]
