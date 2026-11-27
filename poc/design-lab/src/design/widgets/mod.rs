@@ -1,5 +1,6 @@
 //! Primitives: every color and size they use comes from `tokens(cx)`.
 
+mod anchor;
 mod button;
 mod choice;
 mod control;
@@ -13,6 +14,7 @@ mod surface;
 mod tests;
 mod text;
 
+pub use anchor::{Anchor, Pressed, Target, anchor, target};
 pub use button::{Size, Variant, button, pressable};
 pub use choice::{segmented, swatch, switch};
 pub use control::{Dismiss, Press, bind_keys, control, navigable};

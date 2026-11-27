@@ -2,7 +2,10 @@
 
 mod part;
 mod stage;
+#[cfg(test)]
+pub(crate) mod testing;
 mod tokens;
+pub mod tour;
 pub mod widgets;
 
 use gpui_kit::{

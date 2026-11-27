@@ -1307,6 +1307,12 @@ pub struct Window {
     /// Impulse: focus moved by the keyboard; the next draw scrolls it into view (`revealing`).
     reveal_focus: bool,
     pub(crate) revealing: bool,
+    /// Impulse: no cached view is reused (`cache_views`).
+    pub(crate) uncached: bool,
+    /// Impulse: no `on_mouse_down_out` listener runs (`hold_outside`).
+    pub(crate) outside_held: bool,
+    /// Impulse: while `capture_focus` runs, the focus handles tracked in it.
+    focus_capture: Option<Vec<FocusHandle>>,
     touch_gestures: TouchGestureRecognizer,
     touch_prediction_enabled: bool,
     long_press_timer: Option<Task<()>>,
@@ -2432,6 +2438,9 @@ impl Window {
             frame_number: 0,
             reveal_focus: false,
             revealing: false,
+            uncached: false,
+            outside_held: false,
+            focus_capture: None,
             touch_gestures: TouchGestureRecognizer::new(
                 cx.platform
                     .gestures()
@@ -4163,22 +4172,21 @@ impl Window {
         // slices on the next frame. Moving the draws out and re-appending them
         // shifts the indices of nested draws, causing reused subtrees to graft
         // the wrong deferred draws and panic in the dispatch tree.
-        let mut round_start = 0;
-        let mut depth = 0;
+        //
+        // Impulse: in paint's order, the lowest priority first and a nested draw after its peers, not by rounds:
+        // the hitboxes stack as painted, a nested pop's under a later layer of a higher priority.
+        // A pending draw's nesting depth; `None` once prepainted.
+        let mut pending =
+            SmallVec::<[Option<usize>; 8]>::from_elem(Some(0), self.next_frame.deferred_draws.len());
         loop {
-            let round_end = self.next_frame.deferred_draws.len();
-            if round_start == round_end {
-                break;
-            }
+            let next = (0..pending.len())
+                .filter(|&ix| pending[ix].is_some())
+                .min_by_key(|&ix| self.next_frame.deferred_draws[ix].priority);
+            let Some(deferred_draw_ix) = next else { break };
+            let depth = pending[deferred_draw_ix].take().unwrap_or_default();
             // Limit maximum nesting depth to prevent infinite loops.
             assert!(depth < 10, "Exceeded maximum (10) deferred depth");
-            depth += 1;
-
-            // Sort this round by priority.
-            let mut traversal_order = (round_start..round_end).collect::<SmallVec<[usize; 8]>>();
-            traversal_order.sort_by_key(|ix| self.next_frame.deferred_draws[*ix].priority);
-
-            for deferred_draw_ix in traversal_order {
+            {
                 let (
                     element,
                     parent_node,
@@ -4238,9 +4246,9 @@ impl Window {
                     prepaint_start..prepaint_end;
             }
 
+            pending.resize(self.next_frame.deferred_draws.len(), Some(depth + 1));
             self.element_id_stack.clear();
             self.text_style_stack.clear();
-            round_start = round_end;
         }
         self.deferred_priority = None;
     }
@@ -4935,6 +4943,57 @@ impl Window {
         shadows: &[BoxShadow],
     ) {
         self.drop_shadows(bounds, corner_radii, shadows, true);
+    }
+
+    /// Impulse: `color` over the window but `hole`, a box of `corner_radii`, its edge fading over `feather`: a
+    /// spotlight. This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_spotlight(
+        &mut self,
+        hole: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        color: Hsla,
+        feather: Pixels,
+    ) {
+        self.invalidator.debug_assert_paint();
+        let scale_factor = self.scale_factor();
+        let window = Bounds::new(Point::default(), self.viewport_size());
+        self.next_frame.scene.insert_primitive(Shadow {
+            order: 0,
+            blur_radius: ScaledPixels(0.),
+            bounds: self.cover_bounds(window),
+            content_mask: self.snapped_content_mask(),
+            corner_radii: Corners::default(),
+            color: color.opacity(self.element_opacity()),
+            element_bounds: self.cover_bounds(hole),
+            element_corner_radii: corner_radii.scale(scale_factor),
+            inset: 0,
+            outside: (feather.scale(scale_factor).0.round() as u32).max(1),
+        });
+    }
+
+    /// Impulse: whether a cached view may replay its last frame; off, every view draws again in each frame.
+    pub fn cache_views(&mut self, cache: bool) {
+        if self.uncached == cache {
+            self.uncached = !cache;
+            self.refresh();
+        }
+    }
+
+    /// Impulse: a press reaches no `on_mouse_down_out` listener, as under a prompt: a layer that blocks the window
+    /// keeps the pops under it open.
+    pub fn hold_outside(&mut self, hold: bool) {
+        self.outside_held = hold;
+    }
+
+    /// Impulse: runs `f`, a prepaint, and the focus handles its elements tracked, in order.
+    pub fn capture_focus<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> (R, Vec<FocusHandle>) {
+        let outer = self.focus_capture.replace(Vec::new());
+        let result = f(self);
+        let captured = mem::replace(&mut self.focus_capture, outer).unwrap_or_default();
+        if let Some(outer) = &mut self.focus_capture {
+            outer.extend(captured.iter().cloned());
+        }
+        (result, captured)
     }
 
     /// Paints what was drawn under `bounds` so far, blurred and saturated within `corner_radii`: CSS
@@ -5793,6 +5852,9 @@ impl Window {
     /// This method should only be called as part of the prepaint phase of element drawing.
     pub fn set_focus_handle(&mut self, focus_handle: &FocusHandle, _: &App) {
         self.invalidator.debug_assert_prepaint();
+        if let Some(captured) = &mut self.focus_capture {
+            captured.push(focus_handle.clone());
+        }
         if focus_handle.is_focused(self) {
             self.next_frame.focus = Some(focus_handle.id);
         }
@@ -7543,6 +7605,13 @@ impl Window {
 
     #[cfg(not(target_family = "wasm"))]
     pub(crate) fn handle_a11y_action(&mut self, request: accesskit::ActionRequest, cx: &mut App) {
+        // Impulse: a Click focuses its element first, as a pointer press does.
+        if request.action == accesskit::Action::Click
+            && let Some(focus_id) = self.a11y.focus_ids.get(&request.target_node).copied()
+            && let Some(handle) = FocusHandle::for_id(focus_id, &cx.focus_handles)
+        {
+            self.focus(&handle, cx);
+        }
         // Take listeners out temporarily so the closures can borrow Window
         // mutably, then restore them afterward.
         if let Some(mut listeners) = self.a11y.action_listeners.remove(&request.target_node) {

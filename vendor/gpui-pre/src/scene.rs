@@ -620,7 +620,8 @@ pub struct Shadow {
     pub element_corner_radii: Corners<ScaledPixels>,
     /// 0 = drop shadow (rendered outside the element), 1 = inset shadow (rendered inside).
     pub inset: u32,
-    /// 1: a drop shadow left out of the element's own box, as CSS's; a renderer that does not read it draws it whole.
+    /// Above 0: a drop shadow left out of the element's own box, as CSS's, its edge fading over this many device
+    /// pixels (1: antialiased); a renderer that does not read it draws it whole.
     pub outside: u32,
 }
 

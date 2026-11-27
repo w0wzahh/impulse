@@ -7,9 +7,9 @@ use super::{ImpulseScreen, square};
 use crate::{
     design::{
         Radius, Text,
-        widgets::{Edge, Press, bar, frame, icon_button, keycap, text},
+        widgets::{Edge, Press, anchor, bar, frame, icon_button, keycap, text},
     },
-    lab::icons::Icon,
+    lab::{icons::Icon, tours},
 };
 
 impl ImpulseScreen {
@@ -61,7 +61,7 @@ impl ImpulseScreen {
                     .items_center()
                     .gap(t.u(3.5))
                     .child(tool("remote", "Remote panel", Icon::Phone, cx).gap(t.u(1.75)).child(square(6., c.accent.base, cx)))
-                    .child(account)
+                    .child(anchor(tours::anchor::TWEAKS, account))
                     .child(
                         div()
                             .h_full()

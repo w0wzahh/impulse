@@ -2,9 +2,11 @@
 //! all drawn with `design`.
 
 pub mod document;
+mod guide;
 pub mod icons;
 mod impulse;
 mod showcase;
+mod tours;
 mod tweaks;
 mod video;
 
@@ -12,11 +14,13 @@ use std::rc::Rc;
 
 use crate::design::{
     Part, Picked, Stage, Text, part, tokens,
+    tour::{TourEvent, Tours},
     widgets::{Dismiss, navigable, overlay, styled},
 };
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div, prelude::*,
 };
+use guide::LabGuide;
 use impulse::ImpulseScreen;
 
 actions!(lab, [ToggleTweaks]);
@@ -40,6 +44,10 @@ pub struct Lab {
     focus: FocusHandle,
     impulse: Entity<ImpulseScreen>,
     stage: Entity<Stage>,
+    /// Over everything, pops included.
+    tours: Entity<Tours>,
+    /// The tours done: the catalog marks them.
+    finished: Vec<&'static str>,
     /// The stage's cap, kept here: the tweaks part must not read the stage, which every frame redraws.
     max_fps: u32,
     /// The tweaks popup drawn apart: a video frame redraws the root, not it.
@@ -55,12 +63,24 @@ impl Lab {
         let toggle = Rc::new(move |_: &mut Window, cx: &mut App| drop(lab.update(cx, |lab, cx| lab.show_tweaks(!lab.tweaks, cx))));
         let impulse = cx.new(|cx| ImpulseScreen::new(toggle, window, cx));
         let stage = cx.new(|cx| Stage::new(video::player(), window, cx));
+        let guide = LabGuide(cx.weak_entity());
+        let tours = cx.new(|cx| Tours::new(guide, window, cx));
+        cx.subscribe(&tours, |lab, _, event: &TourEvent, cx| {
+            if let TourEvent::Finished(id) = *event {
+                lab.finished.push(id);
+                cx.notify();
+            }
+        })
+        .detach();
         cx.subscribe(&stage, |_, _, picked: &Picked, cx| document::suggest(cx, picked.clone())).detach();
         // Keys reach the lab's actions only through a focused element, so a control closed under focus hands it back.
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         cx.on_focus_lost(window, |lab, window, cx| lab.focus.focus(window, cx)).detach();
         let tweaks = std::env::var_os("LAB_TWEAKS").is_some();
+        if let Some(tour) = std::env::var("LAB_TOUR").ok().and_then(|id| tours::TOURS.into_iter().find(|tour| tour.id == id)) {
+            tours.update(cx, |tours, cx| tours.start(tour, cx));
+        }
         let tweaks_part = part(cx, |lab, _, cx| lab.tweaks_popup(cx).into_any_element());
         Self {
             screen: Screen::Impulse,
@@ -69,6 +89,8 @@ impl Lab {
             focus,
             impulse,
             stage,
+            tours,
+            finished: Vec::new(),
             max_fps: Stage::DEFAULT_MAX_FPS,
             tweaks_part,
             picked_row: 0,
@@ -110,6 +132,7 @@ impl Render for Lab {
             .child(self.stage.clone().cached(StyleRefinement::default().absolute().top_0().left_0().size_full()))
             .child(div().absolute().size_full().flex().child(screen))
             .when(self.tweaks, |root| root.child(overlay(self.tweaks_part.clone().cached(tweaks::place(cx)))))
+            .child(Tours::layer(&self.tours))
     }
 }
 

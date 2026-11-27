@@ -8,6 +8,7 @@ use gpui_kit::{
     Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, px,
 };
 
+use super::anchor;
 use crate::design::tokens;
 
 actions!(
@@ -49,9 +50,11 @@ pub trait Press: StatefulInteractiveElement + Sized {
     }
 
     /// `handler` for a click, Enter, Space and assistive tech, without a tab stop: a collection's item, whose
-    /// collection keeps its stops.
+    /// collection keeps its stops. A tour's target then tells its runner.
     fn on_activate(self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
-        let handler = Rc::new(handler);
+        let handler = Rc::new(move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
+            anchor::pressing(window, cx, |window, cx| handler(event, window, cx));
+        });
         let assisted = handler.clone();
         // Assistive tech's click, else a pointer press at the center, which misses a control scrolled out of sight.
         let click = ClickEvent::Keyboard(KeyboardClickEvent { button: KeyboardButton::Enter, bounds: Bounds::default() });

@@ -543,7 +543,7 @@ fragment float4 shadow_fragment(ShadowFragmentInput input [[stage_in]],
   }
 
   // The inset shadow is the complement of the (blurred) hole rect, clipped to the element; an `outside` one, as
-  // CSS's drop shadows, is clipped out of it. `saturate(0.5 + d)` gives a 1-pixel antialiased edge.
+  // CSS's drop shadows, is clipped out of it. `saturate(0.5 + d / edge)` fades over `edge` pixels: 1 is antialiased.
   if (shadow.inset != 0u || shadow.outside != 0u) {
     float element_distance = quad_sdf(input.position.xy, shadow.element_bounds,
                                       shadow.element_corner_radii);
@@ -551,7 +551,8 @@ fragment float4 shadow_fragment(ShadowFragmentInput input [[stage_in]],
       alpha = 1. - alpha;
       element_distance = -element_distance;
     }
-    alpha *= saturate(0.5 + element_distance);
+    float edge = max(float(shadow.outside), 1.);
+    alpha *= saturate(0.5 + element_distance / edge);
   }
 
   return input.color * float4(1., 1., 1., alpha);

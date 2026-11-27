@@ -22,13 +22,14 @@ Done in the PoC:
 - Fork, Metal: see GPUI fork.
 - Per-frame costs: the fork's and the kit's hot paths, cached parts of a view (see Measured).
 - Stage `image` and `video`, `accent: auto` (see Stage).
+- Tours: the kit's runner, anchors and data; the lab's three tours in its tweaks (see Tours).
 
 Next, in order:
 
 1. Component semantics: focus, focus ring, Tab, activation, roles and names, keys in a radio group, a slider, a
    list and a select, Escape, a focused element scrolled into view. Done for every control in the lab (see Keyboard).
 2. Motion: postponed; its prerequisite, cached parts, is done.
-3. Tours.
+3. Tours: done in the lab; a help screen, finished tours stored and the tip's motion come with Impulse.
 4. D3D11, with the video stage's frames from `crates/video`.
 5. The cut: `tweak-ui`.
 6. Impulse.
@@ -208,19 +209,55 @@ every frame: over video a translucent face blurs each of its frames (Measured). 
 
 ## Tours
 
-A tour is a view over the window that owns its input while it runs.
+Many tours, written as data: a help section of use cases ("hotkeys don't work") that the user runs in the app, and
+onboarding. A tour highlights a target (the window dimmed, a rounded feathered hole, a tip) and may wait for the user.
 
-- Anchors: a component opts in with `.anchor(id)` and publishes its visible bounds at prepaint. The region holding the
-  current target is not cached during the tour, so its bounds are this frame's; the spotlight and the tip are placed
-  after it. A target not published this frame, or clipped away, is missing: its step is skipped.
-- Spotlight: a box on the target's bounds, a few px larger, with an outer shadow `0 0 0 9999px` of the dim.
-  `Shadow::outside` cuts the hole in the box's shape, corners included. It becomes a feather width: 1 px is today's
-  crisp edge, a wider one a soft hole, as the theme says. D3D11 gets the same clip first (the same SDF in HLSL), so
-  both platforms cut the same rounded hole.
-- Input: the overlay blocks everything outside the hole; the tip has its own hitbox and keyboard scope (next, back,
-  escape). The target takes clicks; focus comes back to where it was when the tour ends.
-- Steps are data: anchor, text key, side. The tip is `anchored()` with `attach_tracked`, so it follows the target in
-  the same frame.
+```rust
+pub static STAGE_IMAGE: Tour = Tour {
+    id: "stage-image",
+    start: route::LIBRARY,
+    steps: &[
+        Step::press("open", anchor::TWEAKS).skip_if(fact::TWEAKS_OPEN),
+        Step::press("stage", anchor::STAGE).side(Side::Left),
+        Step::press("image", anchor::STAGE.item(option(Stage::Image))).side(Side::Left),
+        Step::press("file", anchor::MEDIA).side(Side::Left),
+        Step::wait("pick", signal::MEDIA),
+        Step::show("dim", anchor::DIM).side(Side::Left),
+    ],
+};
+```
+
+- Steps: `show` (read; Next or Enter), `press` (the user activates the target; the rest of the window is blocked),
+  `wait(signal)` (the user acts elsewhere and the app reports it; no dim, a banner with End tour). `.skip_if(fact)` skips
+  a step whose state is already there; `.at(route)` navigates first (onboarding shows; a step without it expects the
+  user there); `.side` places the tip. No branching: a variant is another tour. Every blocking step has Skip step.
+- Names: `Anchor` (with an optional item key: a row, an option), `Signal`, `Fact`, `Route` are kit newtypes; the app
+  declares consts, so a typo does not compile, and a tour stays data (plugins, updates without a release, later).
+- Kit: anchors, the data, the runner (dim, hole, tip, input and focus), `signal`, events `Finished`, `Exited`. App: the
+  consts, one bridge (`Guide`: `holds(fact)`, `go(route)`, the texts of steps and of the runner's buttons), signals
+  sent where the user's action lands (a chosen file, the same one too), the catalog, the help screen, finished tours stored. Texts by convention:
+  `tour-{id}-title`, `tour-{id}-{step}`, `tour-{id}-keywords`; a test checks every step has an English text.
+- Runner: one per window, mounted by the app's root over everything (`Tours::layer`, cached: no tour costs nothing). While a tour runs no view is reused (a fork flag
+  beside assistive tech's), so every drawn frame publishes its anchors.
+- Anchor: a wrapper around any element. At prepaint it publishes its bounds and the focus handles in it (a fork
+  hook; the keys enter at its tab stop, a list's current row), only when it is the current target, and asks once per step to be scrolled into view (`request_autoscroll`).
+  A missing target waits; after about 2 s the tip centers with Skip step and Exit; never a silent skip.
+- Geometry: the runner renders before its anchors prepaint, so it draws with the bounds of the frame before; an anchor
+  that moved asks for one more frame.
+- Press: the kit's activation (`Press::on_activate`, and a select opened by its keys) tells the runner after its
+  handler, if the focus was in the target before it (a pointer press and assistive tech's Click focus it; a pick moves
+  it on), so the step advances after the press did its work.
+- Spotlight: one primitive over the window, cut by the target's rounded box, its edge feathered (`Shadow::outside` as
+  the edge's width; Metal now, D3D11 with its backdrops), and an accent ring. Input: four occluding rects around the
+  target (not its margin, a neighbor's edge) on a press, one over all on a show; no `on_mouse_down_out` runs (`hold_outside`), so a pop under them stays
+  open. The tip is `anchored().attach`, its side preferred, flipped to fit; Next (Done), Back after a show, End tour;
+  Skip step on a press or a lost target.
+- Keys while a step blocks: focus on the target (press) or the tip (show); Tab cycles them; Escape exits; any other
+  key that moves the focus elsewhere (an arrow in a list) gives it back; the app's shortcuts are blocked; through a
+  keystroke interceptor, the runner not being on the target's dispatch path. A control outside the target and the
+  tip does nothing, as assistive tech reaches what the walls hide. A wait's End tour is a tab stop. The focus returns when the tour ends.
+- Help: tours by topic, search over the localized title and keywords, finished ones marked; a tour starts by
+  `go(start)`.
 
 ## Motion
 
@@ -245,14 +282,15 @@ Done, Metal: `backdrop-filter` (blur, saturate, a liquid edge), drop shadows out
 approximate across a ligature, a wrap or a reordered script. A focus ring over everything (`focus_outline`).
 Per frame: tab stops as a log, a truncated text's measure cached, `BoundsTree`
 as a splitting R-tree. Cached views: an entity read dirties its readers; only the last frame's ranges replay; none
-while assistive tech is active.
+while assistive tech is active. A tour's: `paint_spotlight` (a feathered `Shadow::outside`), `cache_views`,
+`capture_focus`, `hold_outside`; deferred draws prepaint in paint's order, so their hitboxes stack as painted.
 
 Next, by need:
 
 1. D3D11: backdrops and outer shadows.
 2. A gradient border.
 3. Shadows as `Arc<[BoxShadow]>`: a styled element clones a `Vec` per frame now.
-4. A feathered `Shadow::outside`, an inverted backdrop (spotlight blur), the previous frame as a texture (reveal).
+4. An inverted backdrop (spotlight blur), the previous frame as a texture (reveal).
 
 Each change stays small and is listed in `vendor/README.md`; a new release is copied over and the diff replayed.
 

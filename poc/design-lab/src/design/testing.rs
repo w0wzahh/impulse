@@ -1,0 +1,47 @@
+//! A headless app and window, and keys typed into it.
+
+use gpui_kit::{AnyWindowHandle, AppContext, FocusHandle, KeyUpEvent, Keystroke, PlatformInput, Render, TestAppContext};
+use tweak_theme::{Knobs, Overrides, resolve};
+
+use super::widgets::bind_keys;
+
+pub fn app() -> TestAppContext {
+    let cx = TestAppContext::single();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        bind_keys(cx);
+        super::set(cx, &resolve(&Knobs::default(), &Overrides::default(), None));
+    });
+    cx
+}
+
+/// A window with the view `make` makes, its root focused as an app's is: keys reach no action without a focus.
+pub fn window_of<V: Render>(cx: &mut TestAppContext, make: impl FnOnce(FocusHandle) -> V + 'static) -> AnyWindowHandle {
+    cx.add_window(|window, cx| {
+        let root = cx.focus_handle();
+        root.focus(window, cx);
+        make(root)
+    })
+    .into()
+}
+
+/// The effects settled, then a frame.
+pub fn draw(cx: &mut TestAppContext, window: AnyWindowHandle) {
+    cx.run_until_parked();
+    cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+}
+
+/// Each key down and up on the frame drawn, then a frame for it and one for the focus it moved after the frame.
+pub fn press(cx: &mut TestAppContext, window: AnyWindowHandle, keys: &'static str) {
+    draw(cx, window);
+    for key in keys.split(' ') {
+        let keystroke = Keystroke::parse(key).unwrap();
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_keystroke(keystroke.clone(), cx);
+            window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
+        })
+        .unwrap();
+        draw(cx, window);
+        draw(cx, window);
+    }
+}

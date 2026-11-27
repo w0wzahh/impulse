@@ -1,11 +1,12 @@
 use std::{cell::Cell, mem, rc::Rc};
 
 use gpui_kit::{
-    Anchor, App, Bounds, Div, FocusHandle, Pixels, Role as Aria, SharedString, Stateful, Window, anchored, base::ElementExt, div, point,
-    prelude::*, px,
+    Anchor as Corner, App, Bounds, Div, FocusHandle, Pixels, Role as Aria, SharedString, Stateful, Window, anchored, base::ElementExt, div,
+    point, prelude::*, px,
 };
 
 use super::{
+    anchor::{Anchor, anchor_if, pressing},
     control::{Dismiss, FocusNext, FocusPrev, Press, control},
     list::{ListBox, id_of},
     row::list_row,
@@ -37,6 +38,7 @@ pub struct Dropdown {
     open: bool,
     disabled: bool,
     width: Pixels,
+    anchor: Option<Anchor>,
     on_event: OnEvent,
 }
 
@@ -50,7 +52,8 @@ impl Dropdown {
     ) -> Self {
         let options: Vec<SharedString> = options.into_iter().map(Into::into).collect();
         let trigger = trigger(options.get(current).cloned().unwrap_or_default());
-        Self { trigger, name: name.into(), options, current, open: false, disabled: false, width: px(0.), on_event: Rc::new(on_event) }
+        let on_event = Rc::new(on_event);
+        Self { trigger, name: name.into(), options, current, open: false, disabled: false, width: px(0.), anchor: None, on_event }
     }
 
     /// Shows the list; its owner keeps whether it is shown.
@@ -70,6 +73,12 @@ impl Dropdown {
         self.disabled = disabled;
         self
     }
+
+    /// A tour's target: the trigger as `anchor`, an option as `anchor.item(at)`.
+    pub fn anchor(mut self, anchor: Anchor) -> Self {
+        self.anchor = Some(anchor);
+        self
+    }
 }
 
 /// Kept under the trigger's id: its focus, and whether the list was open last frame.
@@ -80,7 +89,13 @@ struct Held {
 
 impl RenderOnce for Dropdown {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { trigger, name, options, current, open, disabled, width, on_event } = self;
+        anchor_if(self.anchor, self.face(window, cx))
+    }
+}
+
+impl Dropdown {
+    fn face(self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+        let Self { trigger, name, options, current, open, disabled, width, anchor, on_event } = self;
         let value = options.get(current).cloned().unwrap_or_default();
         let mut trigger = control(trigger, Aria::ComboBox, name.clone(), cx).aria_value(value);
         if disabled {
@@ -99,7 +114,7 @@ impl RenderOnce for Dropdown {
             let opens = on_event.clone();
             return trigger.on_key_down(move |event, window, cx| {
                 if matches!(event.keystroke.key.as_str(), "down" | "up") {
-                    opens(MenuEvent::Open(true), window, cx);
+                    pressing(window, cx, |window, cx| opens(MenuEvent::Open(true), window, cx));
                     cx.stop_propagation();
                 }
             });
@@ -116,8 +131,8 @@ impl RenderOnce for Dropdown {
         let t = tokens(cx);
         let under = Rc::new(Cell::new(Bounds::default()));
         let fitted = anchored()
-            .attach_tracked(under.clone(), Anchor::BottomRight)
-            .anchor(Anchor::TopRight)
+            .attach_tracked(under.clone(), Corner::BottomRight)
+            .anchor(Corner::TopRight)
             .offset(point(px(1.), px(4.)))
             .snap_to_window_with_margin(px(8.));
         let rows = options.into_iter().enumerate().map(|(at, option)| {
@@ -134,7 +149,7 @@ impl RenderOnce for Dropdown {
                 .child(text(Text::Tag, option, cx).truncate())
         });
         let list = pop(cx).id("menu").occlude().min_w(width).max_h(px(300.)).overflow_y_scroll().p(t.u(1.)).flex().flex_col();
-        let list = ListBox::new(list, name, Some(current)).rows(rows).in_pop(!was_open);
+        let list = ListBox::new(list, name, Some(current)).rows(rows).in_pop(!was_open).anchor(anchor);
         // The focus back on the trigger, then `then` from there.
         let close = |then: fn(&mut Window, &mut App)| {
             let (focus, close) = (focus.clone(), on_event.clone());

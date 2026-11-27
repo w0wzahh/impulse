@@ -1,6 +1,9 @@
 use gpui_kit::{AnyElement, App, Div, ElementId, Role as Aria, SharedString, Stateful, Window, prelude::*};
 
-use super::roving;
+use super::{
+    anchor::{Anchor, anchor_if},
+    roving,
+};
 
 /// Rows to pick from in `list`, the caller's box: one tab stop, at the row focused, else the current, else the first;
 /// the arrows, Home and End move the focus, Enter and Space activate. A row is `control(.., ListBoxOption, ..)` with
@@ -13,6 +16,7 @@ pub struct ListBox {
     entries: Vec<Entry>,
     /// In a pop: whether the current row takes the focus.
     pop: Option<bool>,
+    anchor: Option<Anchor>,
 }
 
 #[expect(clippy::large_enum_variant, reason = "mostly rows: a box would allocate each for nothing")]
@@ -23,7 +27,7 @@ enum Entry {
 
 impl ListBox {
     pub fn new(list: Stateful<Div>, name: impl Into<SharedString>, current: Option<usize>) -> Self {
-        Self { list, name: name.into(), current, entries: Vec::new(), pop: None }
+        Self { list, name: name.into(), current, entries: Vec::new(), pop: None, anchor: None }
     }
 
     pub fn rows(mut self, rows: impl IntoIterator<Item = Stateful<Div>>) -> Self {
@@ -37,6 +41,12 @@ impl ListBox {
         self.pop = Some(focus);
         self
     }
+
+    /// Each row a tour's target as `anchor.item(at)`, `at` its place among the rows.
+    pub fn anchor(mut self, anchor: Option<Anchor>) -> Self {
+        self.anchor = anchor;
+        self
+    }
 }
 
 impl ParentElement for ListBox {
@@ -47,7 +57,7 @@ impl ParentElement for ListBox {
 
 impl RenderOnce for ListBox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { mut list, name, current, mut entries, pop } = self;
+        let Self { mut list, name, current, mut entries, pop, anchor } = self;
         let rows = entries.iter_mut().filter_map(|entry| match entry {
             Entry::Row(row) => Some(id_of(row)),
             Entry::Other(_) => None,
@@ -61,7 +71,7 @@ impl RenderOnce for ListBox {
         let children = entries.into_iter().map(|entry| match entry {
             Entry::Row(row) => {
                 let (at, handle) = stops.next().expect("a stop per row");
-                row.track_focus(handle).aria_selected(Some(at) == current).into_any_element()
+                anchor_if(anchor.map(|anchor| anchor.item(at)), row.track_focus(handle).aria_selected(Some(at) == current))
             }
             Entry::Other(other) => other,
         });

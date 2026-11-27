@@ -3,51 +3,12 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui_kit::{
-    AnyWindowHandle, AppContext, Context, FocusHandle, IntoElement, KeyUpEvent, Keystroke, MouseButton, MouseDownEvent, PlatformInput,
-    Render, Role as Aria, ScrollHandle, TestAppContext, Window, div, point, prelude::*, px,
+    AppContext, Context, FocusHandle, IntoElement, MouseButton, MouseDownEvent, PlatformInput, Render, Role as Aria, ScrollHandle,
+    TestAppContext, Window, div, point, prelude::*, px,
 };
-use tweak_theme::{Knobs, Overrides, resolve};
 
-use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, bind_keys, control, navigable};
-
-fn app() -> TestAppContext {
-    let cx = TestAppContext::single();
-    cx.update(|cx| {
-        gpui_kit::init(cx);
-        bind_keys(cx);
-        crate::design::set(cx, &resolve(&Knobs::default(), &Overrides::default(), None));
-    });
-    cx
-}
-
-/// A window with the view `make` makes, its root focused as an app's is: keys reach no action without a focus.
-fn window_of<V: Render>(cx: &mut TestAppContext, make: impl FnOnce(FocusHandle) -> V + 'static) -> AnyWindowHandle {
-    cx.add_window(|window, cx| {
-        let root = cx.focus_handle();
-        root.focus(window, cx);
-        make(root)
-    })
-    .into()
-}
-
-/// Each key down and up on the frame drawn, then a frame for it and one for the focus it moved after the frame.
-fn press(cx: &mut TestAppContext, window: AnyWindowHandle, keys: &'static str) {
-    let draw = |cx: &mut TestAppContext| {
-        cx.run_until_parked();
-        cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).unwrap();
-    };
-    draw(cx);
-    for key in keys.split(' ') {
-        let keystroke = Keystroke::parse(key).unwrap();
-        cx.update_window(window, |_, window, cx| {
-            window.dispatch_keystroke(keystroke.clone(), cx);
-            window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
-        })
-        .unwrap();
-        draw(cx);
-        draw(cx);
-    }
-}
+use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, control, navigable};
+use crate::design::testing::{app, press, window_of};
 
 /// Five 40px rows in a 100px list, in order or reversed, and a stop after it.
 struct Rows {

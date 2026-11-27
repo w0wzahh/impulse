@@ -13,9 +13,9 @@ use super::{
 use crate::{
     design::{
         Radius, Role, Text, tokens,
-        widgets::{Press, Size, Variant, pressable, text},
+        widgets::{Press, Size, Variant, anchor, pressable, text},
     },
-    lab::icons::Icon,
+    lab::{icons::Icon, tours},
 };
 
 impl ImpulseScreen {
@@ -77,7 +77,8 @@ impl ImpulseScreen {
             )),
             (false, true) => None,
             (false, false) => Some(
-                div().child(
+                div().child(anchor(
+                    tours::anchor::LAUNCH,
                     pressable("launch", "Launch and attach", Variant::Solid, Role::Accent, Size::Lg, cx)
                         .pl(t.u(4.))
                         .pr(t.u(2.5))
@@ -93,7 +94,7 @@ impl ImpulseScreen {
                                 .border_1()
                                 .border_color(c.accent.fg.opacity(0.45)),
                         ),
-                ),
+                )),
             ),
         };
         div()

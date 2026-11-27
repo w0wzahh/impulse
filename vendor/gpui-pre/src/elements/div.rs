@@ -268,6 +268,7 @@ impl Interactivity {
             .push(Box::new(move |event, phase, hitbox, window, cx| {
                 if phase == DispatchPhase::Capture
                     && !window.has_active_prompt()
+                    && !window.outside_held
                     && !hitbox.contains(&window.mouse_position())
                 {
                     (listener)(event, window, cx)

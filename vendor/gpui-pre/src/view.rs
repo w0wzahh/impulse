@@ -564,6 +564,7 @@ fn prepaint_view(
                     && element_state.frame + 1 == window.frame_number
                     // Impulse: assistive tech's nodes come from prepaint, which a reuse skips.
                     && !window.is_a11y_active()
+                    && !window.uncached
                 {
                     let prepaint_start = window.prepaint_index();
                     window.reuse_prepaint(element_state.prepaint_range.clone());

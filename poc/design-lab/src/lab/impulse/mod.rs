@@ -25,7 +25,8 @@ use gpui_kit::{
     px,
 };
 
-use crate::design::{Part, Radius, part, tokens};
+use super::tours;
+use crate::design::{Part, Radius, part, tokens, widgets::anchor};
 use data::{CHEATS, GAMES, Kind, PINNED};
 
 /// Opens or closes the lab's tweaks: the title bar's gear.
@@ -133,7 +134,7 @@ impl ImpulseScreen {
     }
 
     /// The open game is the run's.
-    fn running(&self) -> bool {
+    pub(super) fn running(&self) -> bool {
         self.live.is_some_and(|(game, _)| game == self.open)
     }
 
@@ -219,7 +220,15 @@ impl ImpulseScreen {
         let t = tokens(cx);
         let gap = t.u(4.);
         let row = div().flex().items_stretch().gap(gap).child(self.map_panel(cx).flex_1().min_w_0()).child(self.session_panel(cx));
-        let body = div().flex().flex_col().gap(t.u(5.)).px(t.u(6.)).pt(t.u(5.)).pb(t.u(7.)).child(row).child(self.cheats(cx));
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap(t.u(5.))
+            .px(t.u(6.))
+            .pt(t.u(5.))
+            .pb(t.u(7.))
+            .child(row)
+            .child(anchor(tours::anchor::MODS, self.cheats(cx)));
         div().id("pane").size_full().flex().flex_col().overflow_y_scroll().child(self.hero(cx)).child(body)
     }
 }

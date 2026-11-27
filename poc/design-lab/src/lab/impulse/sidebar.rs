@@ -10,9 +10,9 @@ use super::{
 use crate::{
     design::{
         Text, tokens,
-        widgets::{Edge, ListBox, Press, bar, control, frame, input, list_row, text},
+        widgets::{Edge, ListBox, Press, anchor, bar, control, frame, input, list_row, text},
     },
-    lab::icons::Icon,
+    lab::{icons::Icon, tours},
 };
 
 pub(super) const WIDTH: f32 = 248.;
@@ -89,7 +89,7 @@ impl ImpulseScreen {
                     .child(text(Text::Field, "/", cx).font_weight(FontWeight::BOLD).text_color(c.accent.ink))
                     .child(div().flex_1().min_w_0().child(input(&self.library_filter, Text::Field, cx))),
             )
-            .child(games)
+            .child(anchor(tours::anchor::GAMES, games))
             .child(
                 div()
                     .id("add")
