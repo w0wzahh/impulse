@@ -8,6 +8,7 @@ use crate::stories::{page, section, view};
 struct Areas {
     empty: Entity<TextareaState>,
     filled: Entity<TextareaState>,
+    boxed: Entity<TextareaState>,
 }
 
 pub fn make(window: &mut Window, cx: &mut App) -> AnyView {
@@ -15,6 +16,7 @@ pub fn make(window: &mut Window, cx: &mut App) -> AnyView {
         empty: cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8).placeholder("Say what happened")),
         filled: cx
             .new(|cx| TextareaState::new(window, cx).auto_grow(3, 8).default_value("It grows with its text,\nfrom three rows to eight.")),
+        boxed: cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8).placeholder("Notes")),
     })
 }
 
@@ -29,7 +31,7 @@ impl Render for Areas {
             .child(section("EMPTY", cx).child(wide(textarea(&self.empty, "Report", cx))))
             .child(section("FILLED", cx).child(wide(textarea(&self.filled, "Notes", cx))))
             .child(section("IN A FIELD", cx).child(wide(field("Notes").hint("Markdown is not read").child(textarea(
-                &self.filled,
+                &self.boxed,
                 "Notes",
                 cx,
             )))))

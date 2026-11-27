@@ -17,8 +17,8 @@ pub fn make(window: &mut Window, cx: &mut App) -> AnyView {
 impl Render for Fields {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         page(cx)
-            .child(section("EMPTY", cx).child(text_box(&self.empty, false, cx)))
-            .child(section("FILLED", cx).child(text_box(&self.filled, false, cx)))
-            .child(section("DISABLED", cx).child(text_box(&self.filled, true, cx)))
+            .child(section("EMPTY", cx).child(text_box(&self.empty, "Filter", false, cx)))
+            .child(section("FILLED", cx).child(text_box(&self.filled, "Game", false, cx)))
+            .child(section("DISABLED", cx).child(text_box(&self.filled, "Game", true, cx)))
     }
 }

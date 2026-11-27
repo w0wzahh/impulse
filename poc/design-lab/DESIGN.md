@@ -445,6 +445,10 @@ Deferred on purpose: none changes how a control is written.
   focus does.
 - Text fields (`input`, `textarea`, `number_input`) show a caret and no focus mark on their frame.
 - `progress` has no indeterminate bar, and `collapsible` no transition: both wait for Motion.
+- Static text has no accessibility node (GPUI registers a node with an id and a role): a field's error and a callout's
+  text are not read apart from their controls. A text role with a label role and an id is the fix, kit-wide.
+- A select's and a folding header's `aria_expanded` is read, but assistive tech's Expand and Collapse do nothing: `control`
+  routes only Click.
 - `number_input`'s step buttons are named in English ("Decrease", "Increase") for assistive tech; a localized app needs
   the kit to take the names.
 - Cache limits found in review, upstream's own; fix when a screen needs one:

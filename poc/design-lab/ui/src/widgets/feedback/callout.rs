@@ -4,12 +4,10 @@ use gpui_kit::{App, ElementId, IntoElement, ParentElement, RenderOnce, SharedStr
 
 use crate::{
     Radius, Role, Text, tokens,
-    widgets::{collapsible, icon, text},
+    widgets::{collapsible, collapsible::OnToggle, icon, text},
 };
 
 const GLYPH: f32 = 16.;
-
-type OnToggle = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 /// A note that stays on the page, in a tone: a title and, under it, what it says. It can fold: the whole title is then
 /// a button, and the caller keeps whether it is open.
@@ -58,7 +56,7 @@ impl RenderOnce for Callout {
             .child(text(Text::Name, title.clone(), cx).text_color(tone.ink));
         let mut body = collapsible(header);
         if let Some((id, open, on_toggle)) = fold {
-            body = body.fold(id, title, open, move |open, window, cx| on_toggle(open, window, cx));
+            body = body.fold_with(id, title, open, on_toggle);
         }
         let note = description.map(|description| {
             let indent = if glyph.is_some() { px(GLYPH) + t.u(2.5) } else { px(0.) };

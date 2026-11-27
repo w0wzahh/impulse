@@ -13,7 +13,7 @@ use crate::{
 
 const GLYPH: f32 = 14.;
 
-type OnToggle = Rc<dyn Fn(bool, &mut Window, &mut App)>;
+pub(crate) type OnToggle = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 struct Fold {
     id: ElementId,
@@ -39,13 +39,18 @@ pub fn collapsible(header: impl IntoElement) -> Collapsible {
 impl Collapsible {
     /// Makes the header a button named `name`, which sends the state it asks for.
     pub fn fold(
-        mut self,
+        self,
         id: impl Into<ElementId>,
         name: impl Into<SharedString>,
         open: bool,
         on_toggle: impl Fn(bool, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.fold = Some(Fold { id: id.into(), name: name.into(), open, on_toggle: Rc::new(on_toggle) });
+        self.fold_with(id, name, open, Rc::new(on_toggle))
+    }
+
+    /// `fold` for a callback already boxed.
+    pub(crate) fn fold_with(mut self, id: impl Into<ElementId>, name: impl Into<SharedString>, open: bool, on_toggle: OnToggle) -> Self {
+        self.fold = Some(Fold { id: id.into(), name: name.into(), open, on_toggle });
         self
     }
 

@@ -118,7 +118,7 @@ impl Dropdown {
             .on_activate(move |_, window, cx| toggle(MenuEvent::Open(!open), window, cx));
         if !open {
             let opens = on_event.clone();
-            return trigger.on_prepaint(move |bounds, _, cx| remember_width(&remember, bounds, cx)).on_key_down(
+            return trigger.on_prepaint(move |bounds, window, cx| remember_width(&remember, bounds, window, cx)).on_key_down(
                 move |event, window, cx| {
                     if matches!(event.keystroke.key.as_str(), "down" | "up") {
                         pressing(window, cx, |window, cx| opens(MenuEvent::Open(true), window, cx));
@@ -179,7 +179,7 @@ impl Dropdown {
             (close(|_, _| {}), close(|window, cx| window.focus_next(cx)), close(|window, cx| window.focus_prev(cx)));
         let prepaint = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
             under.set(bounds);
-            remember_width(&remember, bounds, cx);
+            remember_width(&remember, bounds, window, cx);
             // A list left over a trigger scrolled away would still take clicks.
             if !window.content_mask().bounds.intersects(&bounds) {
                 let hidden = hidden.clone();
@@ -198,12 +198,12 @@ impl Dropdown {
     }
 }
 
-/// The trigger's width for the list; a change repaints the view, so the list has it a frame on.
-fn remember_width(held: &Entity<Held>, bounds: Bounds<Pixels>, cx: &mut App) {
-    held.update(cx, |held, cx| {
-        if held.width != bounds.size.width {
-            held.width = bounds.size.width;
-            cx.notify();
-        }
-    });
+/// The trigger's width for the list; a change repaints the view once this frame is drawn, which a notify in prepaint
+/// would not do.
+fn remember_width(held: &Entity<Held>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    let changed = held.update(cx, |held, _| mem::replace(&mut held.width, bounds.size.width) != bounds.size.width);
+    if changed {
+        let held = held.clone();
+        window.defer(cx, move |_, cx| held.update(cx, |_, cx| cx.notify()));
+    }
 }

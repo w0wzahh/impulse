@@ -39,8 +39,7 @@ pub fn button(
 /// a group of them to pick from is `segmented`.
 pub fn toggle(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, size: Size, cx: &App) -> Stateful<Div> {
     let (variant, role) = if on { (Variant::Soft, Role::Accent) } else { (Variant::Outline, Role::Neutral) };
-    let name = name.into();
-    pressable(id, name.clone(), variant, role, size, cx).aria_toggled(if on { Toggled::True } else { Toggled::False }).child(name)
+    button(id, name, variant, role, size, cx).aria_toggled(if on { Toggled::True } else { Toggled::False })
 }
 
 /// A button's face and caption style with no content: the caller adds icons, text and `on_press`.

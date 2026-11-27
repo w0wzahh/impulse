@@ -1,4 +1,6 @@
-use gpui_kit::{AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, px};
+use gpui_kit::{
+    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Role as Aria, SharedString, Styled, Window, prelude::*, px,
+};
 
 use crate::{
     Text, tokens,
@@ -10,7 +12,15 @@ struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
-        pop(cx).px(t.u(2.5)).py(t.u(1.5)).max_w(px(240.)).text_color(t.color.text_1).child(text(Text::Tag, self.0.clone(), cx))
+        pop(cx)
+            .id("tip")
+            .role(Aria::Tooltip)
+            .aria_label(self.0.clone())
+            .px(t.u(2.5))
+            .py(t.u(1.5))
+            .max_w(px(240.))
+            .text_color(t.color.text_1)
+            .child(text(Text::Tag, self.0.clone(), cx))
     }
 }
 

@@ -80,15 +80,15 @@ fn row(cx: &App) -> Div {
     div().flex().flex_wrap().items_center().gap(tokens(cx).u(3.))
 }
 
-/// A one-line text field in its frame, 280 px wide.
-fn text_box(state: &Entity<InputState>, disabled: bool, cx: &App) -> Div {
+/// A one-line text field named `name` in its frame, 280 px wide.
+fn text_box(state: &Entity<InputState>, name: &'static str, disabled: bool, cx: &App) -> Div {
     frame(cx)
         .w(px(280.))
         .h(px(32.))
         .px(tokens(cx).u(3.))
         .flex()
         .items_center()
-        .child(div().flex_1().child(input(state, Text::Field, cx).disabled(disabled)))
+        .child(div().flex_1().child(input(state, Text::Field, cx).aria_label(name).disabled(disabled)))
 }
 
 /// A control and its label beside it.

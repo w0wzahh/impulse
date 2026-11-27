@@ -1,7 +1,7 @@
 use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*, px};
 use tweak_ui::{Role, widgets::callout};
 
-use crate::stories::{page, section, view};
+use crate::stories::{page, section, setter, view};
 
 const ROLES: [Role; 6] = [Role::Accent, Role::Neutral, Role::Success, Role::Warning, Role::Danger, Role::Info];
 const TEXT: &str = "The trainer may not match it yet. Launch anyway or wait for an update.";
@@ -23,16 +23,11 @@ impl Render for Callouts {
                     .child(wide(callout(Role::Warning, "A newer build is out").description(TEXT).glyph("icons/circle-alert.svg"))),
             )
             .child(section("COLLAPSIBLE", cx).children(self.0.iter().enumerate().map(|(at, &open)| {
-                let note = callout(Role::Neutral, format!("Details {}", at + 1)).description(TEXT).collapsible(("fold", at), open, {
-                    let this = cx.weak_entity();
-                    move |open, _, cx| {
-                        this.update(cx, |this, cx| {
-                            this.0[at] = open;
-                            cx.notify();
-                        })
-                        .ok();
-                    }
-                });
+                let note = callout(Role::Neutral, format!("Details {}", at + 1)).description(TEXT).collapsible(
+                    ("fold", at),
+                    open,
+                    setter(cx, move |this: &mut Self, open| this.0[at] = open),
+                );
                 wide(note)
             })))
     }
