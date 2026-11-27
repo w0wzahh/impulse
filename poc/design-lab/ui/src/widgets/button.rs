@@ -78,6 +78,13 @@ pub fn pressable(
     control(face, Aria::Button, name, cx)
 }
 
+/// The glyphs a kit control draws itself, from the app's assets: gpui-kit's stock set has them, an app's own file at
+/// the path wins.
+pub(super) mod glyph {
+    pub const CHECK: &str = "icons/check.svg";
+    pub const MINUS: &str = "icons/minus.svg";
+}
+
 /// An svg at `path` in the app's assets, in `color`: an icon takes no color from its parent.
 pub fn icon(path: &'static str, size: f32, color: impl Into<Hsla>) -> Svg {
     svg().path(path).size(px(size)).flex_none().text_color(color)
