@@ -1,15 +1,15 @@
 use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*};
 use tweak_ui::{
     Role,
-    widgets::{Size, Variant, badge, button, keycap},
+    widgets::{Press, Size, Variant, badge, button, keycap, toggle},
 };
 
 use super::{page, row, section, view};
 
-struct Buttons;
+struct Buttons([bool; 3]);
 
 pub fn make(_: &mut Window, cx: &mut App) -> AnyView {
-    view(cx, |_| Buttons)
+    view(cx, |_| Buttons([true, false, false]))
 }
 
 impl Render for Buttons {
@@ -29,6 +29,14 @@ impl Render for Buttons {
             .child(section("SIZES", cx).child(row(cx).children(
                 sizes.iter().enumerate().map(|(at, &(size, name))| button(("size", at), name, Variant::Solid, Role::Accent, size, cx)),
             )))
+            .child(section("TOGGLES", cx).child(row(cx).children(["Bold", "Italic", "Underline"].iter().enumerate().map(
+                |(at, &label)| {
+                    toggle(("toggle", at), label, self.0[at], Size::Md, cx).on_press(cx.listener(move |this, _, _, cx| {
+                        this.0[at] = !this.0[at];
+                        cx.notify();
+                    }))
+                },
+            ))))
             .child(
                 section("BADGES", cx).child(
                     row(cx).children(

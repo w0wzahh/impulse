@@ -177,9 +177,15 @@ visible. Glyphs are the app's assets: a kit widget takes an svg path or a made `
 (a checkbox's check and minus, a number field's minus and plus): the stock set's path is the default and a prop
 (`.glyphs(..)`) overrides it, so no app edits the kit for an icon.
 
-Widgets are grouped by kind, `widgets/{form,menu,nav}/`, and used flat (`widgets::checkbox`). Form: `switch`,
+Widgets are grouped by kind, `widgets/{form,menu,nav,feedback}/`, and used flat (`widgets::checkbox`). Form: `switch`,
 `checkbox` (a builder; `Check::Mixed` for a select-all), `radio_group` and `segmented` (radio groups), `Slider`, `input`,
-`number_input`. Nav: `tabs` (the strip; the caller draws the panel by the current index). The radio-like trio shares
+`textarea`, `number_input`, `Field` (a caption, a hint or an error around a control: it only draws, the control keeps
+its name and focus). Nav: `tabs` (the strip; the caller draws the panel by the current index). Feedback: `progress`
+(determinate) and `callout` (a tone, a title and a text; it can fold). Flat: `toggle` (a button on or off), `collapsible`
+(a header over a body, folded by the caller's `open`: a header that is a button with a chevron, or a plain one; the
+callout is built on it), `tip` (a tooltip view for GPUI's `.tooltip(..)`, in a pop's material). A select's list is as
+wide as its trigger, left-aligned under it, unless `.width` says; the trigger's width is the last frame's, and a change
+repaints the view. The radio-like trio shares
 its keys (`roving::pick_keys`) and keys an item's focus by its label, so a reorder keeps it. A text or number field's
 `InputState` is its view's, as the model says; `number_input` is `gpui-base`'s stepper in the kit's look, its step,
 range and mask the state's.
@@ -437,6 +443,8 @@ Deferred on purpose: none changes how a control is written.
   - Shadows as `Arc<[BoxShadow]>` (GPUI fork, Next).
 - A select's list past its 300 px, opened by the pointer, does not scroll to its current option; the keyboard's
   focus does.
+- Text fields (`input`, `textarea`, `number_input`) show a caret and no focus mark on their frame.
+- `progress` has no indeterminate bar, and `collapsible` no transition: both wait for Motion.
 - `number_input`'s step buttons are named in English ("Decrease", "Increase") for assistive tech; a localized app needs
   the kit to take the names.
 - Cache limits found in review, upstream's own; fix when a screen needs one:

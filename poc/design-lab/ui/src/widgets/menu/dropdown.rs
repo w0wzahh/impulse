@@ -1,8 +1,8 @@
 use std::{cell::Cell, mem, rc::Rc};
 
 use gpui_kit::{
-    Anchor as Corner, App, Bounds, Div, FocusHandle, Pixels, Role as Aria, SharedString, Stateful, Window, anchored, base::ElementExt, div,
-    point, prelude::*, px,
+    Anchor as Corner, App, Bounds, Div, Entity, FocusHandle, Pixels, Role as Aria, SharedString, Stateful, Window, anchored,
+    base::ElementExt, div, point, prelude::*, px,
 };
 
 use crate::widgets::{
@@ -24,8 +24,8 @@ pub enum MenuEvent {
 
 type OnEvent = Rc<dyn Fn(MenuEvent, &mut Window, &mut App)>;
 
-/// A select named `name` on the face `trigger` makes of the current option's label; it opens `options` under its right
-/// edge while `open`: a press on it or Down and Up open it, a press outside it and the list closes, and so does
+/// A select named `name` on the face `trigger` makes of the current option's label; it opens `options` under it, as wide
+/// as the trigger, while `open`: a press on it or Down and Up open it, a press outside it and the list closes, and so does
 /// scrolling it out of sight. The open list has the focus: Escape closes it, Tab closes it and moves on; a pick or
 /// Escape gives the focus back to the trigger.
 #[derive(IntoElement)]
@@ -36,7 +36,7 @@ pub struct Dropdown {
     current: usize,
     open: bool,
     disabled: bool,
-    width: Pixels,
+    width: Option<Pixels>,
     anchor: Option<Anchor>,
     on_event: OnEvent,
 }
@@ -52,7 +52,7 @@ impl Dropdown {
         let options: Vec<SharedString> = options.into_iter().map(Into::into).collect();
         let trigger = trigger(options.get(current).cloned().unwrap_or_default());
         let on_event = Rc::new(on_event);
-        Self { trigger, name: name.into(), options, current, open: false, disabled: false, width: px(0.), anchor: None, on_event }
+        Self { trigger, name: name.into(), options, current, open: false, disabled: false, width: None, anchor: None, on_event }
     }
 
     /// Shows the list; its owner keeps whether it is shown.
@@ -61,9 +61,9 @@ impl Dropdown {
         self
     }
 
-    /// The list's least width.
+    /// The list's least width, in place of the trigger's.
     pub fn width(mut self, width: Pixels) -> Self {
-        self.width = width;
+        self.width = Some(width);
         self
     }
 
@@ -80,10 +80,11 @@ impl Dropdown {
     }
 }
 
-/// Kept under the trigger's id: its focus, and whether the list was open last frame.
+/// Kept under the trigger's id: its focus, whether the list was open last frame, and the trigger's width then.
 struct Held {
     trigger: FocusHandle,
     open: bool,
+    width: Pixels,
 }
 
 impl RenderOnce for Dropdown {
@@ -100,8 +101,14 @@ impl Dropdown {
         if disabled {
             return trigger;
         }
-        let held = window.use_keyed_state(id_of(&mut trigger), cx, |_, cx| Held { trigger: cx.focus_handle().tab_stop(true), open: false });
+        let held = window.use_keyed_state(id_of(&mut trigger), cx, |_, cx| Held {
+            trigger: cx.focus_handle().tab_stop(true),
+            open: false,
+            width: px(0.),
+        });
         let (focus, was_open) = held.update(cx, |held, _| (held.trigger.clone(), mem::replace(&mut held.open, open)));
+        let trigger_width = held.read(cx).width;
+        let remember = held.clone();
         let toggle = on_event.clone();
         // Its tab stop is its handle's.
         let trigger = trigger
@@ -111,12 +118,14 @@ impl Dropdown {
             .on_activate(move |_, window, cx| toggle(MenuEvent::Open(!open), window, cx));
         if !open {
             let opens = on_event.clone();
-            return trigger.on_key_down(move |event, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "down" | "up") {
-                    pressing(window, cx, |window, cx| opens(MenuEvent::Open(true), window, cx));
-                    cx.stop_propagation();
-                }
-            });
+            return trigger.on_prepaint(move |bounds, _, cx| remember_width(&remember, bounds, cx)).on_key_down(
+                move |event, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "down" | "up") {
+                        pressing(window, cx, |window, cx| opens(MenuEvent::Open(true), window, cx));
+                        cx.stop_propagation();
+                    }
+                },
+            );
         }
         let (outside, hidden) = (on_event.clone(), on_event.clone());
         // The list's bounds of the last frame: a press on an option is not outside, so its click can land.
@@ -130,9 +139,9 @@ impl Dropdown {
         let t = tokens(cx);
         let under = Rc::new(Cell::new(Bounds::default()));
         let fitted = anchored()
-            .attach_tracked(under.clone(), Corner::BottomRight)
-            .anchor(Corner::TopRight)
-            .offset(point(px(1.), px(4.)))
+            .attach_tracked(under.clone(), Corner::BottomLeft)
+            .anchor(Corner::TopLeft)
+            .offset(point(px(0.), px(4.)))
             .snap_to_window_with_margin(px(8.));
         let rows = options.into_iter().enumerate().map(|(at, option)| {
             let (pick, focus) = (on_event.clone(), focus.clone());
@@ -147,7 +156,15 @@ impl Dropdown {
                 })
                 .child(text(Text::Tag, option, cx).truncate())
         });
-        let list = pop(cx).id("menu").occlude().min_w(width).max_h(px(300.)).overflow_y_scroll().p(t.u(1.)).flex().flex_col();
+        let list = pop(cx)
+            .id("menu")
+            .occlude()
+            .min_w(width.unwrap_or(trigger_width))
+            .max_h(px(300.))
+            .overflow_y_scroll()
+            .p(t.u(1.))
+            .flex()
+            .flex_col();
         let list = ListBox::new(list, name, Some(current)).rows(rows).in_pop(!was_open).anchor(anchor);
         // The focus back on the trigger, then `then` from there.
         let close = |then: fn(&mut Window, &mut App)| {
@@ -162,6 +179,7 @@ impl Dropdown {
             (close(|_, _| {}), close(|window, cx| window.focus_next(cx)), close(|window, cx| window.focus_prev(cx)));
         let prepaint = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
             under.set(bounds);
+            remember_width(&remember, bounds, cx);
             // A list left over a trigger scrolled away would still take clicks.
             if !window.content_mask().bounds.intersects(&bounds) {
                 let hidden = hidden.clone();
@@ -178,4 +196,14 @@ impl Dropdown {
             .on_prepaint(prepaint)
             .child(overlay(fitted.child(list)))
     }
+}
+
+/// The trigger's width for the list; a change repaints the view, so the list has it a frame on.
+fn remember_width(held: &Entity<Held>, bounds: Bounds<Pixels>, cx: &mut App) {
+    held.update(cx, |held, cx| {
+        if held.width != bounds.size.width {
+            held.width = bounds.size.width;
+            cx.notify();
+        }
+    });
 }

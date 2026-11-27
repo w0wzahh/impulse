@@ -23,9 +23,8 @@ impl Render for Selects {
             MenuEvent::Pick(at) => (this.current, this.open) = (at, false),
             MenuEvent::Open(open) => this.open = open,
         });
-        let select = Dropdown::new(|label| select_face("dropdown", label, cx), "Surface", OPTIONS, self.current, on_event)
-            .open(self.open)
-            .width(px(180.));
+        let select = Dropdown::new(|label| select_face("dropdown", label, cx).w(px(240.)), "Surface", OPTIONS, self.current, on_event)
+            .open(self.open);
         page(cx).child(section("SELECT", cx).child(select))
     }
 }

@@ -147,7 +147,6 @@ impl Gallery {
             },
         )
         .open(self.stage_menu)
-        .width(px(160.))
     }
 
     /// An image or video stage's file, its blur or frame cap, and its dim.

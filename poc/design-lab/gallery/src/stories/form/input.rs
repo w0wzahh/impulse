@@ -1,10 +1,6 @@
-use gpui_kit::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window, component::input::InputState, div, prelude::*, px};
-use tweak_ui::{
-    Text, tokens,
-    widgets::{frame, input},
-};
+use gpui_kit::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window, component::input::InputState, prelude::*};
 
-use crate::stories::{page, section, view};
+use crate::stories::{page, section, text_box, view};
 
 struct Fields {
     empty: Entity<InputState>,
@@ -20,19 +16,9 @@ pub fn make(window: &mut Window, cx: &mut App) -> AnyView {
 
 impl Render for Fields {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = tokens(cx);
-        let field = |state: &Entity<InputState>, disabled: bool| {
-            frame(cx)
-                .w(px(280.))
-                .h(px(32.))
-                .px(t.u(3.))
-                .flex()
-                .items_center()
-                .child(div().flex_1().child(input(state, Text::Field, cx).disabled(disabled)))
-        };
         page(cx)
-            .child(section("EMPTY", cx).child(field(&self.empty, false)))
-            .child(section("FILLED", cx).child(field(&self.filled, false)))
-            .child(section("DISABLED", cx).child(field(&self.filled, true)))
+            .child(section("EMPTY", cx).child(text_box(&self.empty, false, cx)))
+            .child(section("FILLED", cx).child(text_box(&self.filled, false, cx)))
+            .child(section("DISABLED", cx).child(text_box(&self.filled, true, cx)))
     }
 }

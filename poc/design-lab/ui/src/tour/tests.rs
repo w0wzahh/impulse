@@ -3,12 +3,13 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
 
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext, Context, Entity, FocusHandle, IntoElement, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput,
-    Render, Role as Aria, SharedString, TestAppContext, Window, div, point, prelude::*, px,
+    AnyWindowHandle, App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, MouseButton, MouseDownEvent, MouseUpEvent,
+    PlatformInput, Render, Role as Aria, SharedString, TestAppContext, Window, actions, div, point, prelude::*, px,
 };
 
 use super::{Anchor, Fact, Guide, Look, PAD, Route, Says, Signal, Step, Tour, TourEvent, Tours};
@@ -16,6 +17,11 @@ use crate::{
     testing::{app, draw, press},
     widgets::{ListBox, Press, anchor, control, navigable},
 };
+
+actions!(tour_test, [Shortcut]);
+
+/// The app's shortcuts that ran.
+static SHORTCUTS: AtomicUsize = AtomicUsize::new(0);
 
 const A: Anchor = Anchor::new("a");
 const B: Anchor = Anchor::new("b");
@@ -80,6 +86,9 @@ impl Render for Scene {
         };
         navigable(div().size_full())
             .track_focus(&self.root)
+            .on_action(|_: &Shortcut, _, _| {
+                SHORTCUTS.fetch_add(1, Ordering::SeqCst);
+            })
             .child(anchor(A, button(0).track_focus(&self.buttons[0])))
             .child(anchor(B, button(1).track_focus(&self.buttons[1])))
             .child(anchor(
@@ -232,4 +241,16 @@ fn a_press_steps_next_presses_the_target_as_the_user_would_and_moves_on() {
     run.frames(2);
     run.click(60.);
     assert_eq!(run.presses.get(), [1, 1], "and the tour moved on: a wait blocks nothing");
+}
+
+#[test]
+fn a_press_step_blocks_the_apps_shortcuts_until_the_tour_ends() {
+    let mut run = Run::new(Rc::default(), Rc::default());
+    run.cx.update(|cx| cx.bind_keys([KeyBinding::new("cmd-k", Shortcut, None)]));
+    let before = SHORTCUTS.load(Ordering::SeqCst);
+    run.update(|tours, cx| tours.start(&TOUR, cx));
+    press(&mut run.cx, run.window, "cmd-k");
+    assert_eq!(SHORTCUTS.load(Ordering::SeqCst), before, "a press step blocks a shortcut");
+    press(&mut run.cx, run.window, "escape cmd-k");
+    assert_eq!(SHORTCUTS.load(Ordering::SeqCst), before + 1, "an ended tour blocks nothing");
 }

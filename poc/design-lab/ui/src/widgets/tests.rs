@@ -7,7 +7,7 @@ use gpui_kit::{
     TestAppContext, Window, div, point, prelude::*, px,
 };
 
-use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, control, navigable};
+use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, Size, collapsible, control, navigable, toggle};
 use crate::testing::{app, press, window_of};
 
 /// Five 40px rows in a 100px list, in order or reversed, and a stop after it.
@@ -136,4 +136,45 @@ fn an_open_select_takes_the_keys_and_gives_the_focus_back() {
     .unwrap();
     press(&mut cx, window, "escape");
     assert_eq!((open.get(), dismissed.get()), (false, 1), "a right press on the trigger leaves Escape to the open list");
+}
+
+/// A toggle and a collapsible header, each flipping what it shows.
+struct Pair {
+    root: FocusHandle,
+    on: Rc<Cell<bool>>,
+    open: Rc<Cell<bool>>,
+}
+
+impl Render for Pair {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (on, open, this) = (self.on.clone(), self.open.clone(), cx.weak_entity());
+        let (flip, fold) = (on.clone(), open.clone());
+        let notify = this.clone();
+        navigable(div().size_full())
+            .track_focus(&self.root)
+            .child(toggle("toggle", "Bold", on.get(), Size::Md, cx).on_press(move |_, _, cx| {
+                flip.set(!flip.get());
+                notify.update(cx, |_, cx| cx.notify()).ok();
+            }))
+            .child(collapsible(div().child("Header")).fold("fold", "Details", open.get(), move |asked, _, cx| {
+                fold.set(asked);
+                this.update(cx, |_, cx| cx.notify()).ok();
+            }))
+    }
+}
+
+#[test]
+fn a_toggle_and_a_collapsibles_header_are_tab_stops_that_press() {
+    let mut cx = app();
+    let (on, open) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(false)));
+    let window = window_of(&mut cx, {
+        let (on, open) = (on.clone(), open.clone());
+        move |root| Pair { root, on, open }
+    });
+    press(&mut cx, window, "tab space");
+    assert!(on.get());
+    press(&mut cx, window, "tab enter");
+    assert!(open.get(), "the header asks to open what is closed");
+    press(&mut cx, window, "enter");
+    assert!(!open.get(), "and to close what is open");
 }

@@ -1,6 +1,6 @@
 use gpui_kit::{
-    App, BoxShadow, Div, ElementId, Hsla, InteractiveElement, ParentElement, Role as Aria, SharedString, Stateful, Styled, Svg, div, px,
-    svg,
+    App, BoxShadow, Div, ElementId, Hsla, InteractiveElement, ParentElement, Role as Aria, SharedString, Stateful, Styled, Svg, Toggled,
+    div, prelude::*, px, svg,
 };
 
 use super::{control::control, text::styled};
@@ -33,6 +33,14 @@ pub fn button(
 ) -> Stateful<Div> {
     let text = text.into();
     pressable(id, text.clone(), variant, role, size, cx).child(text)
+}
+
+/// A button that is on or off, named `name`: a soft accent when on, an outline when off. The caller adds `on_press`;
+/// a group of them to pick from is `segmented`.
+pub fn toggle(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, size: Size, cx: &App) -> Stateful<Div> {
+    let (variant, role) = if on { (Variant::Soft, Role::Accent) } else { (Variant::Outline, Role::Neutral) };
+    let name = name.into();
+    pressable(id, name.clone(), variant, role, size, cx).aria_toggled(if on { Toggled::True } else { Toggled::False }).child(name)
 }
 
 /// A button's face and caption style with no content: the caller adds icons, text and `on_press`.
@@ -84,6 +92,8 @@ pub(super) mod glyph {
     pub const CHECK: &str = "icons/check.svg";
     pub const MINUS: &str = "icons/minus.svg";
     pub const PLUS: &str = "icons/plus.svg";
+    pub const CHEVRON_DOWN: &str = "icons/chevron-down.svg";
+    pub const CHEVRON_UP: &str = "icons/chevron-up.svg";
 }
 
 /// An svg at `path` in the app's assets, in `color`: an icon takes no color from its parent.

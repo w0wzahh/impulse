@@ -1,17 +1,20 @@
 //! The stories: samples of a kit control on the canvas, each a small view with its own state, in the kit's folders.
 
 mod button;
+mod collapsible;
+mod feedback;
 mod form;
 mod menu;
 mod nav;
 mod surface;
 mod text;
+mod tooltip;
 mod tour;
 
-use gpui_kit::{AnyView, App, Context, Div, IntoElement, Render, Window, div, prelude::*};
+use gpui_kit::{AnyView, App, Context, Div, Entity, IntoElement, Render, Window, component::input::InputState, div, prelude::*, px};
 use tweak_ui::{
     Text, tokens,
-    widgets::{eyebrow, text},
+    widgets::{eyebrow, frame, input, text},
 };
 
 /// A page of the sidebar's tree.
@@ -43,11 +46,17 @@ pub static STORIES: &[Story] = &[
     story("Form", "Segmented", form::segmented::make),
     story("Form", "Slider", form::slider::make),
     story("Form", "Number input", form::number::make),
+    story("Form", "Field", form::field::make),
     story("Form", "Input", form::input::make),
+    story("Form", "Textarea", form::textarea::make),
     story("Form", "Swatch", form::swatch::make),
     story("Menu", "Dropdown", menu::dropdown::make),
     story("Menu", "List box", menu::list::make),
     story("Nav", "Tabs", nav::tabs::make),
+    story("Feedback", "Progress", feedback::progress::make),
+    story("Feedback", "Callout", feedback::callout::make),
+    story("Disclosure", "Collapsible", collapsible::make),
+    story("Overlay", "Tooltip", tooltip::make),
     story("Tour", "Tour", tour::make),
 ];
 
@@ -69,6 +78,17 @@ fn section(title: &'static str, cx: &App) -> Div {
 /// Samples side by side.
 fn row(cx: &App) -> Div {
     div().flex().flex_wrap().items_center().gap(tokens(cx).u(3.))
+}
+
+/// A one-line text field in its frame, 280 px wide.
+fn text_box(state: &Entity<InputState>, disabled: bool, cx: &App) -> Div {
+    frame(cx)
+        .w(px(280.))
+        .h(px(32.))
+        .px(tokens(cx).u(3.))
+        .flex()
+        .items_center()
+        .child(div().flex_1().child(input(state, Text::Field, cx).disabled(disabled)))
 }
 
 /// A control and its label beside it.
