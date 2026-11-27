@@ -2,9 +2,9 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{Context, FocusHandle, IntoElement, Render, Window, div, prelude::*};
+use gpui_kit::{AppContext, Context, Entity, FocusHandle, IntoElement, Render, Window, component::input::InputState, div, prelude::*};
 
-use super::{Check, checkbox, radio_group};
+use super::{Check, checkbox, number_input, radio_group};
 use crate::{
     testing::{app, press, window_of},
     widgets::{Press, navigable},
@@ -79,4 +79,34 @@ fn a_radio_group_is_one_stop_and_its_arrows_pick_and_move_the_focus() {
     assert_eq!(picked.get(), 2);
     press(&mut cx, window, "home down");
     assert_eq!(picked.get(), 1, "the focus went with the pick");
+}
+
+/// A number field from 0 to 5, at 3.
+struct Number {
+    root: FocusHandle,
+    state: Entity<InputState>,
+}
+
+impl Render for Number {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        navigable(div().size_full()).track_focus(&self.root).child(number_input(&self.state, "Count", cx))
+    }
+}
+
+#[test]
+fn a_number_input_steps_with_the_arrows_and_stays_in_its_range() {
+    let mut cx = app();
+    let window = cx.add_window(|window, cx| {
+        let root = cx.focus_handle();
+        root.focus(window, cx);
+        let state = cx.new(|cx| InputState::new(window, cx).step(1.).min(0.).max(5.).default_value("3"));
+        Number { root, state }
+    });
+    let value = |cx: &mut gpui_kit::TestAppContext| window.read_with(cx, |view, cx| view.state.read(cx).value().to_string()).unwrap();
+    press(&mut cx, window.into(), "tab up");
+    assert_eq!(value(&mut cx), "4");
+    press(&mut cx, window.into(), "up up up");
+    assert_eq!(value(&mut cx), "5", "no step past the max");
+    press(&mut cx, window.into(), "down down");
+    assert_eq!(value(&mut cx), "3");
 }

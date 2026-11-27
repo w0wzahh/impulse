@@ -83,6 +83,7 @@ pub fn pressable(
 pub(super) mod glyph {
     pub const CHECK: &str = "icons/check.svg";
     pub const MINUS: &str = "icons/minus.svg";
+    pub const PLUS: &str = "icons/plus.svg";
 }
 
 /// An svg at `path` in the app's assets, in `color`: an icon takes no color from its parent.
