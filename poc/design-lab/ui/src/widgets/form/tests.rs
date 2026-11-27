@@ -7,7 +7,7 @@ use gpui_kit::{AppContext, Context, Entity, FocusHandle, IntoElement, Render, Wi
 use super::{Check, checkbox, number_input, radio_group};
 use crate::{
     testing::{app, press, window_of},
-    widgets::{Press, navigable},
+    widgets::navigable,
 };
 
 /// A checkbox that counts its presses.
@@ -20,7 +20,7 @@ impl Render for Box {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (on, this) = (self.on.clone(), cx.weak_entity());
         let flip = self.on.clone();
-        navigable(div().size_full()).track_focus(&self.root).child(checkbox("box", "Box", on.get(), cx).on_press(move |_, _, cx| {
+        navigable(div().size_full()).track_focus(&self.root).child(checkbox("box", "Box", on.get()).on_press(move |_, _, cx| {
             flip.set(!flip.get());
             this.update(cx, |_, cx| cx.notify()).ok();
         }))
@@ -88,8 +88,8 @@ struct Number {
 }
 
 impl Render for Number {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        navigable(div().size_full()).track_focus(&self.root).child(number_input(&self.state, "Count", cx))
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        navigable(div().size_full()).track_focus(&self.root).child(number_input(&self.state, "Count"))
     }
 }
 
@@ -120,11 +120,11 @@ struct Between {
 }
 
 impl Render for Between {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         navigable(div().size_full())
             .track_focus(&self.root)
             .child(div().id("before").h(gpui_kit::px(30.)).track_focus(&self.before))
-            .child(number_input(&self.state, "Count", cx))
+            .child(number_input(&self.state, "Count"))
             .child(div().id("after").h(gpui_kit::px(30.)).track_focus(&self.after))
     }
 }

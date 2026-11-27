@@ -4,7 +4,7 @@ use gpui_kit::{App, AppContext, ClickEvent, Context, Div, Entity, Window, compon
 
 use tweak_ui::{
     Text, tokens,
-    widgets::{Check, Press, checkbox, eyebrow, hint, number_input, radio_group, tabs, text},
+    widgets::{Check, checkbox, eyebrow, hint, number_input, radio_group, tabs, text},
 };
 
 use super::{Lab, showcase::card};
@@ -35,7 +35,7 @@ fn item(
     on_press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Div {
-    div().flex().items_center().gap(tokens(cx).u(2.5)).child(checkbox(id, label, check, cx).on_press(on_press)).child(text(
+    div().flex().items_center().gap(tokens(cx).u(2.5)).child(checkbox(id, label, check).on_press(on_press)).child(text(
         Text::Body,
         label,
         cx,
@@ -98,7 +98,7 @@ impl Lab {
                             cx.notify();
                         }))
                     })))
-                    .child(column("MAX FPS").child(number_input(&form.fps, "Max fps", cx))),
+                    .child(column("MAX FPS").child(number_input(&form.fps, "Max fps"))),
             )
     }
 }

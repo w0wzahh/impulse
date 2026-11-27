@@ -9,9 +9,9 @@ mod slider;
 #[cfg(test)]
 mod tests;
 
-pub use checkbox::{Check, checkbox};
+pub use checkbox::{Check, Checkbox, checkbox};
 pub use choice::{segmented, swatch, switch};
 pub use input::input;
-pub use number::number_input;
+pub use number::{NumberInput, number_input};
 pub use radio::{RadioGroup, radio_group};
 pub use slider::Slider;

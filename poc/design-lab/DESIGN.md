@@ -174,11 +174,11 @@ Variants are enums (`Variant`, `Role`, `Size`). Options are data the caller give
 the picked index), never a trait of the theme's knobs. Text editing, scrolling, tooltips and virtual lists come from
 gpui-component, painted from the same tokens (its theme is set from them on each change); the kit owns what is
 visible. Glyphs are the app's assets: a kit widget takes an svg path or a made `Svg`, except the few it draws itself
-(`icons/check.svg`, `icons/minus.svg`, `icons/plus.svg`): gpui-kit's stock set has them, and an app's own file at the
-path wins.
+(a checkbox's check and minus, a number field's minus and plus): the stock set's path is the default and a prop
+(`.glyphs(..)`) overrides it, so no app edits the kit for an icon.
 
 Widgets are grouped by kind, `widgets/{form,menu,nav}/`, and used flat (`widgets::checkbox`). Form: `switch`,
-`checkbox` (`Check::Mixed` for a select-all), `radio_group` and `segmented` (radio groups), `Slider`, `input`,
+`checkbox` (a builder; `Check::Mixed` for a select-all), `radio_group` and `segmented` (radio groups), `Slider`, `input`,
 `number_input`. Nav: `tabs` (the strip; the caller draws the panel by the current index). The radio-like trio shares
 its keys (`roving::pick_keys`) and keys an item's focus by its label, so a reorder keeps it. A text or number field's
 `InputState` is its view's, as the model says; `number_input` is `gpui-base`'s stepper in the kit's look, its step,
