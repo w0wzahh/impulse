@@ -4,12 +4,12 @@ use gpui_kit::{App, SharedString, WeakEntity, Window};
 
 use tweak_ui::tour::{Fact, Guide, Route, Says};
 
-use super::{
-    Lab, Screen,
+use crate::{
+    app::{Gallery, Screen},
     tours::{self, fact, route},
 };
 
-pub(super) struct LabGuide(pub WeakEntity<Lab>);
+pub(super) struct LabGuide(pub WeakEntity<Gallery>);
 
 impl Guide for LabGuide {
     fn holds(&self, fact: Fact, cx: &App) -> bool {

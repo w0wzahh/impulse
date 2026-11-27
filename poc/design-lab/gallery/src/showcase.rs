@@ -7,7 +7,7 @@ use tweak_ui::{
     widgets::{ListBox, Press, Size, Variant, badge, button, control, eyebrow, figure, hint, name, panel, pop, switch, title},
 };
 
-use super::Lab;
+use crate::app::Gallery;
 
 const GAMES: [(&str, &str); 6] = [
     ("Cyberpunk 2077", "12"),
@@ -30,7 +30,7 @@ const TOGGLES: [(&str, &str); 3] = [
     ("Start with Windows", "Sits in the tray"),
 ];
 
-impl Lab {
+impl Gallery {
     pub(super) fn showcase(&self, cx: &Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
         let gap = t.u(4.);
@@ -108,7 +108,7 @@ impl Lab {
     }
 }
 
-fn header(cx: &Context<Lab>) -> Div {
+fn header(cx: &Context<Gallery>) -> Div {
     let gap = tokens(cx).u(2.);
     div()
         .flex()

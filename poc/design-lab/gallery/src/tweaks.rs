@@ -22,8 +22,8 @@ use tweak_ui::{
     },
 };
 
-use super::{
-    Lab, Screen,
+use crate::{
+    app::{Gallery, Screen},
     icons::Icon,
     tours::{self, TOURS},
 };
@@ -36,7 +36,7 @@ pub(super) fn place(cx: &App) -> StyleRefinement {
     StyleRefinement::default().absolute().top(px(INSET.0)).bottom(px(INSET.1)).right(tokens(cx).u(3.)).w(px(320.))
 }
 
-impl Lab {
+impl Gallery {
     pub(super) fn tweaks_popup(&self, cx: &Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
         let screens = [Screen::Impulse, Screen::Kit];

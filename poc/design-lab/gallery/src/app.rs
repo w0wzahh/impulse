@@ -1,22 +1,12 @@
 //! The lab window: the stage, a screen (Impulse's window or the kit's gallery) and the tweaks in a popup over it,
 //! all drawn with `design`.
 
-mod form;
-mod guide;
-pub mod icons;
-mod impulse;
-mod showcase;
-mod tours;
-mod tweaks;
-mod video;
-
 use std::{fs, rc::Rc};
 
+use crate::{form, guide::LabGuide, impulse::ImpulseScreen, tours, tweaks, video};
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div, prelude::*,
 };
-use guide::LabGuide;
-use impulse::ImpulseScreen;
 use tweak_ui::{
     Part, Stage, Text, look, part, tokens,
     tour::{TourEvent, Tours},
@@ -27,11 +17,11 @@ actions!(lab, [ToggleTweaks]);
 
 pub fn bind_keys(cx: &mut App) {
     tweak_ui::widgets::bind_keys(cx);
-    cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Lab"))]);
+    cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Gallery"))]);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Screen {
+pub(crate) enum Screen {
     Impulse,
     Kit,
 }
@@ -43,27 +33,27 @@ pub fn open_look(cx: &mut App) {
     look::open(cx, fs::read_to_string(FILE).ok().as_deref(), session.as_deref(), |json, _| drop(fs::write(FILE, json)));
 }
 
-pub struct Lab {
-    screen: Screen,
+pub struct Gallery {
+    pub(crate) screen: Screen,
     /// The tweaks popup is open, and its stage menu.
-    tweaks: bool,
-    stage_menu: bool,
-    focus: FocusHandle,
-    impulse: Entity<ImpulseScreen>,
-    stage: Entity<Stage>,
+    pub(crate) tweaks: bool,
+    pub(crate) stage_menu: bool,
+    pub(crate) focus: FocusHandle,
+    pub(crate) impulse: Entity<ImpulseScreen>,
+    pub(crate) stage: Entity<Stage>,
     /// Over everything, pops included.
-    tours: Entity<Tours>,
+    pub(crate) tours: Entity<Tours>,
     /// The tours done: the catalog marks them.
-    finished: Vec<&'static str>,
+    pub(crate) finished: Vec<&'static str>,
     /// The tweaks popup drawn apart: a video frame redraws the root, not it.
-    tweaks_part: Entity<Part>,
+    pub(crate) tweaks_part: Entity<Part>,
     // The gallery's sample state: what a real app would keep.
-    picked_row: usize,
-    toggles: [bool; 3],
-    form: form::Form,
+    pub(crate) picked_row: usize,
+    pub(crate) toggles: [bool; 3],
+    pub(crate) form: form::Form,
 }
 
-impl Lab {
+impl Gallery {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let lab = cx.weak_entity();
         let toggle = Rc::new(move |_: &mut Window, cx: &mut App| drop(lab.update(cx, |lab, cx| lab.show_tweaks(!lab.tweaks, cx))));
@@ -105,7 +95,7 @@ impl Lab {
     }
 
     /// Opens or closes the tweaks, their stage menu closed.
-    fn show_tweaks(&mut self, open: bool, cx: &mut Context<Self>) {
+    pub(crate) fn show_tweaks(&mut self, open: bool, cx: &mut Context<Self>) {
         (self.tweaks, self.stage_menu) = (open, false);
         if open {
             self.impulse.update(cx, |screen, cx| screen.close_menu(cx));
@@ -114,7 +104,7 @@ impl Lab {
     }
 }
 
-impl Render for Lab {
+impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
         let screen = match self.screen {
@@ -123,7 +113,7 @@ impl Render for Lab {
         };
         navigable(styled(div(), Text::Body, t))
             .track_focus(&self.focus)
-            .key_context("Lab")
+            .key_context("Gallery")
             .on_action(cx.listener(|lab, _: &ToggleTweaks, _, cx| lab.show_tweaks(!lab.tweaks, cx)))
             .on_action(cx.listener(|lab, _: &Dismiss, _, cx| lab.show_tweaks(false, cx)))
             .size_full()

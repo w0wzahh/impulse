@@ -8,7 +8,7 @@ use tweak_ui::{
 };
 
 use super::{ImpulseScreen, square};
-use crate::lab::{icons::Icon, tours};
+use crate::{icons::Icon, tours};
 
 impl ImpulseScreen {
     pub(super) fn header(&self, cx: &Context<Self>) -> impl IntoElement {

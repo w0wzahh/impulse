@@ -11,7 +11,7 @@ use super::{
     data::{GAMES, Support},
     square,
 };
-use crate::lab::{icons::Icon, tours};
+use crate::{icons::Icon, tours};
 
 pub(super) const WIDTH: f32 = 248.;
 

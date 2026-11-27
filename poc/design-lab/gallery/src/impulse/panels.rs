@@ -7,7 +7,7 @@ use tweak_ui::{
 };
 
 use super::{ImpulseScreen, data::CHEATS, square};
-use crate::lab::icons::Icon;
+use crate::icons::Icon;
 
 const MAP_HEIGHT: f32 = 204.;
 const SESSION_WIDTH: f32 = 300.;

@@ -1,6 +1,6 @@
 //! The sample library and trainer: what Impulse would read from its sources.
 
-use crate::lab::icons::Icon;
+use crate::icons::Icon;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Support {

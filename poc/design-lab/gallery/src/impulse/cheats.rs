@@ -11,7 +11,7 @@ use super::{
     ImpulseScreen,
     data::{CHEATS, COLLECTIONS, GAMES, Support},
 };
-use crate::lab::icons::Icon;
+use crate::icons::Icon;
 
 const PINNED: &str = "Pinned";
 /// The control column's width: the widest control, so rows line up.

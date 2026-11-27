@@ -5,24 +5,33 @@
 //! `LAB_LIVE=1` (a run on), `LAB_ART=hero.jpg`, `LAB_TOUR=launch` (a tour started) and `LAB_KEYS="tab tab"` (keys
 //! typed first) set up a shot.
 
-mod lab;
+mod app;
+mod form;
+mod guide;
+mod icons;
+mod impulse;
+mod showcase;
+mod tours;
+mod tweaks;
+mod video;
 
 use std::borrow::Cow;
 
 use gpui_kit::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 
 fn main() {
-    gpui_kit::application().with_assets(lab::icons::Assets).run(|cx: &mut App| {
+    gpui_kit::application().with_assets(icons::Assets).run(|cx: &mut App| {
         gpui_kit::init(cx);
         load_fonts(cx);
-        lab::bind_keys(cx);
-        lab::open_look(cx);
+        app::bind_keys(cx);
+        app::open_look(cx);
         let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
         let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
-        let (window, _) = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| lab::Lab::new(window, cx))).expect("window opens");
+        let (window, _) =
+            gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| app::Gallery::new(window, cx))).expect("window opens");
         #[cfg(feature = "shot")]
         if let Some(path) = std::env::var_os("LAB_SHOT") {
-            lab::shoot(window, path.into(), cx);
+            app::shoot(window, path.into(), cx);
         }
         #[cfg(not(feature = "shot"))]
         let _ = window;

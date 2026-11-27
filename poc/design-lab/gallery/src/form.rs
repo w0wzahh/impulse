@@ -7,7 +7,7 @@ use tweak_ui::{
     widgets::{Check, checkbox, eyebrow, hint, number_input, radio_group, tabs, text},
 };
 
-use super::{Lab, showcase::card};
+use crate::{app::Gallery, showcase::card};
 
 const NOTIFY: [&str; 3] = ["Overlay", "Sound cues", "Auto update"];
 const QUALITY: [&str; 3] = ["Low", "Medium", "High"];
@@ -21,7 +21,7 @@ pub(super) struct Form {
 }
 
 impl Form {
-    pub(super) fn new(window: &mut Window, cx: &mut Context<Lab>) -> Self {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> Self {
         let fps = cx.new(|cx| InputState::new(window, cx).step(1.).min(1.).max(60.).default_value("30"));
         Self { checks: [true, false, true], quality: 1, page: 0, fps }
     }
@@ -42,7 +42,7 @@ fn item(
     ))
 }
 
-impl Lab {
+impl Gallery {
     pub(super) fn form(&self, cx: &Context<Self>) -> Div {
         let t = tokens(cx);
         let form = &self.form;
