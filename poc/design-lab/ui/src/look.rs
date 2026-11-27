@@ -28,7 +28,8 @@ pub fn open(cx: &mut App, file: Option<&str>, session: Option<&str>, save: impl 
     let session = session.and_then(parse).unwrap_or_default();
     cx.set_global(Look { file, session, knobs: Knobs::default(), picked: None, save: Rc::new(save) });
     cx.observe_new(|_: &mut Stage, _, cx: &mut Context<Stage>| {
-        cx.subscribe_self(|_, picked: &Picked, cx| suggest(cx, picked.clone())).detach();
+        let stage = cx.entity();
+        App::subscribe(cx, &stage, |_, picked: &Picked, cx| suggest(cx, picked.clone())).detach();
     })
     .detach();
     publish(cx);

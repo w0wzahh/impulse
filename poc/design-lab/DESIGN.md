@@ -125,7 +125,9 @@ sends commands back, nothing else.
 
 1. Primitives: functions that return a styled `Div` (a surface's face, a text role, a row's look). Visual only; the
    caller chains anything. Rows edge to edge in a panel are `rows()`: it draws the hairlines between them and rounds
-   the outer rows to the panel's inside, since GPUI clips by rectangles only; a row draws no border of its own.
+   the outer rows to the panel's inside, since GPUI clips by rectangles only; a row draws no border of its own. GPUI
+   clamps a corner to half a box's shorter side, so with a radius over about half a row's height an outer row's wash
+   shows a px or two past the panel's corner; a CSS clamp needs the quad SDF to pick its corner by distance.
 2. Controls: a function that returns a `Stateful<Div>` made a control by `control`: an accessible role and name,
    and a focus ring shown only on keyboard focus (outside the box; inside for a collection's item, edge to edge with
    its neighbors). The caller's `on_press` makes it a tab stop and its one callback, which a click, Enter, Space and

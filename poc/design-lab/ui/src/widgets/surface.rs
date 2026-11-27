@@ -11,6 +11,8 @@ pub enum Edge {
 }
 
 const PANEL: Radius = Radius::Xl;
+/// A face's border.
+const EDGE: Pixels = px(1.);
 
 /// A card or panel on the stage.
 pub fn panel(cx: &App) -> Div {
@@ -61,8 +63,8 @@ impl Rows {
 impl RenderOnce for Rows {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(cx);
-        // The face's 1 px border lies outside its rows.
-        let (inside, hairline) = ((t.radius(PANEL) - px(1.)).max(px(0.)), t.color.stroke_1);
+        // GPUI clamps a corner to half a box's shorter side: past it a row's wash shows by a px or two at the corners.
+        let (inside, hairline) = ((t.radius(PANEL) - EDGE).max(px(0.)), t.color.stroke_1);
         let last = self.rows.len().saturating_sub(1);
         fn place<E: Styled + FluentBuilder>(row: E, at: usize, last: usize, inside: Pixels, hairline: Hsla) -> E {
             row.when(at > 0, |row| row.border_t_1().border_color(hairline))
@@ -131,7 +133,7 @@ pub fn brackets(cx: &App) -> Vec<Div> {
 }
 
 fn face(face: &Face) -> Div {
-    filled(face).border_1().border_color(face.stroke).shadow(face.shadows.clone())
+    filled(face).border(EDGE).border_color(face.stroke).shadow(face.shadows.clone())
 }
 
 fn filled(face: &Face) -> Div {
