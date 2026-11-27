@@ -3,8 +3,8 @@
 use std::{cell::RefCell, time::Duration};
 
 use gpui_kit::{
-    AnyWindowHandle, Context, Entity, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, PlatformInput, Render, SharedString,
-    TestAppContext, Window, div, point, prelude::*, px,
+    AnyWindowHandle, Context, Entity, IntoElement, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, PlatformInput, Render,
+    SharedString, TestAppContext, Window, div, point, prelude::*, px,
 };
 
 use super::{TipLayer, WithTip, tip};
@@ -62,6 +62,16 @@ impl Run {
         draw(&mut self.cx, self.window);
     }
 
+    /// The pointer leaves the window.
+    fn leave(&mut self) {
+        self.cx
+            .update_window(self.window, |_, window, cx| {
+                window.dispatch_event(PlatformInput::MouseExited(MouseExitEvent::default()), cx);
+            })
+            .unwrap();
+        draw(&mut self.cx, self.window);
+    }
+
     fn wait(&mut self, millis: u64) {
         self.cx.executor().advance_clock(Duration::from_millis(millis));
         draw(&mut self.cx, self.window);
@@ -111,4 +121,14 @@ fn a_press_and_a_trigger_that_goes_take_their_tips_with_them() {
     draw(&mut run.cx, run.window);
     run.shown();
     assert!(run.shown().is_empty(), "B went while hovered: its tip went too");
+}
+
+#[test]
+fn the_pointer_leaving_the_window_takes_the_tip_with_it() {
+    let mut run = Run::new();
+    run.at(10., 10.);
+    run.wait(500);
+    assert!(!run.shown().is_empty());
+    run.leave();
+    assert!(run.shown().is_empty(), "no move comes with the pointer out of the window");
 }

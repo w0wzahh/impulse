@@ -312,7 +312,9 @@ and shifted into the window when it does not fit. A side is a preference, never 
 
 The same positioner will place every popup over an element: a popover (gpui-base has the state, focus and dismissal
 for one), a select's list (now shifted, not flipped: it should flip above near the window's bottom) and the tour's tip
-(its own flip logic). Not yet: a tip on keyboard focus, and a transition (the overlay hands a renderer the enter and
+(its own flip logic). Limits: a tip's text or side changed while it is hovered shows when it is next entered; a tipped control inside a
+deferred popup that moves, or under one that opens beneath a still pointer, loses its tip a frame or an event late. Not
+yet: a tip on keyboard focus, and a transition (the overlay hands a renderer the enter and
 the switch, which Motion will use).
 
 ## Noses

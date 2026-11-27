@@ -5,8 +5,8 @@ use std::{
 };
 
 use gpui_kit::{
-    App, AppContext, Bounds, Entity, Global, GlobalElementId, IntoElement, ParentElement, Pixels, RenderOnce, WeakEntity, Window, WindowId,
-    base::TooltipOverlay, canvas, div, prelude::*, px,
+    App, AppContext, Bounds, DispatchPhase, Entity, Global, GlobalElementId, IntoElement, MouseExitEvent, MouseMoveEvent, ParentElement,
+    Pixels, RenderOnce, WeakEntity, Window, WindowId, base::TooltipOverlay, canvas, div, prelude::*, px,
 };
 
 /// The trigger the overlay is for, or about to be: who asked, whether it is still drawn, and where it was.
@@ -24,9 +24,9 @@ pub(super) struct State {
 }
 
 #[derive(Clone)]
-pub(super) struct Handle {
-    pub state: Rc<RefCell<State>>,
-    pub overlay: WeakEntity<TooltipOverlay>,
+pub struct Handle {
+    pub(super) state: Rc<RefCell<State>>,
+    pub(super) overlay: WeakEntity<TooltipOverlay>,
 }
 
 #[derive(Default)]
@@ -81,6 +81,16 @@ impl RenderOnce for TipLayer {
                     .is_some_and(|active| active.lifetime.upgrade().is_none() || active.now != active.shown);
                 if gone {
                     hide(&handle, window, cx);
+                } else if handle.state.borrow().active.is_some() {
+                    // The pointer leaving the window sends no move; and a frame after a trigger's removal, in which its
+                    // lifetime is found dropped, comes with the next move.
+                    let left = handle.clone();
+                    window.on_mouse_event(move |_: &MouseExitEvent, _, window, cx| hide(&left, window, cx));
+                    window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, _| {
+                        if phase == DispatchPhase::Bubble {
+                            window.refresh();
+                        }
+                    });
                 }
             },
         );

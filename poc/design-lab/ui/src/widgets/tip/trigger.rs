@@ -21,7 +21,7 @@ pub struct Tipped {
     tip: Tip,
 }
 
-/// `element` with `tip`, under `key`, which tells it from its siblings.
+/// `element` with `tip`, under `key`: unique among the tips under the same stateful ancestor, as an element id is.
 pub fn tipped(key: impl Into<ElementId>, element: impl IntoElement, tip: Tip) -> Tipped {
     Tipped { key: key.into(), element: element.into_any_element(), tip }
 }
@@ -36,7 +36,7 @@ impl IntoElement for Tipped {
 
 impl Element for Tipped {
     type RequestLayoutState = ();
-    type PrepaintState = Option<Hitbox>;
+    type PrepaintState = Option<(Hitbox, Handle)>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -64,10 +64,10 @@ impl Element for Tipped {
         _: &mut (),
         window: &mut Window,
         cx: &mut App,
-    ) -> Option<Hitbox> {
+    ) -> Option<(Hitbox, Handle)> {
         self.element.prepaint(window, cx);
         // Over the element's own, under what covers it: a pop over it takes the pointer, and the tip with it.
-        layer::of(window, cx).map(|_| window.insert_hitbox(bounds, HitboxBehavior::Normal))
+        layer::of(window, cx).map(|handle| (window.insert_hitbox(bounds, HitboxBehavior::Normal), handle))
     }
 
     fn paint(
@@ -76,12 +76,12 @@ impl Element for Tipped {
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut (),
-        hitbox: &mut Option<Hitbox>,
+        seen: &mut Option<(Hitbox, Handle)>,
         window: &mut Window,
         cx: &mut App,
     ) {
         self.element.paint(window, cx);
-        let (Some(hitbox), Some(handle)) = (hitbox.take(), layer::of(window, cx)) else { return };
+        let Some((hitbox, handle)) = seen.take() else { return };
         let id = window.with_global_id(self.key.clone(), |id, _| id.clone());
         // Kept while the trigger is drawn, cached subtrees included, and dropped after a frame without it.
         let lifetime = window.with_element_state(&id, |state: Option<Lifetime>, _| {
