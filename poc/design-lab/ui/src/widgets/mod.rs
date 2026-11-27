@@ -5,6 +5,7 @@ mod button;
 mod control;
 mod form;
 mod menu;
+mod nav;
 mod roving;
 mod surface;
 #[cfg(test)]
@@ -16,5 +17,6 @@ pub use button::{Size, Variant, button, icon, icon_button, pressable};
 pub use control::{Dismiss, Press, bind_keys, control, navigable};
 pub use form::{Check, RadioGroup, Slider, checkbox, input, radio_group, segmented, swatch, switch};
 pub use menu::{Dropdown, ListBox, MenuEvent, list_row};
+pub use nav::{Tabs, tabs};
 pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows};
 pub use text::{badge, eyebrow, figure, hint, keycap, name, styled, text, title};
