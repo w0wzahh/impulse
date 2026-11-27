@@ -10,7 +10,7 @@ use gpui_kit::{
 use tweak_ui::{
     Part, Role, Stage, Text, look, part, tokens,
     tour::Tours,
-    widgets::{Press, Size, Variant, button, hint, navigable, styled, title},
+    widgets::{Press, Size, TipLayer, Variant, button, hint, navigable, styled, title},
 };
 
 actions!(gallery, [ToggleTweaks, StartTour]);
@@ -40,6 +40,8 @@ pub struct Gallery {
     tours: Entity<Tours>,
     /// The dock drawn apart: a video frame redraws the root, not it.
     tweaks_part: Entity<Part>,
+    /// The window's tooltips.
+    tips: TipLayer,
 }
 
 impl Gallery {
@@ -64,6 +66,7 @@ impl Gallery {
             stage,
             tours,
             tweaks_part,
+            tips: TipLayer::new(window, cx),
         };
         // `STORY=form/checkbox` opens that story.
         let first = std::env::var("STORY").ok().and_then(|slug| STORIES.iter().position(|story| story.slug() == slug));
@@ -139,6 +142,7 @@ impl Render for Gallery {
                     .child(self.canvas(cx))
                     .when(self.tweaks, |root| root.child(self.tweaks_part.clone().cached(dock))),
             )
+            .child(self.tips.clone())
             .child(Tours::layer(&self.tours))
     }
 }

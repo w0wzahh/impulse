@@ -183,7 +183,7 @@ Widgets are grouped by kind, `widgets/{form,menu,nav,feedback}/`, and used flat 
 its name and focus). Nav: `tabs` (the strip; the caller draws the panel by the current index). Feedback: `progress`
 (determinate) and `callout` (a tone, a title and a text; it can fold). Flat: `toggle` (a button on or off), `collapsible`
 (a header over a body, folded by the caller's `open`: a header that is a button with a chevron, or a plain one; the
-callout is built on it), `tip` (a tooltip view for GPUI's `.tooltip(..)`, in a pop's material). A select's list is as
+callout is built on it), `tip` (a tooltip, see Tooltips). A select's list is as
 wide as its trigger, left-aligned under it, unless `.width` says; the trigger's width is the last frame's, and a change
 repaints the view. The radio-like trio shares
 its keys (`roving::pick_keys`) and keys an item's focus by its label, so a reorder keeps it. A text or number field's
@@ -291,6 +291,29 @@ pub static STAGE_IMAGE: Tour = Tour {
   tip does nothing, as assistive tech reaches what the walls hide. A wait's End tour is a tab stop. The focus returns when the tour ends.
 - Help: tours by topic, search over the localized title and keywords, finished ones marked; a tour starts by
   `go(start)`.
+
+## Tooltips
+
+`element.tip(tip("Save").side(Side::Top).delay(..))` (`WithTip`, last in the chain; `tipped(key, element, tip)` for
+what has no id). The timing and the placement are gpui-base's `TooltipOverlay` and `Positioner`: a delay before a tip
+shows (500 ms), a grace period (300 ms) in which the next shows at once, the preferred side flipped to the opposite one
+and shifted into the window when it does not fit. A side is a preference, never a promise. The kit adds three things:
+
+- The look: `pop_toward`'s body (the pop's material, and its nose when the theme has noses), the tag text role, a
+  maximum width, `Role::Tooltip`. The nose follows a flip or a shift: it is cut at paint from the body's and the
+  target's bounds. The overlay's positioner has no gap, so the view pads the placement's axis by the nose's height on
+  both sides; a tip flips one gap sooner than it must.
+- The trigger: `Tipped` draws its element as it is, with no node of its own, and puts a hitbox over it. It listens to the
+  window's mouse itself: an element has one `on_hover`, and a control's own is the control's. Only the trigger the tip is
+  for lets it go, since a pointer's leave from one arrives after its enter into the next.
+- The host: `TipLayer`, made once per window and drawn once at its root; a tip with no layer does nothing. A press or a
+  scroll on the trigger hides the tip, a trigger no longer drawn or moved takes its tip with it, a delayed show for a
+  trigger that has gone shows nothing.
+
+The same positioner will place every popup over an element: a popover (gpui-base has the state, focus and dismissal
+for one), a select's list (now shifted, not flipped: it should flip above near the window's bottom) and the tour's tip
+(its own flip logic). Not yet: a tip on keyboard focus, and a transition (the overlay hands a renderer the enter and
+the switch, which Motion will use).
 
 ## Noses
 
@@ -444,6 +467,7 @@ Deferred on purpose: none changes how a control is written.
 - A select's list past its 300 px, opened by the pointer, does not scroll to its current option; the keyboard's
   focus does.
 - Text fields (`input`, `textarea`, `number_input`) show a caret and no focus mark on their frame.
+- A tip shows on the pointer only, not on keyboard focus; its text is a hint, the control's name is its own.
 - `progress` has no indeterminate bar, and `collapsible` no transition: both wait for Motion.
 - Static text has no accessibility node (GPUI registers a node with an id and a role): a field's error and a callout's
   text are not read apart from their controls. A text role with a label role and an id is the fix, kit-wide.

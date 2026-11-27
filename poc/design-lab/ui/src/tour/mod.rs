@@ -84,13 +84,7 @@ enum Does {
 }
 
 /// The tip's side of its target, flipped if it does not fit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    Top,
-    Right,
-    Bottom,
-    Left,
-}
+pub use crate::widgets::Side;
 
 impl Step {
     pub const fn show(id: &'static str, anchor: Anchor) -> Self {

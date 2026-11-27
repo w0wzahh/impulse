@@ -9,6 +9,7 @@ mod form;
 mod menu;
 mod nav;
 mod roving;
+mod side;
 mod surface;
 #[cfg(test)]
 mod tests;
@@ -26,6 +27,7 @@ pub use form::{
 };
 pub use menu::{Dropdown, ListBox, MenuEvent, list_option, list_row};
 pub use nav::{Tabs, tabs};
+pub use side::Side;
 pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows};
 pub use text::{badge, eyebrow, figure, hint, keycap, name, styled, text, title};
-pub use tip::tip;
+pub use tip::{Tip, TipLayer, Tipped, WithTip, tip, tipped};
