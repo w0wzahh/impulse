@@ -1,5 +1,7 @@
-use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, prelude::*};
-use tweak_ui::widgets::switch;
+use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*, px};
+use tweak_ui::widgets::{WithTip, switch, tip};
+
+use tweak_ui::{Text, widgets::text};
 
 use crate::stories::{labelled, page, section, view};
 
@@ -24,6 +26,24 @@ impl Render for Switches {
                     cx,
                 )
             })))
+            .child(
+                section("AS AN ELEMENT", cx).child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .w(px(320.))
+                        .child(text(Text::Body, "Layout styles and a tooltip, as on any element", cx))
+                        .child(
+                            switch("composed", "Composed", self.0[0], cx)
+                                .ml_auto()
+                                .on_press(cx.listener(|this, _, _, cx| {
+                                    this.0[0] = !this.0[0];
+                                    cx.notify();
+                                }))
+                                .tip(tip("The switch has a tooltip and sits at the end of its row")),
+                        ),
+                ),
+            )
             .child(
                 section("DISABLED", cx)
                     .child(labelled(switch("disabled-on", "Disabled on", true, cx).disabled(true), "On, no press, no focus", cx))

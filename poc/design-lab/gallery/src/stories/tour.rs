@@ -34,7 +34,7 @@ impl Render for TourPage {
             .child(anchor(
                 target::CHECK,
                 labelled(
-                    checkbox("tour-check", "Check me", self.checked).on_press(cx.listener(|this, _, _, cx| {
+                    checkbox("tour-check", "Check me", self.checked, cx).on_press(cx.listener(|this, _, _, cx| {
                         this.checked = !this.checked;
                         cx.notify();
                     })),

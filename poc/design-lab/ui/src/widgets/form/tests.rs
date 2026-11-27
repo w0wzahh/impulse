@@ -23,7 +23,7 @@ impl Render for Box {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (on, this) = (self.on.clone(), cx.weak_entity());
         let flip = self.on.clone();
-        navigable(div().size_full()).track_focus(&self.root).child(checkbox("box", "Box", on.get()).on_press(move |_, _, cx| {
+        navigable(div().size_full()).track_focus(&self.root).child(checkbox("box", "Box", on.get(), cx).on_press(move |_, _, cx| {
             flip.set(!flip.get());
             this.update(cx, |_, cx| cx.notify()).ok();
         }))
@@ -175,9 +175,9 @@ impl Render for Toggles {
         navigable(div().size_full())
             .track_focus(&self.root)
             .child(row(switch("on", "On", false, cx).on_press(counter(0)).into_any_element()))
-            .child(row(checkbox("off-box", "Off", false).disabled(true).on_press(counter(1)).into_any_element()))
+            .child(row(checkbox("off-box", "Off", false, cx).disabled(true).on_press(counter(1)).into_any_element()))
             .child(row(switch("off-switch", "Off", false, cx).disabled(true).on_press(counter(2)).into_any_element()))
-            .child(row(checkbox("sample", "Sample", false).into_any_element()))
+            .child(row(checkbox("sample", "Sample", false, cx).into_any_element()))
             .child(div().id("after").h(gpui_kit::px(30.)).track_focus(&self.after))
     }
 }

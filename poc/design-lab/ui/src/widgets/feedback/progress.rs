@@ -1,4 +1,5 @@
 use gpui_kit::{App, ElementId, Role as Aria, SharedString, Window, div, prelude::*, px, relative};
+use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::{Role, tokens};
 
@@ -11,10 +12,11 @@ pub struct Progress {
     name: SharedString,
     value: f32,
     role: Role,
+    style: StyleRefinement,
 }
 
 pub fn progress(id: impl Into<ElementId>, name: impl Into<SharedString>, value: f32) -> Progress {
-    Progress { id: id.into(), name: name.into(), value: value.clamp(0., 1.), role: Role::Accent }
+    Progress { id: id.into(), name: name.into(), value: value.clamp(0., 1.), role: Role::Accent, style: StyleRefinement::default() }
 }
 
 impl Progress {
@@ -25,9 +27,15 @@ impl Progress {
     }
 }
 
+impl Styled for Progress {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
 impl RenderOnce for Progress {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, value, role } = self;
+        let Self { id, name, value, role, style } = self;
         let c = tokens(cx).color;
         let pill = px(HEIGHT / 2.);
         div()
@@ -42,5 +50,6 @@ impl RenderOnce for Progress {
             .rounded(pill)
             .bg(c.stroke_2)
             .child(div().h_full().w(relative(value)).rounded(pill).bg(c.tone(role).base))
+            .refine_style(&style)
     }
 }

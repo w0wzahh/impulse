@@ -8,7 +8,10 @@ use gpui_kit::{
 };
 
 use super::{TipLayer, WithTip, tip};
-use crate::testing::{app, draw};
+use crate::{
+    testing::{app, draw},
+    widgets::{Check, checkbox},
+};
 
 thread_local! {
     /// The text of every tip view drawn, in order.
@@ -22,9 +25,14 @@ struct Scene {
 }
 
 impl Render for Scene {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let b = (!self.gone).then(|| div().id("b").w(px(100.)).h(px(40.)).tip(tip("B")));
-        div().size_full().child(div().id("a").w(px(100.)).h(px(40.)).tip(tip("A"))).children(b).child(self.layer.clone())
+        div()
+            .size_full()
+            .child(div().id("a").w(px(100.)).h(px(40.)).tip(tip("A")))
+            .children(b)
+            .child(checkbox("c", "C", Check::Off, cx).tip(tip("C")))
+            .child(self.layer.clone())
     }
 }
 
@@ -131,4 +139,13 @@ fn the_pointer_leaving_the_window_takes_the_tip_with_it() {
     assert!(!run.shown().is_empty());
     run.leave();
     assert!(run.shown().is_empty(), "no move comes with the pointer out of the window");
+}
+
+#[test]
+fn a_kit_control_takes_a_tip_as_any_element_does() {
+    let mut run = Run::new();
+    // The checkbox, 16 px square, under the two 40 px elements.
+    run.at(5., 90.);
+    run.wait(500);
+    assert!(run.shown().contains(&"C".into()));
 }

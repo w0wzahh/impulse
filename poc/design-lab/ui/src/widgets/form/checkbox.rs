@@ -1,11 +1,11 @@
-use std::rc::Rc;
-
 use gpui_kit::{
-    App, ClickEvent, ElementId, SharedString, Window,
+    App, ClickEvent, ElementId, Hsla, InteractiveElement, Interactivity, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
+    Window,
     base::{Checkbox as Base, CheckboxState, StateStyle},
     prelude::*,
     px,
 };
+use std::rc::Rc;
 
 use crate::{
     Radius, tokens,
@@ -33,24 +33,49 @@ impl From<bool> for Check {
     }
 }
 
-/// A checkbox named `name`, in the kit's look over gpui-base's: its role, focus and state are the primitive's. Without
-/// `on_press` it is a look-only sample: no tab stop.
+/// A checkbox named `name`, in the kit's look over gpui-base's: its role, focus and state are the primitive's. It is an
+/// element as any other: styled (`.w(..)`, `.ml_auto()`), given a `.tip(..)`, an `on_hover`. Without `on_press` it is a
+/// look-only sample: no tab stop.
 #[derive(IntoElement)]
 pub struct Checkbox {
-    id: ElementId,
-    name: SharedString,
+    face: Base,
     check: Check,
     glyphs: (&'static str, &'static str),
+    ink: Hsla,
+    wash: Hsla,
     disabled: bool,
     on_press: Option<OnPress>,
 }
 
-pub fn checkbox(id: impl Into<ElementId>, name: impl Into<SharedString>, check: impl Into<Check>) -> Checkbox {
+pub fn checkbox(id: impl Into<ElementId>, name: impl Into<SharedString>, check: impl Into<Check>, cx: &App) -> Checkbox {
+    let (t, check) = (tokens(cx), check.into());
+    let c = t.color;
+    let state = match check {
+        Check::Off => CheckboxState::Unchecked,
+        Check::On => CheckboxState::Checked,
+        Check::Mixed => CheckboxState::Indeterminate,
+    };
+    let filled = move |style: StateStyle| style.bg(c.accent.base).border_color(c.accent.base);
+    let face = Base::new(id)
+        .state(state)
+        .accessibility_label(name)
+        .tab_stop(false)
+        .size(px(SIDE))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(t.radius(Radius::Sm))
+        .border_1()
+        .border_color(c.stroke_2)
+        .cursor_pointer()
+        .styles(|styles| styles.checked(filled).indeterminate(filled).disabled(|style| style.opacity(DISABLED)));
     Checkbox {
-        id: id.into(),
-        name: name.into(),
-        check: check.into(),
+        face: ring(face, false, cx),
+        check,
         glyphs: (glyph::CHECK, glyph::MINUS),
+        ink: c.accent.fg,
+        wash: c.hover,
         disabled: false,
         on_press: None,
     }
@@ -75,35 +100,33 @@ impl Checkbox {
     }
 }
 
+impl Styled for Checkbox {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.face.style()
+    }
+}
+
+impl InteractiveElement for Checkbox {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.face.interactivity()
+    }
+}
+
+impl StatefulInteractiveElement for Checkbox {}
+
 impl RenderOnce for Checkbox {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, check, glyphs, disabled, on_press } = self;
-        let t = tokens(cx);
-        let c = t.color;
-        let (state, mark) = match check {
-            Check::Off => (CheckboxState::Unchecked, None),
-            Check::On => (CheckboxState::Checked, Some(glyphs.0)),
-            Check::Mixed => (CheckboxState::Indeterminate, Some(glyphs.1)),
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let Self { face, check, glyphs, ink, wash, disabled, on_press } = self;
+        let mark = match check {
+            Check::Off => None,
+            Check::On => Some(glyphs.0),
+            Check::Mixed => Some(glyphs.1),
         };
-        let filled = move |style: StateStyle| style.bg(c.accent.base).border_color(c.accent.base);
-        let face = Base::new(id)
-            .state(state)
+        let face = face
             .disabled(disabled)
-            .accessibility_label(name)
             .tab_stop(on_press.is_some())
-            .size(px(SIDE))
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .rounded(t.radius(Radius::Sm))
-            .border_1()
-            .border_color(c.stroke_2)
-            .cursor_pointer()
-            .styles(|styles| styles.checked(filled).indeterminate(filled).disabled(|style| style.opacity(DISABLED)))
-            .when(check == Check::Off && !disabled, |face| face.hover(move |style| style.bg(c.hover)))
-            .when_some(mark, |face, path| face.child(icon(path, GLYPH, c.accent.fg)));
-        let face = ring(face, false, cx);
+            .when(check == Check::Off && !disabled, |face| face.hover(move |style| style.bg(wash)))
+            .when_some(mark, |face, path| face.child(icon(path, GLYPH, ink)));
         press_if(face, on_press, disabled)
     }
 }

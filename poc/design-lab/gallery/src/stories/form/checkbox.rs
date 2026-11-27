@@ -1,7 +1,7 @@
 use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, prelude::*};
 use tweak_ui::{
     Text, tokens,
-    widgets::{Check, checkbox, hint, text},
+    widgets::{Check, WithTip, checkbox, hint, text, tip},
 };
 
 use crate::stories::{labelled, page, row, section, view};
@@ -26,10 +26,10 @@ impl Render for Checkboxes {
             n if n == ITEMS.len() => Check::On,
             _ => Check::Mixed,
         };
-        let state = |check, label| labelled(checkbox(label, label, check), label, cx);
+        let state = |check, label| labelled(checkbox(label, label, check, cx), label, cx);
         page(cx)
             .child(section("PLAYGROUND", cx).child(labelled(
-                checkbox("playground", "Playground", self.on).on_press(cx.listener(|this, _, _, cx| {
+                checkbox("playground", "Playground", self.on, cx).on_press(cx.listener(|this, _, _, cx| {
                     this.on = !this.on;
                     cx.notify();
                 })),
@@ -42,7 +42,7 @@ impl Render for Checkboxes {
             .child(
                 section("SELECT ALL", cx)
                     .child(labelled(
-                        checkbox("all", "All", all).on_press(cx.listener(move |this, _, _, cx| {
+                        checkbox("all", "All", all, cx).on_press(cx.listener(move |this, _, _, cx| {
                             this.items.fill(count < ITEMS.len());
                             cx.notify();
                         })),
@@ -51,7 +51,7 @@ impl Render for Checkboxes {
                     ))
                     .children(ITEMS.iter().enumerate().map(|(at, &label)| {
                         labelled(
-                            checkbox(label, label, self.items[at]).on_press(cx.listener(move |this, _, _, cx| {
+                            checkbox(label, label, self.items[at], cx).on_press(cx.listener(move |this, _, _, cx| {
                                 this.items[at] = !this.items[at];
                                 cx.notify();
                             })),
@@ -60,15 +60,20 @@ impl Render for Checkboxes {
                         )
                     })),
             )
+            .child(section("TOOLTIP", cx).child(labelled(
+                checkbox("tip", "With a tooltip", Check::On, cx).tip(tip("A checkbox is an element: it takes a tooltip")),
+                "Hover it",
+                cx,
+            )))
             .child(
                 section("DISABLED", cx)
-                    .child(labelled(checkbox("disabled-on", "Disabled on", Check::On).disabled(true), "On, no press, no focus", cx))
-                    .child(labelled(checkbox("disabled-off", "Disabled off", Check::Off).disabled(true), "Off", cx)),
+                    .child(labelled(checkbox("disabled-on", "Disabled on", Check::On, cx).disabled(true), "On, no press, no focus", cx))
+                    .child(labelled(checkbox("disabled-off", "Disabled off", Check::Off, cx).disabled(true), "Off", cx)),
             )
             .child(
                 section("GLYPHS", cx).child(
                     row(cx)
-                        .child(checkbox("glyph", "Star", Check::On).glyphs("icons/star-fill.svg", "icons/minus.svg"))
+                        .child(checkbox("glyph", "Star", Check::On, cx).glyphs("icons/star-fill.svg", "icons/minus.svg"))
                         .child(hint("`.glyphs(on, mixed)` takes the app's own svgs", cx)),
                 ),
             )

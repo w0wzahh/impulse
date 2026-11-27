@@ -1,4 +1,4 @@
-use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*, px};
+use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, prelude::*, px};
 use tweak_ui::widgets::{Slider, hint};
 
 use crate::stories::{page, section, setter, view};
@@ -14,7 +14,7 @@ pub fn make(_: &mut Window, cx: &mut App) -> AnyView {
 
 impl Render for Sliders {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let wide = |slider: Slider| div().w(px(280.)).child(slider);
+        let wide = |slider: Slider| slider.w(px(280.));
         page(cx)
             .child(
                 section("CONTINUOUS", cx)

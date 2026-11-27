@@ -5,6 +5,7 @@ use gpui_kit::{
     MouseMoveEvent, MouseUpEvent, Pixels, RenderOnce, Role as Aria, ScrollEvent, SharedString, Styled, Window, canvas, div, fill, point,
     prelude::*, px, size,
 };
+use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::tokens;
 use crate::widgets::control::control;
@@ -37,6 +38,7 @@ pub struct Slider {
     muted: bool,
     disabled: bool,
     on_change: OnChange,
+    style: StyleRefinement,
 }
 
 impl Slider {
@@ -48,7 +50,7 @@ impl Slider {
         on_change: impl Fn(f32, &mut Window, &mut App) + 'static,
     ) -> Self {
         let (id, name, on_change) = (id.into(), name.into(), Rc::new(on_change));
-        Self { id, name, value, range, steps: None, muted: false, disabled: false, on_change }
+        Self { id, name, value, range, steps: None, muted: false, disabled: false, on_change, style: StyleRefinement::default() }
     }
 
     /// Snaps to `count` positions, ends included; a ticked style draws them and the wheel moves one.
@@ -70,9 +72,15 @@ impl Slider {
     }
 }
 
+impl Styled for Slider {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
 impl RenderOnce for Slider {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, value, range, steps, muted, disabled, on_change } = self;
+        let Self { id, name, value, range, steps, muted, disabled, on_change, style } = self;
         let held = window.use_keyed_state(id.clone(), cx, |_, _| Held::default());
         // A step drawn, or a value from elsewhere: the next step starts from what is drawn.
         held.update(cx, |held, _| held.sent = held.sent.filter(|&(drawn, _)| drawn == value));
@@ -171,7 +179,8 @@ impl RenderOnce for Slider {
             .aria_min_numeric_value(f64::from(range.0))
             .aria_max_numeric_value(f64::from(range.1))
             .map(|shown| if ticks.is_some() { shown.flex_none() } else { shown.w_full() })
-            .child(element);
+            .child(element)
+            .refine_style(&style);
         if disabled {
             return shown;
         }

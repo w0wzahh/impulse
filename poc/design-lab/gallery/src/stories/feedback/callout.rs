@@ -1,5 +1,8 @@
-use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*, px};
-use tweak_ui::{Role, widgets::callout};
+use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, prelude::*, px};
+use tweak_ui::{
+    Role,
+    widgets::{Callout, callout},
+};
 
 use crate::stories::{page, section, setter, view};
 
@@ -14,7 +17,7 @@ pub fn make(_: &mut Window, cx: &mut App) -> AnyView {
 
 impl Render for Callouts {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let wide = |note| div().w(px(420.)).child(note);
+        let wide = |note: Callout| note.w(px(420.));
         page(cx)
             .child(section("TONES", cx).children(ROLES.map(|role| wide(callout(role, format!("{role:?}")).description(TEXT)))))
             .child(section("TITLE ONLY", cx).child(wide(callout(Role::Info, "A newer build is out"))))

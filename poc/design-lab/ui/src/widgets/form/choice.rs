@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use gpui_kit::{App, Div, ElementId, Hsla, Role as Aria, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
+use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::widgets::{
     control::control,
@@ -19,6 +20,7 @@ pub struct Segmented {
     options: Vec<SharedString>,
     current: usize,
     on_pick: OnPick,
+    style: StyleRefinement,
 }
 
 pub fn segmented(
@@ -29,12 +31,18 @@ pub fn segmented(
     on_pick: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> Segmented {
     let options = options.into_iter().map(Into::into).collect();
-    Segmented { id: id.into(), name: name.into(), options, current, on_pick: Rc::new(on_pick) }
+    Segmented { id: id.into(), name: name.into(), options, current, on_pick: Rc::new(on_pick), style: StyleRefinement::default() }
+}
+
+impl Styled for Segmented {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
 }
 
 impl RenderOnce for Segmented {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, options, current, on_pick } = self;
+        let Self { id, name, options, current, on_pick, style } = self;
         let handles = roving::stops(id.clone(), options.iter().cloned().map(ElementId::from), Some(current), window, cx);
         let t = tokens(cx);
         let c = t.color;
@@ -54,7 +62,7 @@ impl RenderOnce for Segmented {
                 .when(lit.is_none(), |cell| cell.hover(move |style| style.text_color(c.text_1)));
             roving::pick_item(cell, handle, index, &on_pick)
         });
-        roving::pick_keys(track.role(Aria::RadioGroup).aria_label(name).children(cells), handles, on_pick)
+        roving::pick_keys(track.refine_style(&style).role(Aria::RadioGroup).aria_label(name).children(cells), handles, on_pick)
     }
 }
 

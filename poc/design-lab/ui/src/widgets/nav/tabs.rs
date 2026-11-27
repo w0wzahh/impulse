@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use gpui_kit::{App, ElementId, Role as Aria, SharedString, Window, div, prelude::*, px};
+use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::{
     Text, tokens,
@@ -21,6 +22,7 @@ pub struct Tabs {
     labels: Vec<SharedString>,
     current: usize,
     on_pick: OnPick,
+    style: StyleRefinement,
 }
 
 pub fn tabs(
@@ -31,12 +33,18 @@ pub fn tabs(
     on_pick: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> Tabs {
     let labels = labels.into_iter().map(Into::into).collect();
-    Tabs { id: id.into(), name: name.into(), labels, current, on_pick: Rc::new(on_pick) }
+    Tabs { id: id.into(), name: name.into(), labels, current, on_pick: Rc::new(on_pick), style: StyleRefinement::default() }
+}
+
+impl Styled for Tabs {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
 }
 
 impl RenderOnce for Tabs {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, labels, current, on_pick } = self;
+        let Self { id, name, labels, current, on_pick, style } = self;
         let handles = roving::stops(id.clone(), labels.iter().cloned().map(ElementId::from), Some(current), window, cx);
         let t = tokens(cx);
         let c = t.color;
@@ -61,6 +69,6 @@ impl RenderOnce for Tabs {
         // The hairline is the first child, so the picked tab's underline paints over it: a border would paint after them.
         let hairline = div().absolute().left_0().right_0().bottom_0().h(px(1.)).bg(c.stroke_1);
         let strip = div().id(id).relative().flex().gap(t.u(1.)).child(hairline);
-        roving::pick_keys(strip.role(Aria::TabList).aria_label(name).children(tabs), handles, on_pick)
+        roving::pick_keys(strip.refine_style(&style).role(Aria::TabList).aria_label(name).children(tabs), handles, on_pick)
     }
 }

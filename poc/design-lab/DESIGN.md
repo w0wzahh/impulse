@@ -177,6 +177,11 @@ visible. Glyphs are the app's assets: a kit widget takes an svg path or a made `
 (a checkbox's check and minus, a number field's minus and plus): the stock set's path is the default and a prop
 (`.glyphs(..)`) overrides it, so no app edits the kit for an icon.
 
+A control composes like an element, since an app lays it out and decorates it: a function returns a `Div` or a
+`Stateful<Div>`, a builder (`Slider`, `Tabs`, `Callout`, `Field`, `Progress`, `Collapsible`, `Rows`, `NumberInput`,
+`RadioGroup`, `Segmented`) takes `Styled` (`.w(..)`, `.mt(..)`, `.opacity(..)`) on its root, and `Checkbox` and `Switch`,
+whose root is gpui-base's primitive, are also interactive (`.tip(..)`, `on_hover`). Anything else takes `tipped(key, ..)`.
+
 Widgets are grouped by kind, `widgets/{form,menu,nav,feedback}/`, and used flat (`widgets::checkbox`). Form: `switch`,
 `checkbox` (a builder; `Check::Mixed` for a select-all), `radio_group` and `segmented` (radio groups), `Slider`, `input`,
 `textarea`, `number_input`, `Field` (a caption, a hint or an error around a control: it only draws, the control keeps

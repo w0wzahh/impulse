@@ -1,6 +1,9 @@
 use std::rc::Rc;
 
-use gpui_kit::{App, ClickEvent, ElementId, SharedString, Window, base::Switch as Base, div, prelude::*, px};
+use gpui_kit::{
+    App, ClickEvent, ElementId, InteractiveElement, Interactivity, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
+    Window, base::Switch as Base, div, prelude::*, px,
+};
 
 use super::choice::cell;
 use crate::{
@@ -8,8 +11,9 @@ use crate::{
     widgets::control::{DISABLED, OnPress, press_if, ring},
 };
 
-/// A switch named `name`, in the kit's look over gpui-base's: its role, focus and state are the primitive's. Without
-/// `on_press` it is a look-only sample: no tab stop.
+/// A switch named `name`, in the kit's look over gpui-base's: its role, focus and state are the primitive's. It is an
+/// element as any other: styled (`.w(..)`, `.ml_auto()`), given a `.tip(..)`, an `on_hover`. Without `on_press` it is a
+/// look-only sample: no tab stop.
 #[derive(IntoElement)]
 pub struct Switch {
     face: Base,
@@ -65,6 +69,20 @@ impl Switch {
         self
     }
 }
+
+impl Styled for Switch {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.face.style()
+    }
+}
+
+impl InteractiveElement for Switch {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.face.interactivity()
+    }
+}
+
+impl StatefulInteractiveElement for Switch {}
 
 impl RenderOnce for Switch {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {

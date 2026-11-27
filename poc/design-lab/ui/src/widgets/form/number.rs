@@ -5,6 +5,7 @@ use gpui_kit::{
     prelude::*,
     px,
 };
+use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use super::input;
 use crate::{
@@ -25,10 +26,17 @@ pub struct NumberInput {
     name: SharedString,
     glyphs: (&'static str, &'static str),
     width: Pixels,
+    style: StyleRefinement,
 }
 
 pub fn number_input(state: &Entity<InputState>, name: impl Into<SharedString>) -> NumberInput {
-    NumberInput { state: state.clone(), name: name.into(), glyphs: (glyph::MINUS, glyph::PLUS), width: px(WIDTH) }
+    NumberInput {
+        state: state.clone(),
+        name: name.into(),
+        glyphs: (glyph::MINUS, glyph::PLUS),
+        width: px(WIDTH),
+        style: StyleRefinement::default(),
+    }
 }
 
 impl NumberInput {
@@ -44,9 +52,15 @@ impl NumberInput {
     }
 }
 
+impl Styled for NumberInput {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
 impl RenderOnce for NumberInput {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { state, name, glyphs, width } = self;
+        let Self { state, name, glyphs, width, style } = self;
         let t = tokens(cx);
         let c = t.color;
         let sizing = t.character.controls[Size::Md as usize];
@@ -63,7 +77,7 @@ impl RenderOnce for NumberInput {
                 .hover(move |style| style.bg(c.hover))
                 .child(icon(path, GLYPH, c.text_2))
         };
-        frame(cx).w(width).h(px(sizing.height)).child(
+        frame(cx).w(width).h(px(sizing.height)).refine_style(&style).child(
             Stepper::new(&state)
                 .size_full()
                 .accessibility_label(name)

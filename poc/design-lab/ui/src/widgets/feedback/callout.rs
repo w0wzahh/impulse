@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use gpui_kit::{App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, px};
+use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::{
     Radius, Role, Text, tokens,
@@ -18,10 +19,11 @@ pub struct Callout {
     description: Option<SharedString>,
     glyph: Option<&'static str>,
     fold: Option<(ElementId, bool, OnToggle)>,
+    style: StyleRefinement,
 }
 
 pub fn callout(role: Role, title: impl Into<SharedString>) -> Callout {
-    Callout { role, title: title.into(), description: None, glyph: None, fold: None }
+    Callout { role, title: title.into(), description: None, glyph: None, fold: None, style: StyleRefinement::default() }
 }
 
 impl Callout {
@@ -43,9 +45,15 @@ impl Callout {
     }
 }
 
+impl Styled for Callout {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
 impl RenderOnce for Callout {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { role, title, description, glyph, fold } = self;
+        let Self { role, title, description, glyph, fold, style } = self;
         let t = tokens(cx);
         let tone = t.color.tone(role);
         let header = div()
@@ -62,6 +70,13 @@ impl RenderOnce for Callout {
             let indent = if glyph.is_some() { px(GLYPH) + t.u(2.5) } else { px(0.) };
             text(Text::Body, description, cx).pl(indent).text_color(t.color.text_2)
         });
-        div().p(t.u(3.)).rounded(t.radius(Radius::Lg)).bg(tone.soft).border_1().border_color(tone.edge).child(body.children(note))
+        div()
+            .p(t.u(3.))
+            .rounded(t.radius(Radius::Lg))
+            .bg(tone.soft)
+            .border_1()
+            .border_color(tone.edge)
+            .child(body.children(note))
+            .refine_style(&style)
     }
 }

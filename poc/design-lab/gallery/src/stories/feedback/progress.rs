@@ -1,7 +1,7 @@
-use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*, px};
+use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, prelude::*, px};
 use tweak_ui::{
     Role, tokens,
-    widgets::{Press, Size, Variant, button, hint, progress},
+    widgets::{Press, Progress, Size, Variant, button, hint, progress},
 };
 
 use crate::stories::{page, row, section, view};
@@ -15,7 +15,7 @@ pub fn make(_: &mut Window, cx: &mut App) -> AnyView {
 impl Render for Progresses {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
-        let wide = |bar| div().w(px(320.)).child(bar);
+        let wide = |bar: Progress| bar.w(px(320.));
         let step = |label: &'static str, by: f32, cx: &Context<Self>| {
             button(label, label, Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(cx.listener(move |this, _, _, cx| {
                 this.0 = (this.0 + by).clamp(0., 1.);

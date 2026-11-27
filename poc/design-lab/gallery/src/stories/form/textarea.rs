@@ -1,5 +1,5 @@
 use gpui_kit::{
-    AnyView, App, AppContext, Context, Div, Entity, IntoElement, Render, Window, component::input::TextareaState, div, prelude::*, px,
+    AnyView, App, AppContext, Context, Entity, IntoElement, Render, Styled, Window, component::input::TextareaState, prelude::*, px,
 };
 use tweak_ui::widgets::{field, textarea};
 
@@ -20,9 +20,9 @@ pub fn make(window: &mut Window, cx: &mut App) -> AnyView {
     })
 }
 
-/// A control 360 px wide.
-fn wide(child: impl IntoElement) -> Div {
-    div().w(px(360.)).child(child)
+/// A control 360 px wide: the kit's controls take layout styles themselves.
+fn wide<E: Styled>(child: E) -> E {
+    child.w(px(360.))
 }
 
 impl Render for Areas {

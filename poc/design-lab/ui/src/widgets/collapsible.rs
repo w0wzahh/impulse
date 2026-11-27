@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use gpui_kit::{AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, Role as Aria, SharedString, Window, div, prelude::*};
+use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::{
     tokens,
@@ -30,10 +31,17 @@ pub struct Collapsible {
     fold: Option<Fold>,
     glyphs: (&'static str, &'static str),
     body: Vec<AnyElement>,
+    style: StyleRefinement,
 }
 
 pub fn collapsible(header: impl IntoElement) -> Collapsible {
-    Collapsible { header: header.into_any_element(), fold: None, glyphs: (glyph::CHEVRON_DOWN, glyph::CHEVRON_UP), body: Vec::new() }
+    Collapsible {
+        header: header.into_any_element(),
+        fold: None,
+        glyphs: (glyph::CHEVRON_DOWN, glyph::CHEVRON_UP),
+        body: Vec::new(),
+        style: StyleRefinement::default(),
+    }
 }
 
 impl Collapsible {
@@ -67,9 +75,15 @@ impl ParentElement for Collapsible {
     }
 }
 
+impl Styled for Collapsible {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
 impl RenderOnce for Collapsible {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { header, fold, glyphs, body } = self;
+        let Self { header, fold, glyphs, body, style } = self;
         let t = tokens(cx);
         let open = fold.as_ref().is_none_or(|fold| fold.open);
         let head = match fold {
@@ -92,6 +106,6 @@ impl RenderOnce for Collapsible {
                     .into_any_element()
             }
         };
-        div().flex().flex_col().gap(t.u(2.)).child(head).when(open, |column| column.children(body))
+        div().flex().flex_col().gap(t.u(2.)).child(head).when(open, |column| column.children(body)).refine_style(&style)
     }
 }
