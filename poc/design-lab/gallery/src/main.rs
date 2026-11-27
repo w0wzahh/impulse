@@ -34,7 +34,7 @@ fn main() {
 fn load_fonts(cx: &mut App) {
     macro_rules! face {
         ($file:literal) => {
-            Cow::Borrowed(include_bytes!(concat!("../../../crates/shell/assets/fonts/", $file, ".ttf")).as_slice())
+            Cow::Borrowed(include_bytes!(concat!("../../../../crates/shell/assets/fonts/", $file, ".ttf")).as_slice())
         };
     }
     let faces = vec![

@@ -1372,21 +1372,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "design-lab"
-version = "0.0.0"
-dependencies = [
- "gpui-kit",
- "objc2 0.6.5",
- "objc2-av-foundation",
- "objc2-core-foundation",
- "objc2-core-media",
- "objc2-core-video",
- "objc2-foundation 0.3.2",
- "tweak-theme",
- "tweak-ui",
-]
-
-[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7333,6 +7318,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 dependencies = [
  "core_maths",
+]
+
+[[package]]
+name = "tweak-gallery"
+version = "0.0.0"
+dependencies = [
+ "gpui-kit",
+ "objc2 0.6.5",
+ "objc2-av-foundation",
+ "objc2-core-foundation",
+ "objc2-core-media",
+ "objc2-core-video",
+ "objc2-foundation 0.3.2",
+ "tweak-theme",
+ "tweak-ui",
 ]
 
 [[package]]
