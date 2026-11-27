@@ -6,8 +6,8 @@ use gpui_kit::{
     prelude::*, px, size,
 };
 
-use super::control::control;
 use crate::tokens;
+use crate::widgets::control::control;
 
 const HEIGHT: f32 = 18.;
 const TRACK: f32 = 4.;

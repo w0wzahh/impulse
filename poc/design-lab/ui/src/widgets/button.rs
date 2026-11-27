@@ -1,4 +1,7 @@
-use gpui_kit::{App, BoxShadow, Div, ElementId, InteractiveElement, ParentElement, Role as Aria, SharedString, Stateful, Styled, div, px};
+use gpui_kit::{
+    App, BoxShadow, Div, ElementId, Hsla, InteractiveElement, ParentElement, Role as Aria, SharedString, Stateful, Styled, Svg, div, px,
+    svg,
+};
 
 use super::{control::control, text::styled};
 use crate::{Radius, Role, Text, tokens};
@@ -73,4 +76,29 @@ pub fn pressable(
         }
     };
     control(face, Aria::Button, name, cx)
+}
+
+/// An svg at `path` in the app's assets, in `color`: an icon takes no color from its parent.
+pub fn icon(path: &'static str, size: f32, color: impl Into<Hsla>) -> Svg {
+    svg().path(path).size(px(size)).flex_none().text_color(color)
+}
+
+/// A `side` px square around `glyph`, which lights on hover; `name` says what it does. The caller adds `on_press`.
+pub fn icon_button(id: impl Into<ElementId>, name: impl Into<SharedString>, glyph: Svg, side: f32, cx: &App) -> Stateful<Div> {
+    const GROUP: &str = "icon-button";
+    let t = tokens(cx);
+    let (hover, lit) = (t.color.hover, t.color.text_1);
+    let square = div()
+        .id(id)
+        .group(GROUP)
+        .size(px(side))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(t.radius(Radius::Sm))
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .child(glyph.group_hover(GROUP, move |style| style.text_color(lit)));
+    control(square, Aria::Button, name, cx)
 }

@@ -5,11 +5,10 @@ use gpui_kit::{
     point, prelude::*, px,
 };
 
-use super::{
+use crate::widgets::{
     anchor::{Anchor, anchor_if, pressing},
     control::{Dismiss, FocusNext, FocusPrev, Press, control},
-    list::{ListBox, id_of},
-    row::list_row,
+    menu::list::{ListBox, id_of, list_row},
     surface::{overlay, pop},
     text::text,
 };

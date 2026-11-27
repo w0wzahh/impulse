@@ -1,8 +1,11 @@
-use gpui_kit::{AnyElement, App, Div, ElementId, Role as Aria, SharedString, Stateful, Window, prelude::*};
+use gpui_kit::{AnyElement, App, Div, ElementId, Role as Aria, SharedString, Stateful, Window, div, prelude::*};
 
-use super::{
-    anchor::{Anchor, anchor_if},
-    roving,
+use crate::{
+    Radius, tokens,
+    widgets::{
+        anchor::{Anchor, anchor_if},
+        roving,
+    },
 };
 
 /// Rows to pick from in `list`, the caller's box: one tab stop, at the row focused, else the current, else the first;
@@ -86,4 +89,17 @@ impl RenderOnce for ListBox {
 
 pub(super) fn id_of(element: &mut Stateful<Div>) -> ElementId {
     element.interactivity().element_id.clone().expect("a stateful element has an id")
+}
+
+/// A row's look: washed while `selected`, else lit on hover. Its collection gives it a role (`control`) and decides
+/// whether it is a tab stop.
+pub fn list_row(id: impl Into<ElementId>, selected: bool, cx: &App) -> Stateful<Div> {
+    let t = tokens(cx);
+    let c = t.color;
+    // A filled pick marks the row itself and takes a grey wash; a soft one takes the accent's.
+    let wash = if t.character.solid_pick { c.selected } else { c.accent.soft };
+    div().id(id).flex().items_center().rounded(t.radius(Radius::Base)).cursor_pointer().map(|row| match selected {
+        true => row.bg(wash),
+        false => row.hover(move |style| style.bg(c.hover)),
+    })
 }

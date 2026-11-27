@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui_kit::{App, Div, ElementId, Hsla, Role as Aria, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
 
-use super::{
+use crate::widgets::{
     control::{Press, control},
     roving,
     text::styled,
