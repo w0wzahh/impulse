@@ -61,6 +61,11 @@ impl Render for Checkboxes {
                     })),
             )
             .child(
+                section("DISABLED", cx)
+                    .child(labelled(checkbox("disabled-on", "Disabled on", Check::On).disabled(true), "On, no press, no focus", cx))
+                    .child(labelled(checkbox("disabled-off", "Disabled off", Check::Off).disabled(true), "Off", cx)),
+            )
+            .child(
                 section("GLYPHS", cx).child(
                     row(cx)
                         .child(checkbox("glyph", "Star", Check::On).glyphs("icons/star-fill.svg", "icons/minus.svg"))

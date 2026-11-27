@@ -58,35 +58,6 @@ impl RenderOnce for Segmented {
     }
 }
 
-/// A switch named `name`; the caller adds `on_press`.
-pub fn switch(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, cx: &App) -> Stateful<Div> {
-    let t = tokens(cx);
-    let c = t.color;
-    let face = div().id(id).flex().flex_none().cursor_pointer().aria_toggled(if on { Toggled::True } else { Toggled::False });
-    let face = match t.character.solid_pick {
-        // An off-on pair, as Impulse's.
-        true => {
-            let pair = |text, lit| cell(text, lit, t).w(px(34.)).h_full().px_0();
-            face.h(px(t.character.compact))
-                .border_1()
-                .border_color(c.stroke_2)
-                .rounded(t.radius(Radius::Sm))
-                .child(pair("Off", (!on).then_some((c.neutral.soft, c.text_1))))
-                .child(pair("On", on.then_some((c.accent.base, c.accent.fg))))
-        }
-        false => face
-            .items_center()
-            .w(px(34.))
-            .h(px(20.))
-            .p(px(2.))
-            .rounded(px(10.))
-            .bg(if on { c.accent.base } else { c.stroke_3 })
-            .when(on, |track| track.justify_end())
-            .child(div().size(px(16.)).rounded(px(8.)).bg(c.thumb).shadow(vec![t.thumb_shadow.clone()])),
-    };
-    control(face, Aria::Switch, name, cx)
-}
-
 /// A color to pick, named `name`, ringed while picked; the caller adds `on_press`.
 pub fn swatch(id: impl Into<ElementId>, name: impl Into<SharedString>, color: impl Into<Hsla>, picked: bool, cx: &App) -> Stateful<Div> {
     let ring = tokens(cx).color.text_1;
@@ -105,7 +76,7 @@ pub fn swatch(id: impl Into<ElementId>, name: impl Into<SharedString>, color: im
 }
 
 /// An option's box: `lit` is its fill and ink, else it is muted.
-fn cell(text: impl Into<SharedString>, lit: Option<(Hsla, Hsla)>, t: &Tokens) -> Div {
+pub(super) fn cell(text: impl Into<SharedString>, lit: Option<(Hsla, Hsla)>, t: &Tokens) -> Div {
     styled(div(), Text::Tag, t)
         .flex()
         .justify_center()

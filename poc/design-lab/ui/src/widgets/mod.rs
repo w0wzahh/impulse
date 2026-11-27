@@ -22,8 +22,8 @@ pub use collapsible::{Collapsible, collapsible};
 pub use control::{Dismiss, Press, bind_keys, control, navigable};
 pub use feedback::{Callout, Progress, callout, progress};
 pub use form::{
-    Check, Checkbox, Field, NumberInput, RadioGroup, Slider, checkbox, field, input, number_input, radio_group, segmented, swatch, switch,
-    textarea,
+    Check, Checkbox, Field, NumberInput, RadioGroup, Slider, Switch, checkbox, field, input, number_input, radio_group, segmented, swatch,
+    switch, textarea,
 };
 pub use menu::{Dropdown, ListBox, MenuEvent, list_option, list_row};
 pub use nav::{Tabs, tabs};

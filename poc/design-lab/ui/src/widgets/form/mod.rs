@@ -7,15 +7,17 @@ mod input;
 mod number;
 mod radio;
 mod slider;
+mod switch;
 #[cfg(test)]
 mod tests;
 mod textarea;
 
 pub use checkbox::{Check, Checkbox, checkbox};
-pub use choice::{segmented, swatch, switch};
+pub use choice::{segmented, swatch};
 pub use field::{Field, field};
 pub use input::input;
 pub use number::{NumberInput, number_input};
 pub use radio::{RadioGroup, radio_group};
 pub use slider::Slider;
+pub use switch::{Switch, switch};
 pub use textarea::textarea;

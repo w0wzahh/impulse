@@ -39,9 +39,18 @@ pub fn navigable<E: InteractiveElement>(root: E) -> E {
 /// fills its row, edge to edge with its neighbors: its ring is inside.
 pub fn control(element: Stateful<Div>, role: Aria, name: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
     let item = matches!(role, Aria::ListBoxOption | Aria::ListItem | Aria::MenuItem | Aria::Row | Aria::TreeItem);
-    let (color, width) = (tokens(cx).color.accent.ink, px(2.));
-    element.role(role).aria_label(name).focus_outline(Outline { color, width, offset: if item { -width } else { px(0.) } })
+    ring(element.role(role).aria_label(name), item, cx)
 }
+
+/// The ring on `element` alone, for one whose role and name are its primitive's, as gpui-base's are: outside its box,
+/// or inside for `item`.
+pub(crate) fn ring<E: InteractiveElement>(element: E, item: bool, cx: &App) -> E {
+    let (color, width) = (tokens(cx).color.accent.ink, px(2.));
+    element.focus_outline(Outline { color, width, offset: if item { -width } else { px(0.) } })
+}
+
+/// The opacity of a control that is unavailable.
+pub(crate) const DISABLED: f32 = 0.5;
 
 pub trait Press: StatefulInteractiveElement + Sized {
     /// A tab stop that `handler` answers: focus and activation come together, so nothing takes focus it cannot use.

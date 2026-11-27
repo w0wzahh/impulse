@@ -1,12 +1,17 @@
 use std::rc::Rc;
 
-use gpui_kit::{App, ClickEvent, ElementId, Role as Aria, SharedString, Toggled, Window, div, prelude::*, px};
+use gpui_kit::{
+    App, ClickEvent, ElementId, SharedString, Window,
+    base::{Checkbox as Base, CheckboxState, StateStyle},
+    prelude::*,
+    px,
+};
 
 use crate::{
     Radius, tokens,
     widgets::{
         button::glyph,
-        control::{Press, control},
+        control::{DISABLED, Press, ring},
         icon,
     },
 };
@@ -30,24 +35,39 @@ impl From<bool> for Check {
     }
 }
 
-/// A checkbox named `name`. Without `on_press` it is a look-only sample: no tab stop.
+/// A checkbox named `name`, in the kit's look over gpui-base's: its role, focus and state are the primitive's. Without
+/// `on_press` it is a look-only sample: no tab stop.
 #[derive(IntoElement)]
 pub struct Checkbox {
     id: ElementId,
     name: SharedString,
     check: Check,
     glyphs: (&'static str, &'static str),
+    disabled: bool,
     on_press: Option<OnPress>,
 }
 
 pub fn checkbox(id: impl Into<ElementId>, name: impl Into<SharedString>, check: impl Into<Check>) -> Checkbox {
-    Checkbox { id: id.into(), name: name.into(), check: check.into(), glyphs: (glyph::CHECK, glyph::MINUS), on_press: None }
+    Checkbox {
+        id: id.into(),
+        name: name.into(),
+        check: check.into(),
+        glyphs: (glyph::CHECK, glyph::MINUS),
+        disabled: false,
+        on_press: None,
+    }
 }
 
 impl Checkbox {
     /// The svgs of `On` and `Mixed`, paths in the app's assets, over the stock check and minus.
     pub fn glyphs(mut self, on: &'static str, mixed: &'static str) -> Self {
         self.glyphs = (on, mixed);
+        self
+    }
+
+    /// Takes no press and no focus, and is read as disabled.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -59,16 +79,20 @@ impl Checkbox {
 
 impl RenderOnce for Checkbox {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, check, glyphs, on_press } = self;
+        let Self { id, name, check, glyphs, disabled, on_press } = self;
         let t = tokens(cx);
         let c = t.color;
-        let (mark, toggled) = match check {
-            Check::Off => (None, Toggled::False),
-            Check::On => (Some(glyphs.0), Toggled::True),
-            Check::Mixed => (Some(glyphs.1), Toggled::Mixed),
+        let (state, mark) = match check {
+            Check::Off => (CheckboxState::Unchecked, None),
+            Check::On => (CheckboxState::Checked, Some(glyphs.0)),
+            Check::Mixed => (CheckboxState::Indeterminate, Some(glyphs.1)),
         };
-        let face = div()
-            .id(id)
+        let filled = move |style: StateStyle| style.bg(c.accent.base).border_color(c.accent.base);
+        let face = Base::new(id)
+            .state(state)
+            .disabled(disabled)
+            .accessibility_label(name)
+            .tab_stop(on_press.is_some())
             .size(px(SIDE))
             .flex()
             .flex_none()
@@ -76,13 +100,15 @@ impl RenderOnce for Checkbox {
             .justify_center()
             .rounded(t.radius(Radius::Sm))
             .border_1()
+            .border_color(c.stroke_2)
             .cursor_pointer()
-            .aria_toggled(toggled)
-            .map(|face| match mark {
-                Some(path) => face.bg(c.accent.base).border_color(c.accent.base).child(icon(path, GLYPH, c.accent.fg)),
-                None => face.border_color(c.stroke_2).hover(move |style| style.bg(c.hover)),
-            });
-        control(face, Aria::CheckBox, name, cx)
-            .when_some(on_press, |face, handler| face.on_press(move |event, window, cx| handler(event, window, cx)))
+            .styles(|styles| styles.checked(filled).indeterminate(filled).disabled(|style| style.opacity(DISABLED)))
+            .when(check == Check::Off && !disabled, |face| face.hover(move |style| style.bg(c.hover)))
+            .when_some(mark, |face, path| face.child(icon(path, GLYPH, c.accent.fg)));
+        let face = ring(face, false, cx);
+        match on_press.filter(|_| !disabled) {
+            Some(handler) => face.on_press(move |event, window, cx| handler(event, window, cx)),
+            None => face,
+        }
     }
 }
