@@ -2402,6 +2402,13 @@ impl Interactivity {
 
         if let Some(focus_handle) = self.tracked_focus_handle.as_ref() {
             window.set_focus_handle(focus_handle, cx);
+            // Impulse: focus moved by the keyboard is scrolled into view, its ring included.
+            if window.revealing && focus_handle.is_focused(window) {
+                let reach = self
+                    .focus_outline
+                    .map_or(px(0.), |ring| (ring.offset + ring.width).max(px(0.)));
+                window.request_autoscroll(bounds.dilate(reach));
+            }
 
             if window.a11y.is_active() {
                 if let Some(global_id) = global_id {
@@ -2485,11 +2492,16 @@ impl Interactivity {
                                 None
                             };
 
-                            let scroll_offset =
+                            let (scroll_offset, port) =
                                 self.clamp_scroll_position(bounds, &style, window, cx);
+                            // Impulse: a request left before this container is for those around it.
+                            let around = port.as_ref().and_then(|_| window.take_autoscroll());
                             let result = window.with_element_opacity(style.opacity, |window| {
                                 f(&style, scroll_offset, hitbox, window, cx)
                             });
+                            if let Some(port) = port {
+                                port.reveal(around, window);
+                            }
                             (result, element_state)
                         },
                     )
@@ -2532,7 +2544,7 @@ impl Interactivity {
         style: &Style,
         window: &mut Window,
         _cx: &mut App,
-    ) -> Point<Pixels> {
+    ) -> (Point<Pixels>, Option<Scrollport>) {
         fn round_to_two_decimals(pixels: Pixels) -> Pixels {
             const ROUNDING_FACTOR: f32 = 100.0;
             (pixels * ROUNDING_FACTOR).round() / ROUNDING_FACTOR
@@ -2558,7 +2570,15 @@ impl Interactivity {
                 .padding
                 .to_pixels(bounds.size.into(), rem_size)
                 .map(|edge| window.pixel_snap(*edge));
-            let padding_size = size(padding.left + padding.right, padding.top + padding.bottom);
+            // Impulse: the border too, so the end scrolls to the content box.
+            let border = style
+                .border_widths
+                .to_pixels(rem_size)
+                .map(|edge| window.pixel_snap(*edge));
+            let padding_size = size(
+                padding.left + padding.right + border.left + border.right,
+                padding.top + padding.bottom + border.top + border.bottom,
+            );
             // The floating point values produced by Taffy and ours often vary
             // slightly after ~5 decimal places. This can lead to cases where after
             // subtracting these, the container becomes scrollable for less than
@@ -2571,6 +2591,7 @@ impl Interactivity {
                 .max(&Default::default());
             // Clamp scroll offset in case scroll max is smaller now (e.g., if children
             // were removed or the bounds became larger).
+            let shared = scroll_offset.clone();
             let mut scroll_offset = scroll_offset.borrow_mut();
 
             scroll_offset.x = scroll_offset.x.clamp(-scroll_max.x, px(0.));
@@ -2585,9 +2606,22 @@ impl Interactivity {
                 scroll_handle_state.bounds = bounds;
             }
 
-            *scroll_offset
+            let scrolls = |overflow, max| if overflow == Overflow::Scroll { max } else { px(0.) };
+            let port = Scrollport {
+                offset: shared,
+                bounds: Bounds::from_corners(
+                    bounds.origin + point(border.left + padding.left, border.top + padding.top),
+                    bounds.bottom_right()
+                        - point(border.right + padding.right, border.bottom + padding.bottom),
+                ),
+                max: point(
+                    scrolls(style.overflow.x, scroll_max.x),
+                    scrolls(style.overflow.y, scroll_max.y),
+                ),
+            };
+            (*scroll_offset, Some(port))
         } else {
-            Point::default()
+            (Point::default(), None)
         }
     }
 
@@ -4319,6 +4353,48 @@ impl ScrollAnchor {
             let self_bounds = *this.last_origin.borrow();
             this.handle.set_offset(viewport_bounds.origin - self_bounds);
         });
+    }
+}
+
+/// Impulse: a scroll container's content box and how far it scrolls on each axis that scrolls.
+struct Scrollport {
+    offset: Rc<RefCell<Point<Pixels>>>,
+    bounds: Bounds<Pixels>,
+    max: Point<Pixels>,
+}
+
+impl Scrollport {
+    /// Scrolls the least that shows the autoscroll request its children left, and passes it on to
+    /// the containers around, else `around`, one left before it. Drawn so from the next frame.
+    fn reveal(self, around: Option<Bounds<Pixels>>, window: &mut Window) {
+        let Some(target) = window.take_autoscroll() else {
+            if let Some(around) = around {
+                window.request_autoscroll(around);
+            }
+            return;
+        };
+        let nearest = |start: Pixels, end: Pixels, from: Pixels, to: Pixels| {
+            if start < from {
+                from - start
+            } else if end > to {
+                (to - end).max(from - start)
+            } else {
+                px(0.)
+            }
+        };
+        let (port, max) = (self.bounds, self.max);
+        let mut offset = self.offset.borrow_mut();
+        let old = *offset;
+        offset.x = (old.x + nearest(target.left(), target.right(), port.left(), port.right()))
+            .clamp(-max.x, px(0.));
+        offset.y = (old.y + nearest(target.top(), target.bottom(), port.top(), port.bottom()))
+            .clamp(-max.y, px(0.));
+        let moved = *offset - old;
+        if moved != Point::default() {
+            let view = window.current_view();
+            window.on_next_frame(move |_, cx| cx.notify(view));
+        }
+        window.request_autoscroll(Bounds::new(target.origin + moved, target.size));
     }
 }
 

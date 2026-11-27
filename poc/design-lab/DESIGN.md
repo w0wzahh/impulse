@@ -25,9 +25,8 @@ Done in the PoC:
 
 Next, in order:
 
-1. Component semantics: focus, focus ring, Tab, activation, roles and names, arrows in a radio group and a slider.
-   Done for every control in the lab, the ring drawn over everything (a fork change); the rest is listed in the
-   component model.
+1. Component semantics: focus, focus ring, Tab, activation, roles and names, keys in a radio group, a slider, a
+   list and a select, Escape, a focused element scrolled into view. Done for every control in the lab (see Keyboard).
 2. Motion: postponed; its prerequisite, cached parts, is done.
 3. Tours.
 4. D3D11, with the video stage's frames from `crates/video`.
@@ -125,9 +124,11 @@ sends commands back, nothing else.
    its neighbors). The caller's `on_press` makes it a tab stop and its one callback, which a click, Enter, Space and
    assistive tech all reach, so a look-only sample or an unavailable control never takes focus. Names are required.
    A select is `Dropdown` over a face the caller makes of the current label: it owns the trigger's role, name, value
-   and availability. A collection's item takes `on_activate`: the same callback, its collection keeping the stops.
+   and availability. A collection's item takes `on_activate`: the same callback, its collection keeping the stops;
+   `ListBox` is that collection for rows in the caller's box, headings between them as plain children.
 3. Components: `#[derive(IntoElement)]` structs with `RenderOnce` once a control keeps state between frames under its
-   id: a segmented pick (its options' focus handles), a slider (its drag and the steps sent ahead of a frame).
+   id: a segmented pick and a list (their items' focus handles), a slider (its drag and the steps sent ahead of a
+   frame), a select (its trigger's focus).
 4. Views: an `Entity` that owns state (a select's open list, an input's text, a dialog, a tour).
 5. Parts: a region of a view that redraws apart, `part(cx, render)` drawn as `part.clone().cached(style)` by a view
    that is not cached itself (a cached view drawn again redraws every cached view inside it): the style carries its
@@ -139,15 +140,22 @@ sends commands back, nothing else.
 Keyboard (PoC):
 
 - Tab and Shift-Tab walk the window's tab stops in paint order: the kit's actions, handled on the app's root.
-- A radio group (segmented) is one tab stop at its current option; the arrows pick a neighbor and focus it. A slider
-  steps by its step, else a hundredth of its range, by the arrows, the wheel and assistive tech's increment.
+- A collection is one tab stop (`roving`): the item focused, else its current one, so Tab leaves from where the keys
+  moved and comes back to the current item. An item's focus is kept under its own id: a reorder keeps it. In a radio
+  group (segmented) the arrows, Home and End pick and focus; in a list (`ListBox`) they move the focus only, Enter
+  and Space pick; a pop's list is no stop, opening it gives the focus. A slider steps by its step,
+  else a hundredth of its range, by the arrows, the wheel and assistive tech's increment.
+- A select opens on a press, Down or Up, with the focus on its current option; the list's keys are a list's. A pick
+  or Escape closes it with the focus back on the trigger; Tab and Shift-Tab close it and move on from the trigger.
+- Escape is the kit's `Dismiss`: the innermost handler around the focus closes its pop, an open list before the app's
+  own (the lab's tweaks).
+- Focus moved by the keyboard scrolls into view, its ring included, in every scroll container around it, the least it
+  can, to its content box (a fork change: a scroll container takes `request_autoscroll`, so a text field's request
+  reaches it too); drawn so a frame later. A pointer's focus does not scroll.
 - The ring (`focus_outline`) is drawn after the tree, at its draw priority, in its ancestors' clip grown by the ring:
   no padding for it, and a scroll container's edge does not cut it. What opens over the page goes through `overlay`
   (deferred at priority 1), so it covers the page's rings and its own draw over it.
 - A control removed while focused hands the focus back to the app's root (`on_focus_lost`), so its keys still work.
-- Next: a focused element scrolls into view inside a scroll container (a fork change: GPUI scrolls only to an item it
-  tracks); roving focus in a long list (one tab stop, the arrows within); the arrows, Enter and Escape in an open
-  dropdown; Escape closing the pop it is in.
 
 A stateful component takes a stable id from its caller, and keeps its inner state (hover, transition) under that id,
 never under its type name or position: two rows of one list must not share or swap state when reordered.
@@ -316,6 +324,8 @@ Deferred on purpose: none changes how a control is written.
   - The Metal path intermediate texture (16 MB) made only when a path is drawn.
   - `Style` computed once per element and frame, not per phase (about 3% of a frame).
   - Shadows as `Arc<[BoxShadow]>` (GPUI fork, Next).
+- A select's list past its 300 px, opened by the pointer, does not scroll to its current option; the keyboard's
+  focus does.
 - Cache limits found in review, upstream's own; fix when a screen needs one:
   - `group_hover` across a part's edge: the part's replayed listener keeps the group's hitbox of an older frame.
   - A reused cached child prepainted in a `Window::transact` that rolls back loses its key and action handlers:

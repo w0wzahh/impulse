@@ -12,18 +12,18 @@ use std::rc::Rc;
 
 use crate::design::{
     Part, Picked, Stage, Text, part, tokens,
-    widgets::{navigable, overlay, styled},
+    widgets::{Dismiss, navigable, overlay, styled},
 };
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyBinding, Render, StyleRefinement, Window, actions, div, prelude::*,
 };
 use impulse::ImpulseScreen;
 
-actions!(lab, [ToggleTweaks, CloseTweaks]);
+actions!(lab, [ToggleTweaks]);
 
 pub fn bind_keys(cx: &mut App) {
     crate::design::widgets::bind_keys(cx);
-    cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Lab")), KeyBinding::new("escape", CloseTweaks, Some("Lab"))]);
+    cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Lab"))]);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -103,7 +103,7 @@ impl Render for Lab {
             .track_focus(&self.focus)
             .key_context("Lab")
             .on_action(cx.listener(|lab, _: &ToggleTweaks, _, cx| lab.show_tweaks(!lab.tweaks, cx)))
-            .on_action(cx.listener(|lab, _: &CloseTweaks, _, cx| lab.show_tweaks(false, cx)))
+            .on_action(cx.listener(|lab, _: &Dismiss, _, cx| lab.show_tweaks(false, cx)))
             .size_full()
             .relative()
             .text_color(t.color.text_2)

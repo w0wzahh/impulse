@@ -1,16 +1,17 @@
 use std::rc::Rc;
 
-use gpui_kit::{App, Div, ElementId, FocusHandle, Hsla, Role as Aria, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
+use gpui_kit::{App, Div, ElementId, Hsla, Role as Aria, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
 
 use super::{
     control::{Press, control},
+    roving,
     text::styled,
 };
 use crate::design::{Radius, Text, Tokens, tokens};
 
 type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
-/// One of a few options, a radio group: one tab stop, at the current option; the arrows pick its neighbors.
+/// One of a few options, a radio group: one tab stop, at the current option; the arrows, Home and End pick.
 /// Soft: the current one in the accent's wash, in a well (the web's `ToggleGroup`). Solid: filled with the accent, in
 /// a hairline frame (Impulse's).
 #[derive(IntoElement)]
@@ -36,12 +37,7 @@ pub fn segmented(
 impl RenderOnce for Segmented {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { id, name, options, current, on_pick } = self;
-        // Kept by id: an arrow focuses its neighbor's handle, never the window's next tab stop.
-        let held = window.use_keyed_state(id.clone(), cx, |_, _| Vec::<FocusHandle>::new());
-        let handles = held.update(cx, |handles, cx| {
-            handles.resize_with(options.len(), || cx.focus_handle());
-            handles.iter().enumerate().map(|(at, handle)| handle.clone().tab_stop(at == current)).collect::<Vec<_>>()
-        });
+        let handles = roving::stops(id.clone(), (0..options.len()).map(ElementId::from), Some(current), window, cx);
         let t = tokens(cx);
         let c = t.color;
         let solid = t.character.solid_pick;
@@ -63,13 +59,7 @@ impl RenderOnce for Segmented {
                 .on_activate(move |_, window, cx| on_pick(index, window, cx))
         });
         track.role(Aria::RadioGroup).aria_label(name).children(cells).on_key_down(move |event, window, cx| {
-            let by = match event.keystroke.key.as_str() {
-                "left" | "up" => -1,
-                "right" | "down" => 1,
-                _ => return,
-            };
-            let Some(at) = handles.iter().position(|handle| handle.is_focused(window)) else { return };
-            let Some(next) = at.checked_add_signed(by).filter(|&next| next < handles.len()) else { return };
+            let Some(next) = roving::moved(&handles, &event.keystroke.key, window) else { return };
             handles[next].focus(window, cx);
             on_pick(next, window, cx);
             cx.stop_propagation();

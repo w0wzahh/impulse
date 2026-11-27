@@ -1,11 +1,13 @@
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, mem, rc::Rc};
 
 use gpui_kit::{
-    Anchor, App, Bounds, Div, Pixels, Role as Aria, SharedString, Stateful, Window, anchored, base::ElementExt, div, point, prelude::*, px,
+    Anchor, App, Bounds, Div, FocusHandle, Pixels, Role as Aria, SharedString, Stateful, Window, anchored, base::ElementExt, div, point,
+    prelude::*, px,
 };
 
 use super::{
-    control::{Press, control},
+    control::{Dismiss, FocusNext, FocusPrev, Press, control},
+    list::{ListBox, id_of},
     row::list_row,
     surface::{overlay, pop},
     text::text,
@@ -23,8 +25,9 @@ pub enum MenuEvent {
 type OnEvent = Rc<dyn Fn(MenuEvent, &mut Window, &mut App)>;
 
 /// A select named `name` on the face `trigger` makes of the current option's label; it opens `options` under its right
-/// edge while `open`: a press on it toggles, a press outside it and the list closes, and so does scrolling it out of
-/// sight.
+/// edge while `open`: a press on it or Down and Up open it, a press outside it and the list closes, and so does
+/// scrolling it out of sight. The open list has the focus: Escape closes it, Tab closes it and moves on; a pick or
+/// Escape gives the focus back to the trigger.
 #[derive(IntoElement)]
 pub struct Dropdown {
     trigger: Stateful<Div>,
@@ -69,18 +72,37 @@ impl Dropdown {
     }
 }
 
+/// Kept under the trigger's id: its focus, and whether the list was open last frame.
+struct Held {
+    trigger: FocusHandle,
+    open: bool,
+}
+
 impl RenderOnce for Dropdown {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { trigger, name, options, current, open, disabled, width, on_event } = self;
         let value = options.get(current).cloned().unwrap_or_default();
-        let trigger = control(trigger, Aria::ComboBox, name, cx).aria_value(value);
+        let mut trigger = control(trigger, Aria::ComboBox, name.clone(), cx).aria_value(value);
         if disabled {
             return trigger;
         }
+        let held = window.use_keyed_state(id_of(&mut trigger), cx, |_, cx| Held { trigger: cx.focus_handle().tab_stop(true), open: false });
+        let (focus, was_open) = held.update(cx, |held, _| (held.trigger.clone(), mem::replace(&mut held.open, open)));
         let toggle = on_event.clone();
-        let trigger = trigger.relative().aria_expanded(open).on_press(move |_, window, cx| toggle(MenuEvent::Open(!open), window, cx));
+        // Its tab stop is its handle's.
+        let trigger = trigger
+            .relative()
+            .aria_expanded(open)
+            .track_focus(&focus)
+            .on_activate(move |_, window, cx| toggle(MenuEvent::Open(!open), window, cx));
         if !open {
-            return trigger;
+            let opens = on_event.clone();
+            return trigger.on_key_down(move |event, window, cx| {
+                if matches!(event.keystroke.key.as_str(), "down" | "up") {
+                    opens(MenuEvent::Open(true), window, cx);
+                    cx.stop_propagation();
+                }
+            });
         }
         let (outside, hidden) = (on_event.clone(), on_event.clone());
         // The list's bounds of the last frame: a press on an option is not outside, so its click can land.
@@ -98,27 +120,32 @@ impl RenderOnce for Dropdown {
             .anchor(Anchor::TopRight)
             .offset(point(px(1.), px(4.)))
             .snap_to_window_with_margin(px(8.));
-        let list = pop(cx)
-            .id("menu")
-            .role(Aria::ListBox)
-            .occlude()
-            .min_w(width)
-            .max_h(px(300.))
-            .overflow_y_scroll()
-            .p(t.u(1.))
-            .flex()
-            .flex_col()
-            .children(options.into_iter().enumerate().map(|(at, option)| {
-                let pick = on_event.clone();
-                control(list_row(("option", at), at == current, cx), Aria::ListBoxOption, option.clone(), cx)
-                    .aria_selected(at == current)
-                    .flex_none()
-                    .h(px(30.))
-                    .px(t.u(2.5))
-                    .text_color(if at == current { t.color.accent.ink } else { t.color.text_2 })
-                    .on_activate(move |_, window, cx| pick(MenuEvent::Pick(at), window, cx))
-                    .child(text(Text::Tag, option, cx).truncate())
-            }));
+        let rows = options.into_iter().enumerate().map(|(at, option)| {
+            let (pick, focus) = (on_event.clone(), focus.clone());
+            control(list_row(("option", at), at == current, cx), Aria::ListBoxOption, option.clone(), cx)
+                .flex_none()
+                .h(px(30.))
+                .px(t.u(2.5))
+                .text_color(if at == current { t.color.accent.ink } else { t.color.text_2 })
+                .on_activate(move |_, window, cx| {
+                    focus.focus(window, cx);
+                    pick(MenuEvent::Pick(at), window, cx);
+                })
+                .child(text(Text::Tag, option, cx).truncate())
+        });
+        let list = pop(cx).id("menu").occlude().min_w(width).max_h(px(300.)).overflow_y_scroll().p(t.u(1.)).flex().flex_col();
+        let list = ListBox::new(list, name, Some(current)).rows(rows).in_pop(!was_open);
+        // The focus back on the trigger, then `then` from there.
+        let close = |then: fn(&mut Window, &mut App)| {
+            let (focus, close) = (focus.clone(), on_event.clone());
+            move |window: &mut Window, cx: &mut App| {
+                focus.focus(window, cx);
+                close(MenuEvent::Open(false), window, cx);
+                then(window, cx);
+            }
+        };
+        let (dismiss, next, prev) =
+            (close(|_, _| {}), close(|window, cx| window.focus_next(cx)), close(|window, cx| window.focus_prev(cx)));
         let prepaint = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
             under.set(bounds);
             // A list left over a trigger scrolled away would still take clicks.
@@ -129,6 +156,12 @@ impl RenderOnce for Dropdown {
         };
         // Around the list, not in it: a child of the list scrolls with its options.
         let list = div().child(list).on_prepaint(move |bounds, _, _| over.set(bounds));
-        trigger.on_prepaint(prepaint).child(overlay(fitted.child(list)))
+        // On the trigger, not the list: a right press focuses the trigger and leaves the list open.
+        trigger
+            .on_action(move |_: &Dismiss, window, cx| dismiss(window, cx))
+            .on_action(move |_: &FocusNext, window, cx| next(window, cx))
+            .on_action(move |_: &FocusPrev, window, cx| prev(window, cx))
+            .on_prepaint(prepaint)
+            .child(overlay(fitted.child(list)))
     }
 }

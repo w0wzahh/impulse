@@ -5,7 +5,7 @@ use gpui_kit::{App, Context, Div, FontWeight, IntoElement, ParentElement, Role a
 use super::Lab;
 use crate::design::{
     Radius, Role, tokens,
-    widgets::{Press, Size, Variant, badge, button, control, eyebrow, figure, hint, name, panel, pop, switch, title},
+    widgets::{ListBox, Press, Size, Variant, badge, button, control, eyebrow, figure, hint, name, panel, pop, switch, title},
 };
 
 const GAMES: [(&str, &str); 6] = [
@@ -58,33 +58,34 @@ impl Lab {
             .p(t.u(3.))
             .gap(t.u(1.))
             .child(eyebrow("LIBRARY", cx).px(t.u(2.)).pb(t.u(1.)))
-            .children(GAMES.iter().enumerate().map(|(index, &(name, mods))| {
-                let picked = index == self.picked_row;
-                control(div().id(("game", index)), Aria::ListBoxOption, name, cx)
-                    .aria_selected(picked)
-                    .flex()
-                    .items_center()
-                    .gap(t.u(2.5))
-                    .h(px(36.))
-                    .px(t.u(2.))
-                    .rounded(t.radius(Radius::Base))
-                    .cursor_pointer()
-                    .map(|row| match picked {
-                        true => row.bg(c.accent.soft).text_color(c.accent.ink),
-                        false => row.text_color(c.text_2).hover(move |style| style.bg(c.hover).text_color(c.text_1)),
-                    })
-                    .on_press(cx.listener(move |lab, _, _, cx| {
-                        lab.picked_row = index;
-                        cx.notify();
-                    }))
-                    .child(div().size(px(22.)).flex_none().rounded(t.radius(Radius::Sm)).bg(if picked {
-                        c.accent.base
-                    } else {
-                        c.stroke_2
-                    }))
-                    .child(div().flex_1().min_w_0().truncate().text_size(t.text(13.5)).child(name))
-                    .child(hint(mods, cx))
-            }))
+            .child(ListBox::new(div().id("library").flex().flex_col().gap(t.u(1.)), "Library", Some(self.picked_row)).rows(
+                GAMES.iter().enumerate().map(|(index, &(name, mods))| {
+                    let picked = index == self.picked_row;
+                    control(div().id(("game", index)), Aria::ListBoxOption, name, cx)
+                        .flex()
+                        .items_center()
+                        .gap(t.u(2.5))
+                        .h(px(36.))
+                        .px(t.u(2.))
+                        .rounded(t.radius(Radius::Base))
+                        .cursor_pointer()
+                        .map(|row| match picked {
+                            true => row.bg(c.accent.soft).text_color(c.accent.ink),
+                            false => row.text_color(c.text_2).hover(move |style| style.bg(c.hover).text_color(c.text_1)),
+                        })
+                        .on_activate(cx.listener(move |lab, _, _, cx| {
+                            lab.picked_row = index;
+                            cx.notify();
+                        }))
+                        .child(div().size(px(22.)).flex_none().rounded(t.radius(Radius::Sm)).bg(if picked {
+                            c.accent.base
+                        } else {
+                            c.stroke_2
+                        }))
+                        .child(div().flex_1().min_w_0().truncate().text_size(t.text(13.5)).child(name))
+                        .child(hint(mods, cx))
+                }),
+            ))
     }
 
     fn controls(&self, cx: &Context<Self>) -> Div {

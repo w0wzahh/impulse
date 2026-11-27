@@ -10,10 +10,22 @@ use gpui_kit::{
 
 use crate::design::tokens;
 
-actions!(kit, [FocusNext, FocusPrev]);
+actions!(
+    kit,
+    [
+        FocusNext,
+        FocusPrev,
+        /// Escape: the innermost open pop around the focus closes, an open list before the app's own.
+        Dismiss
+    ]
+);
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("tab", FocusNext, None), KeyBinding::new("shift-tab", FocusPrev, None)]);
+    cx.bind_keys([
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrev, None),
+        KeyBinding::new("escape", Dismiss, None),
+    ]);
 }
 
 /// Tab and Shift-Tab walk the window's tab stops: on the app's root.
