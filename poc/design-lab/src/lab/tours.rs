@@ -43,9 +43,9 @@ pub static STAGE_IMAGE: Tour = Tour {
     start: route::LIBRARY,
     look: Look::NONE,
     steps: &[
-        Step::press("open", anchor::TWEAKS).skip_if(fact::TWEAKS_OPEN),
-        Step::press("stage", anchor::STAGE).side(Side::Left),
-        Step::press("image", anchor::STAGE.item(option(Stage::Image))).side(Side::Left),
+        Step::press("open", anchor::TWEAKS).skip_if(fact::TWEAKS_OPEN).next(),
+        Step::press("stage", anchor::STAGE).side(Side::Left).next(),
+        Step::press("image", anchor::STAGE.item(option(Stage::Image))).side(Side::Left).next(),
         Step::press("file", anchor::MEDIA).side(Side::Left),
         Step::wait("pick", signal::MEDIA),
         Step::show("dim", anchor::DIM).side(Side::Left),
@@ -57,7 +57,7 @@ pub static LAUNCH: Tour = Tour {
     start: route::LIBRARY,
     look: Look::NONE,
     steps: &[
-        Step::press("pick", anchor::GAMES).side(Side::Right),
+        Step::press("pick", anchor::GAMES).side(Side::Right).next(),
         Step::press("launch", anchor::LAUNCH).skip_if(fact::RUNNING),
         Step::show("mods", anchor::MODS).side(Side::Top),
     ],

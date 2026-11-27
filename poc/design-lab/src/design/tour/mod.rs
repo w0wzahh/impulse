@@ -69,6 +69,8 @@ pub struct Step {
     skip_if: Option<Fact>,
     at: Option<Route>,
     look: Look,
+    /// A press step with a Next: it presses the target for the user.
+    next: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,12 +119,17 @@ impl Step {
         Self { side, ..self }
     }
 
+    /// A press step has End tour only; with this it has Next too, which presses the target for the user.
+    pub const fn next(self) -> Self {
+        Self { next: true, ..self }
+    }
+
     /// How it is drawn, over its tour's and the theme's.
     pub const fn look(self, look: Look) -> Self {
         Self { look, ..self }
     }
 
     const fn new(id: &'static str, does: Does) -> Self {
-        Self { id, does, side: Side::Bottom, skip_if: None, at: None, look: Look::NONE }
+        Self { id, does, side: Side::Bottom, skip_if: None, at: None, look: Look::NONE, next: false }
     }
 }

@@ -234,7 +234,9 @@ pub static STAGE_IMAGE: Tour = Tour {
 - Steps: `show` (read; Next or Enter), `press` (the user activates the target; the rest of the window is blocked),
   `wait(signal)` (the user acts elsewhere and the app reports it; no dim, a banner with End tour). `.skip_if(fact)` skips
   a step whose state is already there; `.at(route)` navigates first (onboarding shows; a step without it expects the
-  user there); `.side` places the tip. No branching: a variant is another tour. Every blocking step has Skip step.
+  user there); `.side` places the tip. No branching: a variant is another tour. A press step has End tour only; `.next()`
+  adds Next, which presses the target for the user (Enter on it, as the user's own press) and goes on, so the later steps'
+  targets are there. A step whose target is not on screen has Skip step. Every blocking step has End tour.
 - Look: `Look` has `ring` (an outline around the target) and `pad` (the hole's margin, in density units), each optional,
   `Look::NONE.ring(false).pad(3.)`: a tour's `look:`, or a step's `.look(..)`.
   A step's wins over its tour's, which wins over the theme's: the ring's default is `Character::tour_ring`

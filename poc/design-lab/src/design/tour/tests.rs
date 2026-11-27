@@ -31,6 +31,8 @@ static TOUR: Tour = Tour {
     steps: &[Step::press("a", A), Step::show("skipped", B).skip_if(SET), Step::wait("w", DONE), Step::show("c", B)],
 };
 
+static NEXT: Tour = Tour { id: "next", start: HOME, look: Look::NONE, steps: &[Step::press("a", A).next(), Step::wait("w", DONE)] };
+
 static PICK: Tour = Tour { id: "pick", start: HOME, look: Look::NONE, steps: &[Step::press("row", LIST)] };
 
 static LOST: Tour = Tour { id: "lost", start: HOME, look: Look::NONE, steps: &[Step::show("gone", Anchor::new("gone"))] };
@@ -166,8 +168,8 @@ fn a_tour_blocks_all_but_its_target_and_moves_on_as_the_user_does() {
     press(&mut run.cx, run.window, "tab");
     let root = run.root.clone();
     assert!(![&a, &b, &root].into_iter().any(|handle| run.focused(handle)), "Tab moved into the tip");
-    press(&mut run.cx, run.window, "tab tab");
-    assert!(run.focused(&a), "Tab cycles the target and the tip's two buttons");
+    press(&mut run.cx, run.window, "tab");
+    assert!(run.focused(&a), "Tab cycles the target and the tip's End tour");
     run.click(20.);
     assert_eq!(run.presses.get(), [1, 0], "the target's own press works");
     run.frames(2);
@@ -218,4 +220,16 @@ fn a_step_looks_as_it_says_else_as_its_tour_says_else_as_the_theme_says() {
     let shown = Look::NONE.shown(Look::NONE, true);
     assert_eq!((shown.ring, shown.pad), (true, PAD));
     assert!(!Look::NONE.shown(Look::NONE, false).ring);
+}
+
+#[test]
+fn a_press_steps_next_presses_the_target_as_the_user_would_and_moves_on() {
+    let mut run = Run::new(Rc::new(Cell::new(true)), Rc::default());
+    run.update(|tours, cx| tours.start(&NEXT, cx));
+    // From the target, Tab reaches the tip's button: End tour, then Next.
+    press(&mut run.cx, run.window, "tab tab enter");
+    assert_eq!(run.presses.get(), [1, 0], "the target took the press");
+    run.frames(2);
+    run.click(60.);
+    assert_eq!(run.presses.get(), [1, 1], "and the tour moved on: a wait blocks nothing");
 }

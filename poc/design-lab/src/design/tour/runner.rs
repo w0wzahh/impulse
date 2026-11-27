@@ -4,8 +4,8 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use gpui_kit::{
     Anchor as Corner, AnyWindowHandle, App, Bounds, Context, Corners, Deferred, Div, Entity, EventEmitter, FocusHandle, IntoElement,
-    Keystroke, Pixels, Point, Render, SharedString, Stateful, StyleRefinement, Subscription, Task, Window, anchored, black, canvas,
-    deferred, div, fill, point, prelude::*, px,
+    KeyUpEvent, Keystroke, Pixels, PlatformInput, Point, Render, SharedString, Stateful, StyleRefinement, Subscription, Task, Window,
+    anchored, black, canvas, deferred, div, fill, point, prelude::*, px,
 };
 
 use super::{Does, Fact, Route, Side, Signal, Tour};
@@ -30,6 +30,7 @@ pub enum Says {
     Next,
     Done,
     Back,
+    /// Goes on past a step whose target is not on screen.
     Skip,
     Exit,
     Missing,
@@ -190,6 +191,34 @@ impl Tours {
         self.forward(from, window, cx);
     }
 
+    fn pressing(&self) -> bool {
+        self.run.as_ref().is_some_and(|run| matches!(run.tour.steps[run.at].does, Does::Press(_)))
+    }
+
+    /// A press step's Next: Enter on the target, as the user's own press, so its action happens and the step moves on by
+    /// that press; if nothing counted it, on anyway.
+    fn act(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (entry, entered, this) = (self.target.borrow().entry().cloned(), self.entered, cx.weak_entity());
+        // The target's press asks this runner to go on: not while this update holds it.
+        window.defer(cx, move |window, cx| {
+            // A second click queued before this ran finds the step gone.
+            if this.update(cx, |tours, _| tours.entered != entered).unwrap_or(true) {
+                return;
+            }
+            if let (Some(entry), Ok(enter)) = (entry, Keystroke::parse("enter")) {
+                entry.focus(window, cx);
+                window.dispatch_keystroke(enter.clone(), cx);
+                window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke: enter }), cx);
+            }
+            this.update(cx, |tours, cx| {
+                if tours.entered == entered {
+                    tours.next(window, cx);
+                }
+            })
+            .ok();
+        });
+    }
+
     fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(at) = self.run.as_mut().and_then(|run| run.trail.pop()) {
             self.enter(at, window, cx);
@@ -266,7 +295,9 @@ impl Tours {
             Does::Wait(_) => &[Exit],
             Does::Show(_) if found && back => &[Back, Exit, Next],
             Does::Show(_) if found => &[Exit, Next],
-            _ if found || run.lost => &[Skip, Exit],
+            Does::Press(_) if found && run.tour.steps[run.at].next => &[Exit, Next],
+            Does::Press(_) if found => &[Exit],
+            _ if run.lost => &[Skip, Exit],
             _ => &[],
         }
     }
@@ -285,6 +316,7 @@ impl Tours {
             .on_activate(cx.listener(move |tours, _, window, cx| match which {
                 _ if tours.entered != entered => {}
                 Button::Back => tours.back(window, cx),
+                Button::Next if tours.pressing() => tours.act(window, cx),
                 Button::Next | Button::Skip => tours.next(window, cx),
                 Button::Exit => tours.end(TourEvent::Exited, window, cx),
             }))

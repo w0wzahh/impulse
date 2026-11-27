@@ -1135,12 +1135,13 @@ float shape_sdf(float2 point, Bounds_ScaledPixels bounds,
   bounds = nose_box(bounds, nose, point, local);
   float body = quad_sdf(point, bounds, corner_radii);
   // The wedge's tip is `nose.tip` below the nose's top; its sides go down the slope. Below the box's edge it stays as
-  // it is at the edge: a cut there would be an outline inside the box, and the wedge never reaches the box's sides.
+  // it is at the edge, a cut there being an outline inside the box, and the wedge never reaching the box's sides; but
+  // it fades out with depth, or it would reach the box's far edge and open its outline there.
   float2 q = float2(fabs(local.x), max(local.y, 0.) - (nose.height - nose.tip));
   float inverse = rsqrt(1. + nose.slope * nose.slope);
   float2 side = float2(nose.slope * inverse, inverse);
   float wedge = q.x * side.x - q.y * side.y < 0. ? length(q) : q.x * side.y + q.y * side.x;
-  float nosed = wedge - nose.tip;
+  float nosed = wedge - nose.tip + 2. * max(-local.y, 0.);
   float blend = max(nose.blend, 0.001);
   float melt = max(blend - fabs(body - nosed), 0.) / blend;
   return min(body, nosed) - melt * melt * blend * 0.25;
