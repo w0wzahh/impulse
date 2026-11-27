@@ -22,6 +22,9 @@ use crate::{
     widgets::{Side, pop_toward, text},
 };
 
+/// Between a nose's tip and the element it points at.
+const AIR: Pixels = px(2.);
+
 /// What a tooltip says and where it prefers to be. It is a hint: the control's own name is `control`'s.
 #[derive(Clone)]
 pub struct Tip {
@@ -71,6 +74,8 @@ impl Render for View {
         tests::SHOWN.with(|shown| shown.borrow_mut().push(self.text.clone()));
         let t = tokens(cx);
         let (body, gap) = pop_toward(self.target, cx);
+        // A nose's tip stands off its target by a little, as a tooltip's does; a bare body already has its gap.
+        let gap = if t.nose { gap + AIR } else { gap };
         let body = body
             .id("tip")
             .role(Aria::Tooltip)

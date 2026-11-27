@@ -292,6 +292,21 @@ pub static STAGE_IMAGE: Tour = Tour {
 - Help: tours by topic, search over the localized title and keywords, finished ones marked; a tour starts by
   `go(start)`.
 
+## gpui-base
+
+Under gpui-kit (`gpui_kit::base`) is a Base UI port: unstyled components that own interaction, focus, state and
+accessibility while the app owns the look. Check it before building a control. Used: `NumberInput`, `TooltipOverlay`
+and `Positioner`, gpui-component's text fields. Equivalents of what the kit wrote itself, kept for now because the kit's
+`control` (a ring on keyboard focus only, the tour's press hook, `Press`) and its roving keys are not theirs (their
+tabs and toggle group have no arrow keys): `Checkbox`, `Switch` (with track and thumb parts), `Radio`, `Toggle`, `Tabs`,
+`Slider` (ranges, a log scale, touch), `Select`, `Collapsible` (a show or hide only), `Progress`. Not built yet, to
+build on it rather than from scratch: `Dialog`, `AlertDialog`, `Sheet`, `Toast`, `Popover` (state, focus and dismissal),
+`HoverCard`, `Accordion`, `Toolbar`, `Tree`, `Table`, `Pagination`, `Avatar`, `Calendar`, `Combobox`, `ColorPicker`, a
+focus trap, `VirtualList`. Motion is there too: `Transition`, `spring`, `Presence` (enter and exit), `MotionReveal`,
+`Sequence`, `Stagger`, `Keyframes`, `Easing`, and the operating system's reduced-motion setting read into
+`App::reduce_motion`, which every one of them honors. The kit's Motion is a policy over these (durations, easings,
+the user's bound), not an engine.
+
 ## Tooltips
 
 `element.tip(tip("Save").side(Side::Top).delay(..))` (`WithTip`, last in the chain; `tipped(key, element, tip)` for
@@ -301,8 +316,8 @@ and shifted into the window when it does not fit. A side is a preference, never 
 
 - The look: `pop_toward`'s body (the pop's material, and its nose when the theme has noses), the tag text role, a
   maximum width, `Role::Tooltip`. The nose follows a flip or a shift: it is cut at paint from the body's and the
-  target's bounds. The overlay's positioner has no gap, so the view pads the placement's axis by the nose's height on
-  both sides; a tip flips one gap sooner than it must.
+  target's bounds, and its tip stands 2 px off the target. The overlay's positioner has no gap, so the view pads the
+  placement's axis by the nose's height and that on both sides; a tip flips one gap sooner than it must.
 - The trigger: `Tipped` draws its element as it is, with no node of its own, and puts a hitbox over it. It listens to the
   window's mouse itself: an element has one `on_hover`, and a control's own is the control's. Only the trigger the tip is
   for lets it go, since a pointer's leave from one arrives after its enter into the next.
