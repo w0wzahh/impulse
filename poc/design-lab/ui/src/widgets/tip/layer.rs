@@ -4,10 +4,11 @@ use std::{
     rc::{Rc, Weak},
 };
 
+use super::glide::{Glide, Placed};
 use crate::motion::{fade_in, slide_in};
 
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext, Bounds, DispatchPhase, Entity, Global, GlobalElementId, IntoElement, MouseExitEvent,
+    AnyElement, AnyView, App, AppContext, Bounds, DispatchPhase, ElementId, Entity, Global, GlobalElementId, IntoElement, MouseExitEvent,
     MouseMoveEvent, ParentElement, Pixels, RenderOnce, WeakEntity, Window, WindowId,
     base::{TooltipOverlay, TooltipTransition},
     canvas, div,
@@ -59,29 +60,40 @@ pub(super) fn hide(handle: &Handle, window: &mut Window, cx: &mut App) {
 pub struct TipLayer {
     overlay: Entity<TooltipOverlay>,
     state: Rc<RefCell<State>>,
+    #[cfg(test)]
+    pub(super) placed: Placed,
 }
 
 impl TipLayer {
     pub fn new(window: &Window, cx: &mut App) -> Self {
-        let overlay = cx.new(|_| TooltipOverlay::new().render_with(arrive));
+        let placed = Placed::default();
+        let overlay = cx.new(|_| {
+            TooltipOverlay::new().render_with({
+                let placed = placed.clone();
+                move |view, how, window, cx| arrive(&placed, view, how, window, cx)
+            })
+        });
         let state = Rc::new(RefCell::new(State::default()));
         let id = window.window_handle().window_id();
         cx.default_global::<Layers>().0.insert(id, Handle { state: Rc::clone(&state), overlay: overlay.downgrade() });
         cx.observe_release(&overlay, move |_, cx| drop(cx.default_global::<Layers>().0.remove(&id))).detach();
-        Self { overlay, state }
+        Self {
+            overlay,
+            state,
+            #[cfg(test)]
+            placed,
+        }
     }
 }
 
-/// A tip fades in; one that takes over from another within the grace period slides from where that one stood.
-fn arrive(view: AnyView, how: TooltipTransition, window: &mut Window, cx: &mut App) -> AnyElement {
-    match how {
-        TooltipTransition::Enter { epoch } => div().opacity(fade_in((epoch, "enter"), window, cx)).child(view).into_any_element(),
-        TooltipTransition::Switch { epoch, previous, current } => {
-            let behind = 1. - slide_in((epoch, "switch"), window, cx);
-            let from = previous.origin - current.origin;
-            div().relative().left(from.x * behind).top(from.y * behind).child(view).into_any_element()
-        }
-    }
+/// A tip fades in; one that takes over from another within the grace period glides in from where that one stood.
+fn arrive(placed: &Placed, view: AnyView, how: TooltipTransition, window: &mut Window, cx: &mut App) -> AnyElement {
+    let (epoch, shown, glide) = match how {
+        TooltipTransition::Enter { epoch } => (epoch, fade_in((epoch, "enter"), window, cx), None),
+        TooltipTransition::Switch { epoch, .. } => (epoch, 1., Some(slide_in((epoch, "glide"), window, cx))),
+    };
+    let id = ElementId::NamedInteger("tip-glide".into(), epoch as u64);
+    Glide::new(id, div().opacity(shown).child(view), placed.clone(), glide).into_any_element()
 }
 
 impl RenderOnce for TipLayer {

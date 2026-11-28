@@ -2,6 +2,7 @@
 //! nose when the theme has noses. The timing and the placement are gpui-base's: a delay before it shows, a grace period
 //! in which the next one shows at once, the preferred side flipped and shifted to fit the window.
 
+mod glide;
 mod layer;
 #[cfg(test)]
 mod tests;

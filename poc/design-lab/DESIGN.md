@@ -387,8 +387,8 @@ Done (`ui/src/motion.rs`, the kit's policy; the engine is gpui-base's `transitio
 - In use: a soft switch's thumb slides and its track fades; a collapsible's body (and a callout's) grows and shrinks
   in a clip of the height it had the frame before, only while it moves, and is out of the tree once closed
   (gpui-base's `MotionReveal` measures itself in its own prepaint: a body starting to close was zero tall for a frame);
-  a tooltip fades in, and one that takes over within the grace period slides in from the last one's trigger (by the
-  triggers' offset: not the placement's, so a flip or a side change still starts a little off).
+  a tooltip fades in, and one that takes over within the grace period glides in from where the last one stood (the
+  placed origin, flips and clamps included, kept by `Glide`).
 - Not yet: hover, press and focus fades (a control's `.hover(..)` switches at once), the HUD switch's cells, a segmented
   pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, dialogs, popovers, toasts and the tour.
 

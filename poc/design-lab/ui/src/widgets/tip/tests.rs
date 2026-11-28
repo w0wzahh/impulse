@@ -85,6 +85,11 @@ impl Run {
         draw(&mut self.cx, self.window);
     }
 
+    /// Where the tip last drawn stood.
+    fn placed(&mut self) -> gpui_kit::Point<gpui_kit::Pixels> {
+        self.scene.read_with(&self.cx, |scene, _| scene.layer.placed.get()).expect("a tip was drawn")
+    }
+
     /// What was drawn since the last call.
     fn shown(&mut self) -> Vec<String> {
         draw(&mut self.cx, self.window);
@@ -104,6 +109,19 @@ fn a_tip_shows_after_the_delay_and_the_next_one_inside_the_grace_period_at_once(
     assert!(run.shown().contains(&"B".into()), "B, entered while A was up, shows at once");
     run.wait(400);
     assert!(run.shown().contains(&"B".into()), "and stays past A's grace period: A's leave is not B's");
+}
+
+#[test]
+fn a_tip_that_takes_over_glides_in_from_where_the_last_one_stood() {
+    let mut run = Run::new();
+    run.at(10., 10.);
+    run.wait(500);
+    let a = run.placed();
+    run.at(10., 60.);
+    run.shown();
+    assert_eq!(run.placed(), a, "B starts at A's place");
+    run.wait(400);
+    assert_ne!(run.placed(), a, "and ends at its own");
 }
 
 #[test]
