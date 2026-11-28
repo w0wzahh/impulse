@@ -1,15 +1,51 @@
-use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, prelude::*};
+use gpui_kit::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window, prelude::*, px};
 use tweak_ui::{
     Role,
-    widgets::{Dialog, Dialogs, Press, Size, Variant, button, dialog, dialog_card, hint},
+    widgets::{Dialog, Dialogs, Dropdown, MenuEvent, Press, Size, Variant, button, dialog, dialog_card, hint},
 };
 
 use super::{page, row, section, view};
+use crate::faces::select_face;
 
-struct Demo;
+const OPTIONS: [&str; 4] = ["Flat", "Subtle", "Glass", "Outline"];
+
+/// What the form's dropdown shows: kept here, as a dialog is rebuilt each frame.
+struct Pick {
+    current: usize,
+    open: bool,
+}
+
+struct Demo {
+    pick: Entity<Pick>,
+}
 
 pub fn make(_: &mut Window, cx: &mut App) -> AnyView {
-    view(cx, |_| Demo)
+    view(cx, |cx| Demo { pick: cx.new(|_| Pick { current: 0, open: false }) })
+}
+
+/// A dialog with a dropdown: its list opens over the dialog.
+fn form(pick: Entity<Pick>) -> Dialog {
+    dialog("Appearance", move |this, _, cx| {
+        let (current, open) = (pick.read(cx).current, pick.read(cx).open);
+        let weak = pick.downgrade();
+        let on_event = move |event, _: &mut Window, cx: &mut App| {
+            weak.update(cx, |pick, cx| {
+                match event {
+                    MenuEvent::Pick(at) => (pick.current, pick.open) = (at, false),
+                    MenuEvent::Open(open) => pick.open = open,
+                }
+                cx.notify();
+            })
+            .ok();
+        };
+        let select = Dropdown::new(|label| select_face("surface", label, cx).w(px(240.)), "Surface", OPTIONS, current, on_event).open(open);
+        let close = this.clone();
+        dialog_card()
+            .title("Appearance")
+            .description("A list opened in a dialog is over the dialog, and under nothing but a tour or a tooltip.")
+            .child(select)
+            .actions([button("done", "Done", Variant::Solid, Role::Accent, Size::Md, cx).on_press(move |_, w, cx| close.close(w, cx))])
+    })
 }
 
 /// Opens `what` over the window's other dialogs.
@@ -51,6 +87,7 @@ fn stacked(depth: usize) -> Dialog {
 
 impl Render for Demo {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let pick = self.pick.clone();
         page(cx)
             .child(
                 section("DIALOG", cx)
@@ -74,6 +111,16 @@ impl Render for Demo {
                         ),
                     )
                     .child(hint("An alert has its own role and is not closed by a press on the scrim.", cx)),
+            )
+            .child(
+                section("MENU IN A DIALOG", cx)
+                    .child(
+                        row(cx).child(
+                            button("form", "Open a form", Variant::Outline, Role::Neutral, Size::Md, cx)
+                                .on_press(move |_, w, cx| open(form(pick.clone()), w, cx)),
+                        ),
+                    )
+                    .child(hint("A dropdown in a dialog opens over it; it does not reach the tour.", cx)),
             )
             .child(section("MOTION", cx).child(hint(
                 "Tweaks, Motion: full lifts and fades the dialogs under the top one, reduced only fades them, none snaps.",

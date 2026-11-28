@@ -436,8 +436,11 @@ callbacks, a focus trap and its role, one per window as far as input goes.
   `dialog_card()` (title, description, body, actions), the story Overlay / Dialog; tests: Tab stays in the top card,
   Escape and the scrim reach the top only, a press in the card is not the scrim's, a closing card is drawn until its exit
   ends, none snaps.
-- Limits: a `Dropdown` opened in a dialog is under it (kit overlays are priority 1, the dialog's 10; the tour is 2),
-  and Tab in an open one leaves the dialog; an alert's node has no name (gpui-base's `AlertDialog` takes none), its card
+- Stacking: a `deferred` draw's priority is its place among the draws nested in the same layer (a fork change; a
+  stacking context, as the web's): a `Dropdown` (1) in a dialog (10) is over the dialog and under the next layer, a
+  page's is under the tour. The order is page, kit overlays (1), dialogs (10 up), gpui-base's popups (100), the tour
+  (150), gpui-base's tooltips (200). Impulse's own settings dropdown never met it: its dialog was no deferred draw.
+- Limits: Tab in an open `Dropdown` in a dialog leaves the dialog; an alert's node has no name (gpui-base's `AlertDialog` takes none), its card
   is what has the focus, not its primary action, and Enter does not confirm; the page's focus is restored without
   asking whether it is still drawn; a card's builder is given its own element namespace, but not a say in the handles; covered cards stay in the accessibility tree; frame times on the
   GPU are not measured yet (the page is not cached in the gallery, so its own render runs each frame).
@@ -452,8 +455,9 @@ approximate across a ligature, a wrap or a reordered script. A focus ring over e
 Per frame: tab stops as a log, a truncated text's measure cached, `BoundsTree`
 as a splitting R-tree. Cached views: an entity read dirties its readers; only the last frame's ranges replay; none
 while assistive tech is active. A tour's: `paint_spotlight` (a feathered `Shadow::outside`), `cache_views`,
-`capture_focus`, `hold_outside`; deferred draws prepaint in paint's order, so their hitboxes stack as painted. A pop's
-`Styled::nose` (see Noses).
+`capture_focus`, `hold_outside`; deferred draws prepaint in paint's order, so their hitboxes stack as painted. A
+deferred draw's priority counts among the draws nested in the same layer (four levels of 1024: a stacking context). A
+pop's `Styled::nose` (see Noses).
 
 Next, by need:
 

@@ -13,7 +13,7 @@ use super::{Dialogs, dialog, dialog_card};
 use crate::{
     Role,
     testing::{app, draw, press, set_knobs},
-    widgets::{Press, Size, Variant, button, navigable},
+    widgets::{Press, Size, Variant, button, navigable, overlay},
 };
 
 /// What was pressed, in order.
@@ -101,7 +101,10 @@ impl Run {
 
     fn click_center(&mut self) {
         let size = self.cx.update_window(self.window, |_, window, _| window.viewport_size()).unwrap();
-        let (x, y) = (f32::from(size.width) / 2., f32::from(size.height) / 2.);
+        self.click_at(f32::from(size.width) / 2., f32::from(size.height) / 2.);
+    }
+
+    fn click_at(&mut self, x: f32, y: f32) {
         let (position, modifiers) = (point(gpui_kit::px(x), gpui_kit::px(y)), Default::default());
         for event in [
             PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }),
@@ -228,4 +231,26 @@ fn closing_the_top_hands_the_focus_to_the_card_under_it() {
     run.press("escape");
     run.press("tab enter");
     assert_eq!(run.take(), ["b-1"], "closing it hands the focus to the card under");
+}
+
+#[test]
+fn a_layer_declared_in_a_dialog_is_over_it() {
+    let mut run = Run::new(Motion::Full);
+    let log = run.log.clone();
+    let make = dialog("pop", move |_, _, _| {
+        let log = log.clone();
+        // A 100 px layer of the kit's overlay priority (1) over the dialog's own 300 px block (10).
+        div()
+            .id("card")
+            .size(gpui_kit::px(300.))
+            .child(overlay(div().id("layer").size(gpui_kit::px(100.)).on_click(move |_, _, _| log.borrow_mut().push("layer"))))
+    });
+    run.cx.update_window(run.window, |_, window, cx| run.dialogs.open(make, window, cx)).unwrap();
+    draw(&mut run.cx, run.window);
+    run.wait(1000);
+    let size = run.cx.update_window(run.window, |_, window, _| window.viewport_size()).unwrap();
+    // The card is centered, 300 px: its corner is 150 px up and left of the center; the layer is over that corner.
+    let (x, y) = (f32::from(size.width) / 2. - 100., f32::from(size.height) / 2. - 100.);
+    run.click_at(x, y);
+    assert_eq!(run.take(), ["layer"], "a layer declared in a dialog is over it, as a menu in a dialog is");
 }

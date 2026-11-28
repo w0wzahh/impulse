@@ -46,6 +46,8 @@ pub enum TourEvent {
 const PATIENCE: Duration = Duration::from_secs(2);
 /// The width of the ring, as `border_2`.
 const RING: Pixels = px(2.);
+/// In `deferred`'s order: over gpui-base's popups (100), under its tooltips (200).
+const TOUR: usize = 150;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Button {
@@ -90,9 +92,10 @@ impl Tours {
         Self { guide: Rc::new(guide), window: window.window_handle(), target: target(window, cx), run: None, entered: 0, buttons }
     }
 
-    /// The runner over the window, above `overlay`'s pops (1); cached, so no tour costs nothing.
+    /// The runner over the window, over what the page and its dialogs (10 and over) have: a pop's list in a dialog is in
+    /// the dialog's own stack, under this; under gpui-base's tooltips (200). Cached, so no tour costs nothing.
     pub fn layer(this: &Entity<Self>) -> Deferred {
-        deferred(this.clone().cached(StyleRefinement::default().absolute().top_0().left_0().size_full())).with_priority(2)
+        deferred(this.clone().cached(StyleRefinement::default().absolute().top_0().left_0().size_full())).with_priority(TOUR)
     }
 
     pub fn start(&mut self, tour: &'static Tour, cx: &mut Context<Self>) {

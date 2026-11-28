@@ -1021,6 +1021,11 @@ impl std::ops::Deref for ElementIdStack {
     }
 }
 
+/// Impulse: a deferred draw's key is its priority in each layer it is nested in, a digit in base `STACK_BASE`, the
+/// outermost the most significant: draws sort by it, so a nested one stays between its layer and the next.
+const STACK_LEVELS: usize = 4;
+const STACK_BASE: usize = 1024;
+
 pub(crate) struct DeferredDraw {
     current_view: EntityId,
     priority: usize,
@@ -1299,9 +1304,11 @@ pub struct Window {
     #[cfg(feature = "profiler")]
     pub(crate) window_profiler: profiler::WindowProfiler,
     last_input_modality: InputModality,
-    /// Impulse: the priority of the deferred draw being prepainted, which an outline in it takes;
-    /// `None` once they are, as an outline queued later would be painted unprepainted.
+    /// Impulse: the key (see `STACK_LEVELS`) of the deferred draw being prepainted, which an outline in it
+    /// takes; `None` once they are, as an outline queued later would be painted unprepainted.
     pub(crate) deferred_priority: Option<usize>,
+    /// Impulse: how many deferred draws deep the one being prepainted is; 0 is the tree itself.
+    deferred_depth: usize,
     /// Impulse: draws begun; a cached view replays only ranges of the one before.
     pub(crate) frame_number: u64,
     /// Impulse: focus moved by the keyboard; the next draw scrolls it into view (`revealing`).
@@ -2435,6 +2442,7 @@ impl Window {
             window_profiler: profiler::WindowProfiler::new(handle.window_id())?,
             last_input_modality: InputModality::Mouse,
             deferred_priority: None,
+            deferred_depth: 0,
             frame_number: 0,
             reveal_focus: false,
             revealing: false,
@@ -3962,6 +3970,7 @@ impl Window {
         self.invalidator.set_phase(DrawPhase::Prepaint);
         self.tooltip_bounds.take();
         self.deferred_priority = Some(0);
+        self.deferred_depth = 0;
 
         self.a11y.sync_active_flag();
         if self.a11y.is_active() {
@@ -4214,6 +4223,7 @@ impl Window {
                 self.next_frame.dispatch_tree.set_active_node(parent_node);
                 self.deferred_priority =
                     Some(self.next_frame.deferred_draws[deferred_draw_ix].priority);
+                self.deferred_depth = depth + 1;
 
                 let prepaint_start = self.prepaint_index();
                 if let Some(mut element) = element {
@@ -4251,6 +4261,7 @@ impl Window {
             self.text_style_stack.clear();
         }
         self.deferred_priority = None;
+        self.deferred_depth = 0;
     }
 
     fn paint_deferred_draws(&mut self, cx: &mut App) {
@@ -4831,6 +4842,21 @@ impl Window {
         priority: usize,
         content_mask: Option<ContentMask<Pixels>>,
     ) {
+        // Impulse: a stacking context. The draw's place is its priority within the deferred draw it is declared in:
+        // one nested in a layer stays over that layer and under the next one, whatever its number.
+        let level = self.deferred_depth.min(STACK_LEVELS - 1);
+        let digit = priority.min(STACK_BASE - 1) * STACK_BASE.pow((STACK_LEVELS - 1 - level) as u32);
+        self.defer_draw_keyed(element, absolute_offset, self.deferred_priority.unwrap_or(0) + digit, content_mask);
+    }
+
+    /// `defer_draw` at a key as it is: where an outline stands in the layer it decorates.
+    fn defer_draw_keyed(
+        &mut self,
+        element: AnyElement,
+        absolute_offset: Point<Pixels>,
+        priority: usize,
+        content_mask: Option<ContentMask<Pixels>>,
+    ) {
         self.invalidator.debug_assert_prepaint();
         let parent_node = self.next_frame.dispatch_tree.active_node_id().unwrap();
         self.next_frame.deferred_draws.push(DeferredDraw {
@@ -4890,7 +4916,7 @@ impl Window {
         let mask = ContentMask {
             bounds: ancestors.dilate(reach.max(px(0.))),
         };
-        self.defer_draw(element, outer.origin, priority, Some(mask));
+        self.defer_draw_keyed(element, outer.origin, priority, Some(mask));
     }
 
     /// Creates a new painting layer for the specified bounds. A "layer" is a batch
