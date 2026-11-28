@@ -544,6 +544,38 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
    `Look`, gpui-component's theme and the kit's tokens are projections of it. A preset picker in the settings; a
    user's readability file (brighter text, a lighter page, a bigger font) is a few keys over `impulse`.
 
+### Audit of `crates/shell` against the kit (four explorers, 2026-11-28; counts are theirs)
+
+- Replaces in place: `button` (46 sites), `icon_button` (19), `switch` (12), `segmented` (8), `list_row` (12), `badge`, `tip` (12,
+  through one `TipLayer`), `dialog` (9), `dropdown` (5), `brackets`, `tracked()` (27) and `.to_uppercase()` (19) by `Text`
+  roles. The shell has no Tab handler and no focus ring: `navigable` and `bind_keys` on `Root` bring both.
+- Stays in the shell: `Texts` and the keys, art, assets, the map's canvas, the overlay's Win32 windows, the plugin
+  fields' mapping; `flash_button` and `notice` as composites over `button` and `panel`.
+- Blocking gaps of the kit:
+  1. English literals: `switch` ("Off", "On") and `number_input` ("Decrease", "Increase") take them as parameters; the shell's
+     checks forbid literal captions and the pseudo-locale would leak them.
+  2. A dialog that Escape and the scrim do not close (`Disclaimer`): `.alert()` still closes on Escape.
+  3. A popover opened from outside (`open`, `on_open_change`: the hotkeys' conflict), and a way to ask what dialogs are open.
+  4. `button.disabled(..)`; 5. a context menu at a point (the collections' right click); 6. vertical `Tabs` with a badge
+     (the settings' rail); 7. per-script fonts and fallbacks (`Exo 2`, the CJK chain) in the tokens; 8. D3D11: backdrop,
+     outer shadow (the tour's spotlight), nose, the video stage. Impulse's own preset (flat, radius 0) needs no backdrop.
+- Needed: dropdown `Align::End` and an editable trigger (folder rows); `VirtualList` (the log, the map's 100-row sidebar:
+  a `ListBox` makes a focus handle per row); a search field that drives a list by arrows (the game picker); a dialog's
+  scrolling body and Enter; `keycap` with a truncation tip and states; markdown and selectable text on tokens; a
+  per-window material without a backdrop for the HUD and the glance (a transparent root, no stage); text steps 13, 16
+  and 24 and a lowercase mono role; a sunken surface (16 uses); a categorical palette; a collapsible's header slot; a
+  segmented or indeterminate `Progress`; `Toast`, `Sheet`, `HoverCard`, `Toolbar`; a popover anchored to a canvas item.
+- Seams: `Dialogs` and `TipLayer` mount at `Root`, outside the cached `Page`; a token change is `refresh_windows`.
+  Settings stays the one writer: a `theme.json` in `client::storage::Paths`, the accent moved once into a patch over
+  `impulse`, the reduce-motion pref kept (the kit's motion already takes the stricter). The kit as a crate adds rows to
+  `GRAPH` and the GPUI list, `architecture.md`, `CLAUDE.md` and the journal's `OURS`; as a repository, none. Both pin
+  `gpui-kit =0.9.1` and the same vendor patches.
+- Colors: 353 uses of 26 constants, 444 helper calls, 38 hex. The seven greys fall to four text levels. No token:
+  `SUNKEN`, `STATUSBAR`, `AVATAR`, the storage bar's 8 colors, the QR's fixed black and white, the map's own colors.
+  Control heights (button 26, action 38, segmented 26 and 28, switch 24) become `character.controls`, so rows shift.
+- Cost: no blur on the map's chips, the pin card over a video or the HUD's docks (a drag notifies per move); the `Hud` is
+  not cached. `LIVE`'s `with_animation` becomes a kit motion.
+
 ## Decided
 
 - The theme crate knows no GPUI and writes the web's `theme.css` too.
