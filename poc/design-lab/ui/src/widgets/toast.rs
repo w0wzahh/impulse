@@ -9,7 +9,9 @@ use gpui_kit::{
     Anchor, App, AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Render, RenderOnce, SharedString, Styled,
     WeakEntity, WeakFocusHandle, Window, anchored,
     base::{Toast as Root, ToastManager, ToastMotion, ToastOptions, ToastStack, ToastStackState, ToastTransitionStatus},
-    deferred, div, point, px,
+    deferred, div, point,
+    prelude::*,
+    px,
 };
 
 use crate::{
@@ -94,6 +96,35 @@ impl ToastHandle {
     }
 }
 
+/// Where the stack stands in the window: a corner, or the middle of the top or the bottom edge.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Spot {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    BottomLeft,
+    BottomCenter,
+    #[default]
+    BottomRight,
+}
+
+impl Spot {
+    fn anchor(self) -> Anchor {
+        match self {
+            Self::TopLeft => Anchor::TopLeft,
+            Self::TopCenter => Anchor::TopCenter,
+            Self::TopRight => Anchor::TopRight,
+            Self::BottomLeft => Anchor::BottomLeft,
+            Self::BottomCenter => Anchor::BottomCenter,
+            Self::BottomRight => Anchor::BottomRight,
+        }
+    }
+
+    fn at_bottom(self) -> bool {
+        matches!(self, Self::BottomLeft | Self::BottomCenter | Self::BottomRight)
+    }
+}
+
 /// The window's toasts.
 #[derive(Clone, IntoElement)]
 pub struct Toasts {
@@ -109,6 +140,7 @@ impl Toasts {
             state: ToastStackState::default(),
             focus: cx.focus_handle(),
             next: 0,
+            spot: Spot::default(),
         });
         hosts::register(window.window_handle().window_id(), &host, "Toasts", cx);
         Self { host }
@@ -119,7 +151,15 @@ impl Toasts {
         hosts::of(window, cx).map(|host| Self { host })
     }
 
-    /// Shows `toast` over the others, in the corner.
+    /// Moves the stack, those on it too; the bottom right is where it starts.
+    pub fn place(&self, spot: Spot, cx: &mut App) {
+        self.host.update(cx, |host, cx| {
+            host.spot = spot;
+            cx.notify();
+        });
+    }
+
+    /// Shows `toast` over the others, at its spot.
     pub fn push(&self, toast: Toast, cx: &mut App) -> ToastHandle {
         let id = self.host.update(cx, |host, cx| host.push(toast, cx));
         ToastHandle { host: self.host.downgrade(), id }
@@ -155,6 +195,7 @@ struct Host {
     state: ToastStackState,
     focus: FocusHandle,
     next: u64,
+    spot: Spot,
 }
 
 impl Host {
@@ -206,26 +247,26 @@ impl Render for Host {
         if self.manager.iter().any(|(_, toast, status)| status != ToastTransitionStatus::Present || toast.timeout.is_some()) {
             window.request_animation_frame();
         }
-        let mut stack = ToastStack::new("toasts", self.state.clone())
-            .placement(Anchor::BottomRight)
-            .motion(motion(cx))
-            .focus_handle(self.focus.clone());
+        let mut stack =
+            ToastStack::new("toasts", self.state.clone()).placement(self.spot.anchor()).motion(motion(cx)).focus_handle(self.focus.clone());
         for (&id, toast, status) in self.manager.visible(SHOWN) {
             let ending = status == ToastTransitionStatus::Ending;
             let shown = present((("toast", id), "shown"), !ending, window, cx).progress;
             let card = card(id, toast, status, shown, cx);
             stack = stack.item(("toast", id), card);
         }
-        // A box of the window's size, the stack in its corner: nothing in it takes a press the page could have.
+        // A box of the window's size, the stack at its spot: nothing in it takes a press the page could have.
         let viewport = window.viewport_size();
-        let corner = div()
-            .w(viewport.width)
-            .h(viewport.height)
-            .p(px(MARGIN))
-            .flex()
-            .items_end()
-            .justify_end()
-            .child(div().w(px(WIDTH)).child(stack));
+        let corner = div().w(viewport.width).h(viewport.height).p(px(MARGIN)).flex().map(|corner| match self.spot {
+            Spot::TopLeft | Spot::BottomLeft => corner.justify_start(),
+            Spot::TopCenter | Spot::BottomCenter => corner.justify_center(),
+            Spot::TopRight | Spot::BottomRight => corner.justify_end(),
+        });
+        let corner = match self.spot.at_bottom() {
+            true => corner.items_end(),
+            false => corner.items_start(),
+        }
+        .child(div().w(px(WIDTH)).child(stack));
         deferred(anchored().position(point(px(0.), px(0.))).child(corner)).with_priority(PRIORITY).into_any_element()
     }
 }
@@ -276,7 +317,7 @@ mod tests {
     use gpui_kit::{AnyWindowHandle, Context, FocusHandle, IntoElement, Render, TestAppContext, Window, div, prelude::*};
     use tweak_theme::{Knobs, Motion};
 
-    use super::{Toasts, toast};
+    use super::{Spot, Toasts, toast};
     use crate::{
         testing::{app, draw, hover, press, set_knobs},
         widgets::navigable,
@@ -461,5 +502,39 @@ mod tests {
         run.wait(1_100);
         run.wait(300);
         assert_eq!(run.mounted(), 0, "a new stack does not wait for a pointer that left with the old one");
+    }
+
+    /// Whether a timed toast stood at `spot` is still there well past its time, held because the pointer was put where
+    /// a toast at `probe` would be.
+    fn held_at(spot: Spot, probe: Spot) -> bool {
+        let mut run = Run::new(Motion::None);
+        let (toasts, window) = (run.toasts.clone(), run.window);
+        run.cx.update(|cx| {
+            toasts.place(spot, cx);
+            toasts.push(toast("Held").timeout(Duration::from_secs(1)), cx);
+        });
+        run.wait(0);
+        let size = run.cx.update_window(window, |_, window, _| window.viewport_size()).unwrap();
+        let (w, h, edge) = (f32::from(size.width), f32::from(size.height), super::MARGIN + 20.);
+        let x = match probe {
+            Spot::TopLeft | Spot::BottomLeft => edge,
+            Spot::TopCenter | Spot::BottomCenter => w / 2.,
+            Spot::TopRight | Spot::BottomRight => w - edge,
+        };
+        let y = if probe.at_bottom() { h - edge } else { edge };
+        hover(&mut run.cx, window, x, y);
+        run.wait(3_000);
+        run.mounted() == 1
+    }
+
+    #[test]
+    fn the_stack_stands_where_it_is_placed() {
+        use Spot::*;
+        for spot in [TopLeft, TopCenter, TopRight, BottomLeft, BottomCenter, BottomRight] {
+            assert!(held_at(spot, spot), "{spot:?} holds a pointer put there");
+        }
+        assert!(!held_at(BottomRight, TopLeft), "and the bottom right, where it starts, does not hold one at the top left");
+        assert!(!held_at(TopCenter, BottomRight));
+        assert!(!held_at(BottomLeft, BottomRight));
     }
 }

@@ -1,10 +1,19 @@
 use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, prelude::*};
 use tweak_ui::{
     Role,
-    widgets::{Press, Size, Toast, Toasts, Variant, button, hint, toast},
+    widgets::{Press, Size, Spot, Toast, Toasts, Variant, button, hint, toast},
 };
 
 use super::{page, row, section, view};
+
+const SPOTS: [(&str, &str, Spot); 6] = [
+    ("top-left", "Top left", Spot::TopLeft),
+    ("top-center", "Top center", Spot::TopCenter),
+    ("top-right", "Top right", Spot::TopRight),
+    ("bottom-left", "Bottom left", Spot::BottomLeft),
+    ("bottom-center", "Bottom center", Spot::BottomCenter),
+    ("bottom-right", "Bottom right", Spot::BottomRight),
+];
 
 struct Demo;
 
@@ -50,6 +59,21 @@ impl Render for Demo {
                     )))
                     .child(hint(
                         "It stays until it is dismissed, from its button, its action or the cross. The focus goes back where it was.",
+                        cx,
+                    )),
+            )
+            .child(
+                section("PLACE", cx)
+                    .child(row(cx).children(SPOTS.iter().map(|&(id, label, spot)| {
+                        button(id, label, Variant::Outline, Role::Neutral, Size::Md, cx).on_press(move |_, w, cx| {
+                            if let Some(toasts) = Toasts::of(w, cx) {
+                                toasts.place(spot, cx);
+                            }
+                            show(toast(label).body("The stack stands here from now on."), w, cx);
+                        })
+                    })))
+                    .child(hint(
+                        "A corner, or the middle of the top or the bottom edge. It is the window's, and it starts at the bottom right.",
                         cx,
                     )),
             )

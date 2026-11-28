@@ -197,7 +197,7 @@ Right walk its controls, wrapping, with Tab walking them too; `separator` betwee
 (a value, `.parts(..)` of a whole, or `.indeterminate()`) and `callout` (a tone, a title and a text; it can fold). Flat: `toggle` (a button on or off), `collapsible`
 (a header over a body, folded by the caller's `open`: a header that is a button with a chevron, or a plain one, with
 `.trailing(..)` controls beside it that a press on never folds; the callout is built on it), `toast` (a title, a text, a
-tone, `.action(..)`, `.sticky()`; pushed to the window's `Toasts`, which mounts at the root as `Dialogs` does), `tip` (a tooltip, see Tooltips). A select's list is as
+tone, `.action(..)`, `.sticky()`; pushed to the window's `Toasts`, which mounts at the root as `Dialogs` does and stands at a `Spot`, the bottom right unless `place` says: a corner or the middle of the top or bottom edge), `tip` (a tooltip, see Tooltips). A select's list is as
 wide as its trigger, left-aligned under it, unless `.width` says; the trigger's width is the last frame's, and a change
 repaints the view. The radio-like trio shares
 its keys (`roving::pick_keys`) and keys an item's focus by its label, so a reorder keeps it. A text or number field's
