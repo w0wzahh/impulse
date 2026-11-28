@@ -82,6 +82,24 @@ fn discard() -> Dialog {
     .alert()
 }
 
+/// A long body: the title and the actions stay in view and the body scrolls. Enter confirms while the card has the focus.
+fn long() -> Dialog {
+    dialog("Release notes", |this, _, cx| {
+        let close = this.clone();
+        let lines = (1..=40).map(|at| hint(format!("Line {at} of a body taller than the window."), cx));
+        dialog_card().title("Release notes").closable(this).children(lines).actions([button(
+            "done",
+            "Done",
+            Variant::Solid,
+            Role::Accent,
+            Size::Md,
+            cx,
+        )
+        .on_press(move |_, w, cx| close.close(w, cx))])
+    })
+    .on_confirm(|this, w, cx| this.close(w, cx))
+}
+
 /// A dialog that opens another over itself: `depth` is how many there are already.
 fn stacked(depth: usize) -> Dialog {
     dialog(format!("Dialog {depth}"), move |this, _, cx| {
@@ -133,6 +151,16 @@ impl Render for Demo {
                         ),
                     )
                     .child(hint("For what must be answered: neither Escape nor the scrim closes it.", cx)),
+            )
+            .child(
+                section("LONG BODY", cx)
+                    .child(
+                        row(cx).child(
+                            button("long", "Open release notes", Variant::Outline, Role::Neutral, Size::Md, cx)
+                                .on_press(|_, w, cx| open(long(), w, cx)),
+                        ),
+                    )
+                    .child(hint("The body scrolls between the title and the actions; the cross closes; Enter confirms while the card has the focus.", cx)),
             )
             .child(
                 section("MENU IN A DIALOG", cx)

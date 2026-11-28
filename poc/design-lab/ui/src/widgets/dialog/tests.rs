@@ -1,11 +1,15 @@
 //! The stack in a headless window: the focus goes in and comes back, Tab stays in the top card, Escape and a press on the
 //! scrim reach the top only, a closing card is drawn until its exit ends.
 
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
 
 use gpui_kit::{
-    AnyWindowHandle, AppContext, Context, FocusHandle, IntoElement, MouseButton, MouseDownEvent, PlatformInput, Render, TestAppContext,
-    Window, div, point, prelude::*,
+    AnyWindowHandle, AppContext, Bounds, Context, FocusHandle, IntoElement, MouseButton, MouseDownEvent, Pixels, PlatformInput, Render,
+    TestAppContext, Window, base::ElementExt, div, point, prelude::*, px,
 };
 use tweak_theme::{Knobs, Motion};
 
@@ -279,4 +283,47 @@ fn a_persistent_dialog_ignores_escape_and_the_scrim_and_closes_by_its_own_handle
     run.press("tab enter");
     let (any, mine) = run.cx.update(|cx| (run.dialogs.any_open(cx), handle.is_open(cx)));
     assert!(!any && !mine, "its own button does");
+}
+
+#[test]
+fn enter_confirms_while_the_card_has_the_focus_and_a_control_in_it_keeps_its_own() {
+    let mut run = Run::new(Motion::None);
+    let log = run.log.clone();
+    let confirmed = log.clone();
+    let make = dialog("ask", move |_, _, cx| {
+        let log = log.clone();
+        dialog_card().title("Ask").actions([
+            button("yes", "Yes", Variant::Solid, Role::Accent, Size::Md, cx).on_press(move |_, _, _| log.borrow_mut().push("yes"))
+        ])
+    })
+    .on_confirm(move |_, _, _| confirmed.borrow_mut().push("confirm"));
+    run.open_made(make);
+    run.press("enter");
+    assert_eq!(run.take(), ["confirm"], "the card has the focus as it opens");
+    run.press("tab enter");
+    assert_eq!(run.take(), ["yes"], "a button that has it keeps its Enter");
+}
+
+#[test]
+fn a_closable_card_has_a_cross_and_a_long_body_scrolls_between_its_title_and_its_actions() {
+    let mut run = Run::new(Motion::None);
+    let seen = Rc::new(Cell::new(Bounds::<Pixels>::default()));
+    let cell = seen.clone();
+    let make = dialog("long", move |this, _, cx| {
+        let cell = cell.clone();
+        dialog_card().title("Long").closable(this).child(div().h(px(5000.))).actions([button(
+            "ok",
+            "OK",
+            Variant::Solid,
+            Role::Accent,
+            Size::Md,
+            cx,
+        )
+        .on_prepaint(move |bounds, _, _| cell.set(bounds))])
+    });
+    let handle = run.open_made(make);
+    let height = run.cx.update_window(run.window, |_, window, _| window.viewport_size().height).unwrap();
+    assert!(seen.get().bottom() <= height, "the actions stay in the window: {:?} of {height:?}", seen.get());
+    run.press("tab enter");
+    assert!(!run.cx.update(|cx| handle.is_open(cx)), "the cross is the first stop and closes it");
 }

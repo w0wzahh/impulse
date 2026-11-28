@@ -5,7 +5,7 @@ use gpui_kit::{
 
 use crate::{
     Text, tokens,
-    widgets::{name, pop, text},
+    widgets::{DialogHandle, Press, button::glyph, icon, icon_button, name, pop, text},
 };
 
 /// The width a card is its own up to; a narrower window narrows it.
@@ -18,11 +18,12 @@ pub struct DialogCard {
     description: Option<SharedString>,
     body: Vec<AnyElement>,
     actions: Vec<AnyElement>,
+    close: Option<DialogHandle>,
     style: StyleRefinement,
 }
 
 pub fn dialog_card() -> DialogCard {
-    DialogCard { title: None, description: None, body: Vec::new(), actions: Vec::new(), style: StyleRefinement::default() }
+    DialogCard { title: None, description: None, body: Vec::new(), actions: Vec::new(), close: None, style: StyleRefinement::default() }
 }
 
 impl DialogCard {
@@ -33,6 +34,12 @@ impl DialogCard {
 
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
+        self
+    }
+
+    /// A cross at the title's end that closes the dialog `handle` is of.
+    pub fn closable(mut self, handle: &DialogHandle) -> Self {
+        self.close = Some(handle.clone());
         self
     }
 
@@ -58,18 +65,29 @@ impl Styled for DialogCard {
 impl RenderOnce for DialogCard {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(cx);
-        let Self { title, description, body, actions, style } = self;
+        let Self { title, description, body, actions, close, style } = self;
+        let cross = close.map(|handle| {
+            icon_button("close", "Close", icon(glyph::X, 14., t.color.text_3), 26., cx)
+                .on_press(move |_, window, cx| handle.close(window, cx))
+        });
+        let head = (title.is_some() || cross.is_some()).then(|| {
+            div().flex().items_center().justify_between().gap(t.u(2.)).children(title.map(|title| name(title, cx))).children(cross)
+        });
+        // A body taller than the window scrolls between the title and the actions, which stay in view.
         pop(cx)
             .w(px(WIDTH))
             .min_w_0()
             .max_w_full()
+            .min_h_0()
             .p(t.u(5.))
             .flex()
             .flex_col()
             .gap(t.u(3.))
-            .children(title.map(|title| name(title, cx)))
+            .children(head)
             .children(description.map(|text_| text(Text::Body, text_, cx).text_color(t.color.text_2)))
-            .children(body)
+            .when(!body.is_empty(), |card| {
+                card.child(div().id("body").flex().flex_col().gap(t.u(3.)).min_h_0().overflow_y_scroll().children(body))
+            })
             .when(!actions.is_empty(), |card| card.child(div().flex().justify_end().gap(t.u(2.)).pt(t.u(2.)).children(actions)))
             .refine_style(&style)
     }

@@ -486,7 +486,7 @@ callbacks, a focus trap and its role, one per window as far as input goes.
   page's is under the tour. The order is page, kit overlays (1), dialogs (10 up), gpui-base's popups (100), the tour
   (150), gpui-base's tooltips (200). Impulse's own settings dropdown never met it: its dialog was no deferred draw.
 - Limits: Tab in an open `Dropdown` in a dialog leaves the dialog; an alert's node has no name (gpui-base's `AlertDialog` takes none), its card
-  is what has the focus, not its primary action, and Enter does not confirm; the page's focus is restored without
+  is what has the focus, not its primary action (`on_confirm` is Enter while the card itself has it); the page's focus is restored without
   asking whether it is still drawn; a card's builder is given its own element namespace, but not a say in the handles; covered cards stay in the accessibility tree; frame times on the
   GPU are not measured yet (the page is not cached in the gallery, so its own render runs each frame).
 - Not now: scale, a sheet and a toast on the same host, a declarative `open` in a tree (a render cannot order the
@@ -586,10 +586,9 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
 - Needed, all of them the kit's look and variants over what exists, none an engine (`uniform_list` and `list` are GPUI's,
   `VirtualList` gpui-base's, and the shell already uses `uniform_list`): an editable `Dropdown` trigger (folder rows;
   `Align::End` is done); `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
-  virtual one would make them for the rows drawn); a search field that drives a list by arrows (the game picker); a dialog's
-  scrolling body and Enter; markdown and selectable text on tokens; a per-window material without a backdrop for the HUD
+  virtual one would make them for the rows drawn); a search field that drives a list by arrows (the game picker); markdown and selectable text on tokens; a per-window material without a backdrop for the HUD
   and the glance (a transparent root, no stage); `Sheet`, `HoverCard`, `Toolbar`; a popover anchored to a canvas item.
-  Done: a collapsible's trailing controls, `Toast` (gpui-base's `ToastManager` and `ToastStack`; the timing follows the
+  Done: a dialog card's scrolling body and cross (`closable`) and `Dialog::on_confirm`, a collapsible's trailing controls, `Toast` (gpui-base's `ToastManager` and `ToastStack`; the timing follows the
   motion level, the focus goes back where it was on a press that takes a toast away), the truncation tip (`clipped`, `keycap`), the roles `Lead` (16), `Headline` (24)
   and `Code` (lowercase mono; 13 is `Hint`), the palette's `sunken` (`well`) and `series` (8 colors), `progress` in parts and
   waiting.

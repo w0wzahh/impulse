@@ -29,6 +29,7 @@ const INERT: usize = 9;
 
 type Build = Rc<dyn Fn(&DialogHandle, &mut Window, &mut App) -> AnyElement>;
 type Closed = Rc<dyn Fn(&mut Window, &mut App)>;
+type Confirm = Rc<dyn Fn(&DialogHandle, &mut Window, &mut App)>;
 
 /// What to open: a name for assistive tech, and the card, built each frame it is shown.
 #[derive(Clone)]
@@ -38,6 +39,7 @@ pub struct Dialog {
     persistent: bool,
     build: Build,
     closed: Option<Closed>,
+    confirm: Option<Confirm>,
 }
 
 pub fn dialog<E: IntoElement>(
@@ -50,6 +52,7 @@ pub fn dialog<E: IntoElement>(
         persistent: false,
         build: Rc::new(move |handle, window, cx| build(handle, window, cx).into_any_element()),
         closed: None,
+        confirm: None,
     }
 }
 
@@ -63,6 +66,13 @@ impl Dialog {
     /// Neither Escape nor a press on the scrim closes it: only its own handle does, from a button in it.
     pub fn persistent(mut self) -> Self {
         self.persistent = true;
+        self
+    }
+
+    /// Enter while the card itself has the focus, as it has when the dialog opens: `confirm` runs. A control in the card
+    /// that has the focus keeps its Enter, and `confirm` is the one to close the dialog if it should.
+    pub fn on_confirm(mut self, confirm: impl Fn(&DialogHandle, &mut Window, &mut App) + 'static) -> Self {
+        self.confirm = Some(Rc::new(confirm));
         self
     }
 
@@ -258,6 +268,7 @@ impl Render for Host {
                 .flex()
                 .flex_col()
                 .max_w_full()
+                .max_h_full()
                 .child(card);
             cards = true;
 
@@ -265,6 +276,18 @@ impl Render for Host {
                 layers.push(layer(INERT, viewport, padding, card));
                 continue;
             }
+            let card = match entry.dialog.confirm.clone() {
+                Some(confirm) => {
+                    let (handle, focus) = (handle.clone(), entry.focus.clone());
+                    card.on_key_down(move |event, window, cx| {
+                        if event.keystroke.key == "enter" && !event.keystroke.modifiers.modified() && focus.is_focused(window) {
+                            confirm(&handle, window, cx);
+                            cx.stop_propagation();
+                        }
+                    })
+                }
+                None => card,
+            };
             let (closed, escape, persistent) = (handle.clone(), handle, entry.dialog.persistent);
             let closed = move |_: &ClickEvent, window: &mut Window, cx: &mut App| closed.close(window, cx);
             // The scrim is the host's; this backdrop only takes the press, for the top dialog to close on.
