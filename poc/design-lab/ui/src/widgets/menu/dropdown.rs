@@ -3,6 +3,7 @@ use std::{mem, rc::Rc};
 use gpui_kit::{
     App, Div, FocusHandle, Pixels, Role as Aria, SharedString, Stateful, Window,
     base::{Align, ElementExt},
+    component::input::{MoveDown, MoveUp},
     prelude::*,
     px,
 };
@@ -43,6 +44,7 @@ pub struct Dropdown {
     width: Option<Pixels>,
     align: Align,
     anchor: Option<Anchor>,
+    editable: Option<FocusHandle>,
     on_event: OnEvent,
 }
 
@@ -67,6 +69,7 @@ impl Dropdown {
             width: None,
             align: Align::Start,
             anchor: None,
+            editable: None,
             on_event,
         }
     }
@@ -95,6 +98,14 @@ impl Dropdown {
         self
     }
 
+    /// A trigger that holds a text field, which has the focus `field`: the trigger is no button and no tab stop, a press
+    /// on it does not open the list (the caller's own button in it sends `MenuEvent::Open`), Down and Up in the field open
+    /// it, and the focus goes back to the field.
+    pub fn editable(mut self, field: &FocusHandle) -> Self {
+        self.editable = Some(field.clone());
+        self
+    }
+
     /// A tour's target: the trigger as `anchor`, an option as `anchor.item(at)`.
     pub fn anchor(mut self, anchor: Anchor) -> Self {
         self.anchor = Some(anchor);
@@ -116,7 +127,7 @@ impl RenderOnce for Dropdown {
 
 impl Dropdown {
     fn face(self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-        let Self { trigger, name, options, current, open, disabled, width, align, anchor, on_event } = self;
+        let Self { trigger, name, options, current, open, disabled, width, align, anchor, editable, on_event } = self;
         let value = options.get(current).cloned().unwrap_or_default();
         let mut trigger = control(trigger, Aria::ComboBox, name.clone(), cx).aria_value(value);
         if disabled {
@@ -125,23 +136,36 @@ impl Dropdown {
         let id = id_of(&mut trigger);
         let held = window.use_keyed_state(id.clone(), cx, |_, cx| Held { trigger: cx.focus_handle().tab_stop(true), open: false });
         let seen = seen(&id, window, cx);
-        let (focus, was_open) = held.update(cx, |held, _| (held.trigger.clone(), mem::replace(&mut held.open, open)));
+        let (own, was_open) = held.update(cx, |held, _| (held.trigger.clone(), mem::replace(&mut held.open, open)));
         let toggle = on_event.clone();
-        // Its tab stop is its handle's.
-        let trigger = trigger
-            .relative()
-            .aria_expanded(open)
-            .track_focus(&focus)
-            .on_activate(move |_, window, cx| toggle(MenuEvent::Open(!open), window, cx));
+        let trigger = trigger.relative().aria_expanded(open);
+        // Its tab stop is its handle's, or the field's.
+        let (trigger, focus) = match editable.clone() {
+            Some(field) => (trigger, field),
+            None => (trigger.track_focus(&own).on_activate(move |_, window, cx| toggle(MenuEvent::Open(!open), window, cx)), own),
+        };
         let target = seen.read(cx).bounds().filter(|_| open);
         let Some(target) = target else {
             let opens = on_event.clone();
-            return trigger.on_prepaint(watch(&seen, None)).on_key_down(move |event, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "down" | "up") {
-                    pressing(window, cx, |window, cx| opens(MenuEvent::Open(true), window, cx));
-                    cx.stop_propagation();
+            let open_now = move |window: &mut Window, cx: &mut App| {
+                pressing(window, cx, |window, cx| opens(MenuEvent::Open(true), window, cx));
+                cx.stop_propagation();
+            };
+            let trigger = trigger.on_prepaint(watch(&seen, None));
+            // A field's own Up and Down are its caret's: they are taken ahead of it.
+            return match editable {
+                Some(_) => {
+                    let up = open_now.clone();
+                    trigger
+                        .capture_action(move |_: &MoveUp, window, cx| up(window, cx))
+                        .capture_action(move |_: &MoveDown, window, cx| open_now(window, cx))
                 }
-            });
+                None => trigger.on_key_down(move |event, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "down" | "up") {
+                        open_now(window, cx);
+                    }
+                }),
+            };
         };
         let hide: Close = {
             let on_event = on_event.clone();
@@ -151,6 +175,8 @@ impl Dropdown {
         let over = Over::default();
         let trigger = over.outside(trigger, hide.clone());
         let t = tokens(cx);
+        // An option out of range is none: the list opens on its first.
+        let chosen = (current < options.len()).then_some(current);
         let rows = options.into_iter().enumerate().map(|(at, option)| {
             let (pick, focus) = (on_event.clone(), focus.clone());
             list_option(("option", at), option.clone(), at == current, cx)
@@ -166,7 +192,7 @@ impl Dropdown {
         });
         let list =
             pop(cx).id("menu").min_w(width.unwrap_or(target.size.width)).max_h(px(300.)).overflow_y_scroll().p(t.u(1.)).flex().flex_col();
-        let list = ListBox::new(list, name, Some(current)).rows(rows).in_pop(!was_open).anchor(anchor);
+        let list = ListBox::new(list, name, chosen).rows(rows).in_pop(!was_open).anchor(anchor);
         // The focus back on the trigger, then `then` from there.
         let close = |then: fn(&mut Window, &mut App)| {
             let (focus, hide) = (focus.clone(), hide.clone());

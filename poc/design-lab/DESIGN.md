@@ -585,11 +585,12 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
      (Exo 2 for Cyrillic) if it wants that over the chain; 8. D3D11: backdrop,
      outer shadow (the tour's spotlight), nose, the video stage. Impulse's own preset (flat, radius 0) needs no backdrop.
 - Needed, all of them the kit's look and variants over what exists, none an engine (`uniform_list` and `list` are GPUI's,
-  `VirtualList` gpui-base's, and the shell already uses `uniform_list`): an editable `Dropdown` trigger (folder rows;
-  `Align::End` is done); `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
+  `VirtualList` gpui-base's, and the shell already uses `uniform_list`): `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
   virtual one would make them for the rows drawn); markdown and selectable text on tokens; a per-window material without a backdrop for the HUD
   and the glance (a transparent root, no stage); `Sheet`, `HoverCard`; a popover anchored to a canvas item.
-  Done: a field that drives a list (`drives` over a `ListBox::driven`: Up and Down move the active row ahead of the caret, wrapping, the list's scroll following; Enter is the field's own),
+  Done: an editable `Dropdown` trigger (`.editable(field_focus)`: the field is the tab stop, a press in it never opens the
+  list, Down and Up in it do, the focus goes back to it; a current option out of range is none, the list opens on its
+  first), a field that drives a list (`drives` over a `ListBox::driven`: Up and Down move the active row ahead of the caret, wrapping, the list's scroll following; Enter is the field's own),
   `toolbar`, a dialog card's scrolling body and cross (`closable`) and `Dialog::on_confirm`, a collapsible's trailing controls, `Toast` (gpui-base's `ToastManager` and `ToastStack`; the timing follows the
   motion level, the focus goes back where it was on a press that takes a toast away), the truncation tip (`clipped`, `keycap`), the roles `Lead` (16), `Headline` (24)
   and `Code` (lowercase mono; 13 is `Hint`), the palette's `sunken` (`well`) and `series` (8 colors), `progress` in parts and

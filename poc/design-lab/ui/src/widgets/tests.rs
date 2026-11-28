@@ -316,3 +316,64 @@ fn an_unavailable_button_takes_no_press_and_no_tab_stop() {
     click(&mut cx, window, 5., 5.);
     assert_eq!(*log.borrow(), ["second"], "and a click on it does nothing");
 }
+
+/// An editable select: a text field and a chevron in its trigger.
+struct Folder {
+    root: FocusHandle,
+    state: gpui_kit::Entity<gpui_kit::component::input::InputState>,
+    open: Rc<Cell<bool>>,
+    current: Rc<Cell<usize>>,
+}
+
+impl Render for Folder {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use gpui_kit::Focusable as _;
+        let (open, current, this) = (self.open.clone(), self.current.clone(), cx.weak_entity());
+        let field = self.state.focus_handle(cx);
+        let on_event = move |event, _: &mut Window, cx: &mut gpui_kit::App| {
+            if let MenuEvent::Pick(at) = event {
+                current.set(at);
+            }
+            open.set(match event {
+                MenuEvent::Open(open) => open,
+                MenuEvent::Pick(_) => false,
+            });
+            this.update(cx, |_, cx| cx.notify()).ok();
+        };
+        let _ = window;
+        let select = Dropdown::new(
+            |_| div().id("folder").w(px(300.)).h(px(30.)).child(crate::widgets::input(&self.state, crate::Text::Body, cx)),
+            "Folder",
+            ["A", "B", "C"],
+            self.current.get(),
+            on_event,
+        )
+        .editable(&field)
+        .open(self.open.get());
+        navigable(div().size_full()).track_focus(&self.root).child(select)
+    }
+}
+
+#[test]
+fn an_editable_selects_field_is_its_stop_and_a_press_in_it_does_not_open_the_list() {
+    use gpui_kit::{Focusable as _, component::input::InputState};
+    let mut cx = app();
+    let (open, current) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(usize::MAX)));
+    let window = cx.add_window({
+        let (open, current) = (open.clone(), current.clone());
+        move |window, cx| {
+            let root = cx.focus_handle();
+            root.focus(window, cx);
+            let state = cx.new(|cx| InputState::new(window, cx).default_value("C:\\Games"));
+            Folder { root, state, open, current }
+        }
+    });
+    let in_field = |cx: &mut TestAppContext| window.update(cx, |view, window, cx| view.state.focus_handle(cx).is_focused(window)).unwrap();
+    click(&mut cx, window.into(), 20., 15.);
+    assert!(!open.get() && in_field(&mut cx), "a press in the field puts the caret in it and leaves the list shut");
+    press(&mut cx, window.into(), "down");
+    assert!(open.get(), "Down in the field opens the list");
+    press(&mut cx, window.into(), "down enter");
+    assert_eq!((current.get(), open.get()), (1, false), "no option is current, so the list opens on its first");
+    assert!(in_field(&mut cx), "and the focus is back in the field");
+}
