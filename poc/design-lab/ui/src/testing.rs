@@ -2,8 +2,8 @@
 
 use gpui_kit::App;
 use gpui_kit::{
-    AnyWindowHandle, AppContext, FocusHandle, KeyUpEvent, Keystroke, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, Render,
-    TestAppContext, point, px,
+    AnyWindowHandle, AppContext, FocusHandle, KeyUpEvent, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    PlatformInput, Render, TestAppContext, point, px,
 };
 use tweak_theme::{Knobs, Overrides, resolve};
 
@@ -53,6 +53,13 @@ pub fn press(cx: &mut TestAppContext, window: AnyWindowHandle, keys: &'static st
         draw(cx, window);
         draw(cx, window);
     }
+}
+
+/// The pointer at `(x, y)`, then a frame.
+pub fn hover(cx: &mut TestAppContext, window: AnyWindowHandle, x: f32, y: f32) {
+    let event = MouseMoveEvent { position: point(px(x), px(y)), pressed_button: None, modifiers: Default::default() };
+    cx.update_window(window, |_, window, cx| window.dispatch_event(PlatformInput::MouseMove(event), cx)).unwrap();
+    draw(cx, window);
 }
 
 /// A press and a release of the left button at `(x, y)`, then a frame.

@@ -194,8 +194,9 @@ Widgets are grouped by kind, `widgets/{form,menu,nav,feedback}/`, and used flat 
 `textarea`, `number_input`, `Field` (a caption, a hint or an error around a control: it only draws, the control keeps
 its name and focus). Nav: `tabs` (the strip; the caller draws the panel by the current index). Feedback: `progress`
 (a value, `.parts(..)` of a whole, or `.indeterminate()`) and `callout` (a tone, a title and a text; it can fold). Flat: `toggle` (a button on or off), `collapsible`
-(a header over a body, folded by the caller's `open`: a header that is a button with a chevron, or a plain one; the
-callout is built on it), `tip` (a tooltip, see Tooltips). A select's list is as
+(a header over a body, folded by the caller's `open`: a header that is a button with a chevron, or a plain one, with
+`.trailing(..)` controls beside it that a press on never folds; the callout is built on it), `toast` (a title, a text, a
+tone, `.action(..)`, `.sticky()`; pushed to the window's `Toasts`, which mounts at the root as `Dialogs` does), `tip` (a tooltip, see Tooltips). A select's list is as
 wide as its trigger, left-aligned under it, unless `.width` says; the trigger's width is the last frame's, and a change
 repaints the view. The radio-like trio shares
 its keys (`roving::pick_keys`) and keys an item's focus by its label, so a reorder keeps it. A text or number field's
@@ -587,8 +588,9 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
   `Align::End` is done); `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
   virtual one would make them for the rows drawn); a search field that drives a list by arrows (the game picker); a dialog's
   scrolling body and Enter; markdown and selectable text on tokens; a per-window material without a backdrop for the HUD
-  and the glance (a transparent root, no stage); a collapsible's header slot; `Toast`, `Sheet`, `HoverCard`, `Toolbar`; a
-  popover anchored to a canvas item. Done: the truncation tip (`clipped`, `keycap`), the roles `Lead` (16), `Headline` (24)
+  and the glance (a transparent root, no stage); `Sheet`, `HoverCard`, `Toolbar`; a popover anchored to a canvas item.
+  Done: a collapsible's trailing controls, `Toast` (gpui-base's `ToastManager` and `ToastStack`; the timing follows the
+  motion level, the focus goes back where it was on a press that takes a toast away), the truncation tip (`clipped`, `keycap`), the roles `Lead` (16), `Headline` (24)
   and `Code` (lowercase mono; 13 is `Hint`), the palette's `sunken` (`well`) and `series` (8 colors), `progress` in parts and
   waiting.
 - Seams: `Dialogs` and `TipLayer` mount at `Root`, outside the cached `Page`; a token change is `refresh_windows`.

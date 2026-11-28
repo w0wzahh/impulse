@@ -1,15 +1,15 @@
 use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*, px};
 use tweak_ui::{
     Text, tokens,
-    widgets::{collapsible, panel, text},
+    widgets::{Check, checkbox, collapsible, hint, panel, text},
 };
 
 use super::{page, section, setter, view};
 
-struct Folds([bool; 3]);
+struct Folds([bool; 4]);
 
 pub fn make(_: &mut Window, cx: &mut App) -> AnyView {
-    view(cx, |_| Folds([true, false, true]))
+    view(cx, |_| Folds([true, false, true, true]))
 }
 
 impl Render for Folds {
@@ -31,6 +31,16 @@ impl Render for Folds {
                         .w(px(360.))
                         .child(panel(cx).p(t.u(4.)).child(fold(2, "A plus and a minus", cx).glyphs("icons/plus.svg", "icons/minus.svg"))),
                 ),
+            )
+            .child(
+                section("A CONTROL IN THE HEADER", cx)
+                    .child(div().w(px(360.)).child(panel(cx).p(t.u(4.)).child(fold(3, "Beside the fold", cx).trailing(checkbox(
+                        "shown",
+                        "Shown",
+                        Check::On,
+                        cx,
+                    )))))
+                    .child(hint("Its control is beside the header, not in it: a press on it never folds the body.", cx)),
             )
             .child(section("NOT FOLDING", cx).child(div().w(px(360.)).child(
                 panel(cx).p(t.u(4.)).child(collapsible(text(Text::Name, "A header", cx).text_color(t.color.text_1)).child(body(cx))),

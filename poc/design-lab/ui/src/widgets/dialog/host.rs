@@ -1,10 +1,10 @@
 //! The stack of dialogs: commands in, gpui-base's dialog for the top one, inert cards for the rest. Nothing here lays out
 //! by the stack's depth: a card is its own size, and the depth moves what is painted (a lift, an opacity).
 
-use std::{collections::HashMap, rc::Rc};
+use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Global, InteractiveElement, IntoElement, ParentElement, Render,
+    AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
     RenderOnce, SharedString, Size, Styled, WeakEntity, Window, WindowId, anchored,
     base::{AlertDialog, Dialog as Base},
     deferred, div, hsla, point, px,
@@ -14,7 +14,7 @@ use crate::{
     Motion,
     motion::{fade_to, present, slide_to},
     tokens,
-    widgets::Dismiss,
+    widgets::{Dismiss, hosts},
 };
 
 /// How far a card above lifts the one under it, and how far a card rises as it enters.
@@ -109,33 +109,17 @@ pub struct Dialogs {
     host: Entity<Host>,
 }
 
-#[derive(Default)]
-struct Hosts(HashMap<WindowId, WeakEntity<Host>>);
-
-impl Global for Hosts {}
-
 impl Dialogs {
     pub fn new(window: &Window, cx: &mut App) -> Self {
         let window_id = window.window_handle().window_id();
         let host = cx.new(|_| Host { stack: Vec::new(), next: 0, page: None, window: window_id });
-        let hosts = &mut cx.default_global::<Hosts>().0;
-        assert!(hosts.get(&window_id).is_none_or(|live| live.upgrade().is_none()), "a window has one Dialogs");
-        hosts.insert(window_id, host.downgrade());
-        let id = host.entity_id();
-        // Only the host that is the window's takes its entry away.
-        cx.observe_release(&host, move |_, cx| {
-            let hosts = &mut cx.default_global::<Hosts>().0;
-            if hosts.get(&window_id).is_some_and(|live| live.entity_id() == id) {
-                hosts.remove(&window_id);
-            }
-        })
-        .detach();
+        hosts::register(window_id, &host, "Dialogs", cx);
         Self { host }
     }
 
     /// The window's, for a place that was not handed it.
     pub fn of(window: &Window, cx: &App) -> Option<Self> {
-        cx.try_global::<Hosts>()?.0.get(&window.window_handle().window_id())?.upgrade().map(|host| Self { host })
+        hosts::of(window, cx).map(|host| Self { host })
     }
 
     /// Opens `dialog` over the others: the focus goes into it, and comes back to where it was when it closes.

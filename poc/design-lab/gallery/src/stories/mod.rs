@@ -10,6 +10,7 @@ mod nav;
 mod popover;
 mod surface;
 mod text;
+mod toast;
 mod tooltip;
 mod tour;
 
@@ -60,6 +61,7 @@ pub static STORIES: &[Story] = &[
     story("Feedback", "Callout", feedback::callout::make),
     story("Disclosure", "Collapsible", collapsible::make),
     story("Overlay", "Dialog", dialog::make),
+    story("Overlay", "Toast", toast::make),
     story("Overlay", "Popover", popover::make),
     story("Overlay", "Tooltip", tooltip::make),
     story("Tour", "Tour", tour::make),

@@ -32,6 +32,7 @@ struct Fold {
 #[derive(IntoElement)]
 pub struct Collapsible {
     header: AnyElement,
+    trailing: Option<AnyElement>,
     fold: Option<Fold>,
     glyphs: (&'static str, &'static str),
     body: Vec<AnyElement>,
@@ -41,6 +42,7 @@ pub struct Collapsible {
 pub fn collapsible(header: impl IntoElement) -> Collapsible {
     Collapsible {
         header: header.into_any_element(),
+        trailing: None,
         fold: None,
         glyphs: (glyph::CHEVRON_DOWN, glyph::CHEVRON_UP),
         body: Vec::new(),
@@ -66,6 +68,12 @@ impl Collapsible {
         self
     }
 
+    /// Controls at the header's end, beside it and not in it: a press on them is theirs, and never folds the body.
+    pub fn trailing(mut self, controls: impl IntoElement) -> Self {
+        self.trailing = Some(controls.into_any_element());
+        self
+    }
+
     /// The svgs of the chevron closed and open, paths in the app's assets, over the stock down and up.
     pub fn glyphs(mut self, closed: &'static str, open: &'static str) -> Self {
         self.glyphs = (closed, open);
@@ -87,13 +95,20 @@ impl Styled for Collapsible {
 
 impl RenderOnce for Collapsible {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { header, fold, glyphs, body, style } = self;
+        let Self { header, trailing, fold, glyphs, body, style } = self;
         let t = tokens(cx);
         let gap = t.u(2.);
         let column = div().flex().flex_col();
         let body = (!body.is_empty()).then(|| div().flex().flex_col().gap(gap).pt(gap).children(body));
+        // The header and its controls in a row; the controls are no part of what folds.
+        let beside = |head: AnyElement, trailing: Option<AnyElement>| match trailing {
+            Some(trailing) => {
+                div().flex().items_center().gap(gap).child(div().flex_1().min_w_0().child(head)).child(trailing).into_any_element()
+            }
+            None => head,
+        };
         let Some(Fold { id, name, open, on_toggle }) = fold else {
-            return column.child(header).children(body).refine_style(&style);
+            return column.child(beside(header, trailing)).children(body).refine_style(&style);
         };
         let chevron = icon(if open { glyphs.1 } else { glyphs.0 }, GLYPH, t.color.text_3);
         let row = div()
@@ -107,6 +122,7 @@ impl RenderOnce for Collapsible {
             .child(div().min_w_0().flex_1().child(header))
             .child(chevron);
         let head = control(row, Aria::Button, name, cx).aria_expanded(open).on_press(move |_, window, cx| on_toggle(!open, window, cx));
+        let head = beside(head.into_any_element(), trailing);
         let body = body.and_then(|body| {
             let progress = slide((id.clone(), "reveal"), open, window, cx);
             if !open && progress == 0. {
@@ -193,5 +209,38 @@ mod tests {
         assert_eq!(closing, open, "a body that starts to close is not smaller for it, not even for its first frame");
         let [closed, opening, open, ..] = heights(Motion::None);
         assert!(opening == open && open > closed, "{closed} {opening} {open}");
+    }
+
+    /// A folding header 300 px wide, its control 20 px at the end, and what each did.
+    struct Trailing {
+        folds: Rc<Cell<usize>>,
+        marks: Rc<Cell<usize>>,
+    }
+
+    impl Render for Trailing {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let (folds, marks) = (self.folds.clone(), self.marks.clone());
+            div().w(px(300.)).child(
+                collapsible(div().h(px(30.)).child("Header"))
+                    .fold("fold", "Details", false, move |_, _, _| folds.set(folds.get() + 1))
+                    .trailing(div().id("mark").w(px(20.)).h(px(30.)).on_click(move |_, _, _| marks.set(marks.get() + 1)))
+                    .child(div().h(px(40.))),
+            )
+        }
+    }
+
+    #[test]
+    fn a_control_at_the_headers_end_is_pressed_alone_and_the_header_folds() {
+        let mut cx: TestAppContext = app();
+        let (folds, marks) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+        let window = window_of(&mut cx, {
+            let (folds, marks) = (folds.clone(), marks.clone());
+            move |_| Trailing { folds, marks }
+        });
+        draw(&mut cx, window);
+        crate::testing::click(&mut cx, window, 290., 15.);
+        assert_eq!((folds.get(), marks.get()), (0, 1), "the control is the control's");
+        crate::testing::click(&mut cx, window, 20., 15.);
+        assert_eq!((folds.get(), marks.get()), (1, 1), "the rest of the header folds");
     }
 }

@@ -91,6 +91,7 @@ pub(super) mod glyph {
     pub const CHECK: &str = "icons/check.svg";
     pub const MINUS: &str = "icons/minus.svg";
     pub const PLUS: &str = "icons/plus.svg";
+    pub const X: &str = "icons/x.svg";
     pub const CHEVRON_DOWN: &str = "icons/chevron-down.svg";
     pub const CHEVRON_UP: &str = "icons/chevron-up.svg";
 }
