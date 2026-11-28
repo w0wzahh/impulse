@@ -1,7 +1,10 @@
 //! A headless app and window, and keys typed into it.
 
 use gpui_kit::App;
-use gpui_kit::{AnyWindowHandle, AppContext, FocusHandle, KeyUpEvent, Keystroke, PlatformInput, Render, TestAppContext};
+use gpui_kit::{
+    AnyWindowHandle, AppContext, FocusHandle, KeyUpEvent, Keystroke, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, Render,
+    TestAppContext, point, px,
+};
 use tweak_theme::{Knobs, Overrides, resolve};
 
 use super::widgets::bind_keys;
@@ -50,4 +53,17 @@ pub fn press(cx: &mut TestAppContext, window: AnyWindowHandle, keys: &'static st
         draw(cx, window);
         draw(cx, window);
     }
+}
+
+/// A press and a release of the left button at `(x, y)`, then a frame.
+pub fn click(cx: &mut TestAppContext, window: AnyWindowHandle, x: f32, y: f32) {
+    let (position, modifiers) = (point(px(x), px(y)), Default::default());
+    let events = [
+        PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }),
+        PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position, modifiers, click_count: 1 }),
+    ];
+    for event in events {
+        cx.update_window(window, |_, window, cx| window.dispatch_event(event, cx)).unwrap();
+    }
+    draw(cx, window);
 }

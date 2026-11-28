@@ -9,6 +9,8 @@ mod feedback;
 mod form;
 mod menu;
 mod nav;
+mod place;
+mod popover;
 mod roving;
 mod side;
 mod surface;
@@ -29,6 +31,7 @@ pub use form::{
 };
 pub use menu::{Dropdown, ListBox, MenuEvent, list_option, list_row};
 pub use nav::{Tabs, tabs};
+pub use popover::{Popover, PopoverHandle, popover};
 pub use side::Side;
 pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows};
 pub use text::{badge, eyebrow, figure, hint, keycap, name, styled, text, title};

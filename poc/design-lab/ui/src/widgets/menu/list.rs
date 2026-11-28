@@ -4,7 +4,7 @@ use crate::{
     Radius, tokens,
     widgets::{
         anchor::{Anchor, anchor_if},
-        control::control,
+        control::{control, id_of},
         roving,
     },
 };
@@ -86,10 +86,6 @@ impl RenderOnce for ListBox {
             }
         })
     }
-}
-
-pub(super) fn id_of(element: &mut Stateful<Div>) -> ElementId {
-    element.interactivity().element_id.clone().expect("a stateful element has an id")
 }
 
 /// A row's look: washed while `selected`, else lit on hover. Its collection gives it a role (`control`) and decides

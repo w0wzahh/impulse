@@ -7,6 +7,7 @@ mod feedback;
 mod form;
 mod menu;
 mod nav;
+mod popover;
 mod surface;
 mod text;
 mod tooltip;
@@ -58,6 +59,7 @@ pub static STORIES: &[Story] = &[
     story("Feedback", "Callout", feedback::callout::make),
     story("Disclosure", "Collapsible", collapsible::make),
     story("Overlay", "Dialog", dialog::make),
+    story("Overlay", "Popover", popover::make),
     story("Overlay", "Tooltip", tooltip::make),
     story("Tour", "Tour", tour::make),
 ];

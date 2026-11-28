@@ -8,7 +8,7 @@ use gpui_kit::{
 };
 
 use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, Size, collapsible, control, navigable, toggle};
-use crate::testing::{app, press, window_of};
+use crate::testing::{app, click, press, window_of};
 
 /// Five 40px rows in a 100px list, in order or reversed, and a stop after it.
 struct Rows {
@@ -177,4 +177,49 @@ fn a_toggle_and_a_collapsibles_header_are_tab_stops_that_press() {
     assert!(open.get(), "the header asks to open what is closed");
     press(&mut cx, window, "enter");
     assert!(!open.get(), "and to close what is open");
+}
+
+/// A select 30 px tall at the window's bottom, 10 px up.
+struct Low {
+    root: FocusHandle,
+    open: Rc<Cell<bool>>,
+    current: Rc<Cell<usize>>,
+}
+
+impl Render for Low {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (open, current, this) = (self.open.clone(), self.current.clone(), cx.weak_entity());
+        let select = Dropdown::new(
+            |label| div().id("select").w(px(120.)).h(px(30.)).child(label),
+            "Pick",
+            ["A", "B", "C"],
+            current.get(),
+            move |event, _, cx| {
+                if let MenuEvent::Pick(at) = event {
+                    current.set(at);
+                }
+                open.set(matches!(event, MenuEvent::Open(true)));
+                this.update(cx, |_, cx| cx.notify()).ok();
+            },
+        )
+        .open(self.open.get());
+        navigable(div().size_full()).track_focus(&self.root).child(div().absolute().left(px(200.)).bottom(px(10.)).child(select))
+    }
+}
+
+#[test]
+fn a_list_open_at_the_windows_bottom_goes_above_its_trigger() {
+    let mut cx = app();
+    let (open, current) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let window = window_of(&mut cx, {
+        let (open, current) = (open.clone(), current.clone());
+        move |root| Low { root, open, current }
+    });
+    press(&mut cx, window, "tab down");
+    assert!(open.get());
+    let height = cx.update_window(window, |_, window, _| f32::from(window.viewport_size().height)).unwrap();
+    // The last option's middle: 4 px of gap, 4 of padding and half a row over the trigger. Shifted into the window, as it
+    // was beside the trigger, the list would put the second option there.
+    click(&mut cx, window, 210., height - 10. - 30. - 4. - 4. - 15.);
+    assert_eq!(current.get(), 2);
 }

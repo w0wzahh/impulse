@@ -4,8 +4,8 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AccessibleAction, App, Bounds, ClickEvent, Div, InteractiveElement, KeyBinding, KeyboardButton, KeyboardClickEvent, MouseButton,
-    Outline, Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, base, px,
+    AccessibleAction, App, Bounds, ClickEvent, Div, ElementId, InteractiveElement, KeyBinding, KeyboardButton, KeyboardClickEvent,
+    MouseButton, Outline, Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, base, px,
 };
 
 use super::anchor;
@@ -67,6 +67,11 @@ pub fn control(element: Stateful<Div>, role: Aria, name: impl Into<SharedString>
 pub(crate) fn ring<E: InteractiveElement>(element: E, item: bool, cx: &App) -> E {
     let (color, width) = (tokens(cx).color.accent.ink, px(2.));
     element.focus_outline(Outline { color, width, offset: if item { -width } else { px(0.) } })
+}
+
+/// The id of a stateful element.
+pub(crate) fn id_of(element: &mut Stateful<Div>) -> ElementId {
+    element.interactivity().element_id.clone().expect("a stateful element has an id")
 }
 
 /// The opacity of a control that is unavailable.

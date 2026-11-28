@@ -300,8 +300,8 @@ pub static STAGE_IMAGE: Tour = Tour {
 ## gpui-base
 
 Under gpui-kit (`gpui_kit::base`) is a Base UI port: unstyled components that own interaction, focus, state and
-accessibility while the app owns the look. Check it before building a control. Used: `NumberInput`, `TooltipOverlay`
-and `Positioner`, gpui-component's text fields, and, as the primitive under the kit's own function, `Checkbox` and `Switch`
+accessibility while the app owns the look. Check it before building a control. Used: `NumberInput`, `TooltipOverlay`,
+`Positioner` and `PopoverState`, gpui-component's text fields, and, as the primitive under the kit's own function, `Checkbox` and `Switch`
 (role, name, the keyed focus handle and its tab stop, state styles, disabled; the kit adds the look through `.styles`
 with its tokens, the ring (`control::ring`), and the press on the primitive: its `on_change` is not used, the kit's
 press has no value). Each is moved behind its function, so no caller changes: `switch` returns a builder, `Switch`, as
@@ -310,7 +310,7 @@ the primitive tracks focus whenever it is enabled, and `press_if` stops the clic
 `control` (a ring on keyboard focus only, the tour's press hook, `Press`) and its roving keys are not theirs (their
 tabs and toggle group have no arrow keys): `Radio`, `Toggle`, `Tabs`,
 `Slider` (ranges, a log scale, touch), `Select`, `Collapsible` (a show or hide only), `Progress`. Not built yet, to
-build on it rather than from scratch: `Dialog`, `AlertDialog`, `Sheet`, `Toast`, `Popover` (state, focus and dismissal),
+build on it rather than from scratch: `Dialog`, `AlertDialog`, `Sheet`, `Toast`,
 `HoverCard`, `Accordion`, `Toolbar`, `Tree`, `Table`, `Pagination`, `Avatar`, `Calendar`, `Combobox`, `ColorPicker`, a
 focus trap, `VirtualList`. Motion is there too: `Transition`, `spring`, `Presence` (enter and exit), `MotionReveal`,
 `Sequence`, `Stagger`, `Keyframes`, `Easing`, and the operating system's reduced-motion setting read into
@@ -335,12 +335,35 @@ and shifted into the window when it does not fit. A side is a preference, never 
   scroll on the trigger hides the tip, a trigger no longer drawn or moved takes its tip with it, a delayed show for a
   trigger that has gone shows nothing.
 
-The same positioner will place every popup over an element: a popover (gpui-base has the state, focus and dismissal
-for one), a select's list (now shifted, not flipped: it should flip above near the window's bottom) and the tour's tip
-(its own flip logic). Limits: a tip's text or side changed while it is hovered shows when it is next entered; a tipped control inside a
+The same positioner places the other popups over an element (see Popovers); the tour's tip keeps its own flip logic. Limits: a tip's text or side changed while it is hovered shows when it is next entered; a tipped control inside a
 deferred popup that moves, or under one that opens beneath a still pointer, loses its tip a frame or an event late. Not
 yet: a tip on keyboard focus, and a transition (the overlay hands a renderer the enter and
 the switch, which Motion will use).
+
+## Popovers
+
+`popover(name, trigger, |handle, window, cx| content)` (`Popover`; `.side(..)`, `.align(..)`, `.width(..)`): a pop beside
+its trigger that holds controls, over the page and not modal. The trigger is a control the caller made, with an id, which
+keys the popover: a press on it opens and closes it; `handle.close(..)` closes it from the content, which is built each
+frame it is shown. The focus goes into the content on open and back to where it was on close.
+
+- Behavior is gpui-base's `PopoverState`: whether it is open, the focus's way in and out, the dismissal. Its `Popover`
+  and `Popup` are not used: `Popup` places by a corner and does not flip, and brings the Enter and Space contexts of a
+  trigger that the kit's `control` already answers.
+- Placement is `widgets/place.rs`, shared with the dropdown's list: `Positioner::side`, the preferred side flipped to the
+  opposite one and shifted into the window (8 px from its edge), deferred over the page and occluding what it covers. The
+  gap is the nose's height and 2 px of air, as a tooltip's (`pop_beside`). A popup is placed by where its trigger was
+  drawn a frame ago, so a trigger that moves is followed a frame late; a trigger first seen repaints once, for a popup
+  that is open at once.
+- Dismissal: Escape is the kit's `Dismiss`, on the trigger, which holds the content in the dispatch tree, so the
+  innermost open pop around the focus closes first (a list open in a popover before the popover). A press on neither the
+  trigger nor the content closes it, and so does the trigger scrolled out of sight. Tab goes on through the page: it is
+  no trap.
+- Motion: the pop fades by `present` and is drawn until its exit ends, and rises 6 px out of the trigger by `slide` (its
+  gap shrinks while it is closed); `reduced` only fades, `none` snaps.
+- The dropdown's list is placed by the same function: below its trigger, above it where it does not fit below.
+- Limits: it cannot be opened from outside (no controlled `open`, no `on_open_change`, no tour anchor); the focus leaving
+  it does not close it; the content of one that is leaving still takes presses for its 120 ms; a hover card is not one.
 
 ## Noses
 
@@ -388,9 +411,10 @@ Done (`ui/src/motion.rs`, the kit's policy; the engine is gpui-base's `transitio
   in a clip of the height it had the frame before, only while it moves, and is out of the tree once closed
   (gpui-base's `MotionReveal` measures itself in its own prepaint: a body starting to close was zero tall for a frame);
   a tooltip fades in, and one that takes over within the grace period glides in from where the last one stood (the
-  placed origin, flips and clamps included, kept by `Glide`).
+  placed origin, flips and clamps included, kept by `Glide`); a popover fades and rises out of its trigger and leaves
+  the same way; dialogs enter and stack (see Dialogs).
 - Not yet: hover, press and focus fades (a control's `.hover(..)` switches at once), the HUD switch's cells, a segmented
-  pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, popovers, toasts and the tour.
+  pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, toasts and the tour.
 
 ## Dialogs
 
