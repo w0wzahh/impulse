@@ -4,12 +4,10 @@
 use std::{collections::HashMap, rc::Rc};
 
 use gpui_kit::{
-    AnyElement, App, AppContext, ClickEvent, Context, Entity, EntityId, FocusHandle, Global, InteractiveElement, IntoElement,
-    ParentElement, Render, RenderOnce, SharedString, Size, Styled, WeakEntity, Window, WindowId, anchored,
+    AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Global, InteractiveElement, IntoElement, ParentElement, Render,
+    RenderOnce, SharedString, Size, Styled, WeakEntity, Window, WindowId, anchored,
     base::{AlertDialog, Dialog as Base},
-    deferred, div, hsla, point,
-    prelude::*,
-    px,
+    deferred, div, hsla, point, px,
 };
 
 use crate::{
@@ -41,8 +39,16 @@ pub struct Dialog {
     closed: Option<Closed>,
 }
 
-pub fn dialog(name: impl Into<SharedString>, build: impl Fn(&DialogHandle, &mut Window, &mut App) -> AnyElement + 'static) -> Dialog {
-    Dialog { name: name.into(), alert: false, build: Rc::new(build), closed: None }
+pub fn dialog<E: IntoElement>(
+    name: impl Into<SharedString>,
+    build: impl Fn(&DialogHandle, &mut Window, &mut App) -> E + 'static,
+) -> Dialog {
+    Dialog {
+        name: name.into(),
+        alert: false,
+        build: Rc::new(move |handle, window, cx| build(handle, window, cx).into_any_element()),
+        closed: None,
+    }
 }
 
 impl Dialog {
@@ -80,9 +86,7 @@ struct Entry {
     dialog: Dialog,
     /// Until its exit ends it stays, closed.
     open: bool,
-    /// Where the focus was when it opened, to go back to.
-    opener: Option<FocusHandle>,
-    /// The card's: the focus goes in on open, so Escape and Tab reach it.
+    /// The card's: the focus goes in on open, and back to it when what is over it closes.
     focus: FocusHandle,
 }
 
@@ -93,21 +97,22 @@ pub struct Dialogs {
 }
 
 #[derive(Default)]
-struct Hosts(HashMap<WindowId, (EntityId, WeakEntity<Host>)>);
+struct Hosts(HashMap<WindowId, WeakEntity<Host>>);
 
 impl Global for Hosts {}
 
 impl Dialogs {
     pub fn new(window: &Window, cx: &mut App) -> Self {
-        let (window_id, host) = (window.window_handle().window_id(), cx.new(|_| Host { stack: Vec::new(), next: 0 }));
+        let window_id = window.window_handle().window_id();
+        let host = cx.new(|_| Host { stack: Vec::new(), next: 0, page: None, window: window_id });
         let hosts = &mut cx.default_global::<Hosts>().0;
-        debug_assert!(hosts.get(&window_id).is_none_or(|(_, live)| live.upgrade().is_none()), "a window has one Dialogs");
-        hosts.insert(window_id, (host.entity_id(), host.downgrade()));
+        assert!(hosts.get(&window_id).is_none_or(|live| live.upgrade().is_none()), "a window has one Dialogs");
+        hosts.insert(window_id, host.downgrade());
         let id = host.entity_id();
         // Only the host that is the window's takes its entry away.
         cx.observe_release(&host, move |_, cx| {
             let hosts = &mut cx.default_global::<Hosts>().0;
-            if hosts.get(&window_id).is_some_and(|(is, _)| *is == id) {
+            if hosts.get(&window_id).is_some_and(|live| live.entity_id() == id) {
                 hosts.remove(&window_id);
             }
         })
@@ -117,8 +122,7 @@ impl Dialogs {
 
     /// The window's, for a place that was not handed it.
     pub fn of(window: &Window, cx: &App) -> Option<Self> {
-        let (_, host) = cx.try_global::<Hosts>()?.0.get(&window.window_handle().window_id())?;
-        host.upgrade().map(|host| Self { host })
+        cx.try_global::<Hosts>()?.0.get(&window.window_handle().window_id())?.upgrade().map(|host| Self { host })
     }
 
     /// Opens `dialog` over the others: the focus goes into it, and comes back to where it was when it closes.
@@ -150,6 +154,9 @@ struct Host {
     /// In the order they opened.
     stack: Vec<Entry>,
     next: u64,
+    /// What had the focus when the page last gave it up for a dialog: where it goes when none is open.
+    page: Option<FocusHandle>,
+    window: WindowId,
 }
 
 impl Host {
@@ -159,20 +166,26 @@ impl Host {
     }
 
     fn open(&mut self, dialog: Dialog, window: &mut Window, cx: &mut Context<Self>) -> u64 {
+        debug_assert_eq!(window.window_handle().window_id(), self.window, "a window's Dialogs is opened from that window");
+        if self.top().is_none() {
+            self.page = window.focused(cx);
+        }
         let (id, focus) = (self.next, cx.focus_handle());
         self.next += 1;
-        self.stack.push(Entry { id, dialog, open: true, opener: window.focused(cx), focus: focus.clone() });
+        self.stack.push(Entry { id, dialog, open: true, focus: focus.clone() });
         focus.focus(window, cx);
         cx.notify();
         id
     }
 
     fn close(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        debug_assert_eq!(window.window_handle().window_id(), self.window, "a window's Dialogs is closed from that window");
         let was_top = self.top().is_some_and(|at| self.stack[at].id == id);
         let Some(entry) = self.stack.iter_mut().find(|entry| entry.id == id && entry.open) else { return };
         entry.open = false;
-        let (opener, closed) = (entry.opener.take(), entry.dialog.closed.clone());
-        if was_top && let Some(back) = opener.or_else(|| self.top().map(|at| self.stack[at].focus.clone())) {
+        let closed = entry.dialog.closed.clone();
+        // The one under goes back to its card, not to a control in it: what a covered card drew is not kept.
+        if was_top && let Some(back) = self.top().map(|at| self.stack[at].focus.clone()).or_else(|| self.page.take()) {
             back.focus(window, cx);
         }
         cx.notify();
@@ -200,28 +213,22 @@ impl Render for Host {
         let scrim = present("dialogs-scrim", top.is_some(), window, cx);
         if scrim.should_render() {
             let color = hsla(0., 0., 0., if dark { 0.55 } else { 0.35 });
-            // It blocks the pointer from the page while a dialog is open; the top dialog's backdrop, over it, takes the press.
-            let scrim = div().size_full().bg(color).opacity(scrim.progress).when(top.is_some(), |scrim| scrim.occlude());
-            layers.push(layer(SCRIM, viewport, px(0.), scrim));
+            layers.push(layer(SCRIM, viewport, px(0.), div().size_full().bg(color).opacity(scrim.progress)));
         }
 
-        let mut above = vec![0usize; self.stack.len()];
-        let mut opens = 0;
-        for (at, entry) in self.stack.iter().enumerate().rev() {
-            above[at] = opens;
-            opens += usize::from(entry.open);
-        }
-
+        let mut above = self.stack.iter().filter(|entry| entry.open).count();
         let mut gone = Vec::new();
+        let mut cards = false;
         for (at, entry) in self.stack.iter().enumerate() {
+            // What is over a card moves it back: a depth that is retargeted as dialogs open and close over it.
+            above -= usize::from(entry.open);
             let key = entry.id as usize;
             let shown = present((key, "present"), entry.open, window, cx);
             if !shown.should_render() {
                 gone.push(entry.id);
                 continue;
             }
-            // What is over a card moves it back: a depth that is retargeted as dialogs open and close over it.
-            let covered = above[at] as f32;
+            let covered = above as f32;
             let (depth, veil) = (slide_to((key, "depth"), covered, window, cx), fade_to((key, "veil"), covered, window, cx));
             let (lift, rise, alpha) = match level {
                 Motion::Full => {
@@ -235,12 +242,12 @@ impl Render for Host {
             }
 
             let handle = DialogHandle { host: host.downgrade(), id: entry.id };
-            let card = (entry.dialog.build)(&handle, window, cx);
-            let escape = handle.clone();
+            // Under the card's own namespace: what its builder keeps by key is its own, not another card's.
+            let card = window.with_id(("dialog", key), |window| (entry.dialog.build)(&handle, window, cx));
+            // Moved without being resized: a box that is lifted does not wrap its text again.
             let card = div()
                 .id(("dialog", key))
                 .track_focus(&entry.focus)
-                .on_action(move |_: &Dismiss, window, cx| escape.close(window, cx))
                 // A press in the card is not one on the backdrop under it, as gpui-base's own popup keeps it.
                 .occlude()
                 .relative()
@@ -250,15 +257,17 @@ impl Render for Host {
                 .flex_col()
                 .max_w_full()
                 .child(card);
+            cards = true;
 
             if top != Some(at) {
                 layers.push(layer(INERT, viewport, padding, card));
                 continue;
             }
-            let closed = move |_: &ClickEvent, window: &mut Window, cx: &mut App| handle.close(window, cx);
+            let (closed, escape) = (handle.clone(), handle);
+            let closed = move |_: &ClickEvent, window: &mut Window, cx: &mut App| closed.close(window, cx);
             // The scrim is the host's; this backdrop only takes the press, for the top dialog to close on.
             let catcher = div().size_full();
-            layers.push(if entry.dialog.alert {
+            let modal = if entry.dialog.alert {
                 AlertDialog::new(cx).close_on_escape(false).backdrop(catcher).popup(card).on_close(closed).p(padding).into_any_element()
             } else {
                 Base::new(cx)
@@ -269,7 +278,14 @@ impl Render for Host {
                     .on_close(closed)
                     .p(padding)
                     .into_any_element()
-            });
+            };
+            // Escape is the kit's, on an ancestor of the trap too: a focus the trap puts on its own container reaches it,
+            // and a menu open in the card has had it first.
+            layers.push(div().on_action(move |_: &Dismiss, window, cx| escape.close(window, cx)).child(modal).into_any_element());
+        }
+        if cards {
+            // Over the cards that are covered or leaving, under the top dialog: they take no hover and no press.
+            layers.push(layer(INERT, viewport, px(0.), div().size_full().occlude()));
         }
         if !gone.is_empty() {
             // Not in a draw: a notify there would not repaint.

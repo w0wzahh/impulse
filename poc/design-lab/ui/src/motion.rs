@@ -41,7 +41,7 @@ pub fn slide_to(id: impl Into<TransitionId>, target: f32, window: &mut Window, c
 /// until its exit has ended. A fade's timing: a level `reduced` keeps it, `none` and the system's reduced motion
 /// snap it.
 pub fn present(id: impl Into<TransitionId>, on: bool, window: &mut Window, cx: &mut App) -> PresenceSample {
-    Presence::new(id, on).transition(transition_of(tokens(cx).motion, Kind::Fade)).sample(window, cx)
+    presence(id, on, Kind::Fade, window, cx)
 }
 
 /// 0 to 1 from the first frame an element with `id` is drawn: something entering, as a fade. The engine finishes an
@@ -56,7 +56,11 @@ pub fn slide_in(id: impl Into<TransitionId>, window: &mut Window, cx: &mut App) 
 }
 
 fn entering(id: impl Into<TransitionId>, kind: Kind, window: &mut Window, cx: &mut App) -> f32 {
-    Presence::new(id, true).transition(transition_of(tokens(cx).motion, kind)).sample(window, cx).progress
+    presence(id, true, kind, window, cx).progress
+}
+
+fn presence(id: impl Into<TransitionId>, on: bool, kind: Kind, window: &mut Window, cx: &mut App) -> PresenceSample {
+    Presence::new(id, on).transition(transition_of(tokens(cx).motion, kind)).sample(window, cx)
 }
 
 fn toward(id: impl Into<TransitionId>, target: f32, kind: Kind, window: &mut Window, cx: &mut App) -> f32 {

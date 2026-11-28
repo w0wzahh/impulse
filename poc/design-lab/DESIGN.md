@@ -423,20 +423,23 @@ callbacks, a focus trap and its role, one per window as far as input goes.
   fade.
 - One scrim, the host's: a presence of "any open entry", under every card; a press on it is the top dialog's backdrop
   press (a transparent base backdrop), so only the top is dismissed.
-- Focus: on open the host records the focused handle and moves focus into the top card; when the top changes it goes
-  to the new top (a live handle in it) and, once none is open, back to the opener if it is still drawn. Tab and
-  Shift-Tab are cycled inside the top card by the kit's handler, through `active_focus_trap`. Escape reaches the top
-  only. Covered cards and the page are inert to the pointer (the top's host covers the window).
+- Focus: the first dialog opened over the page records what had the focus and moves it into the card; when the top
+  closes the focus goes to the card under it (not to a control in it: what a covered card drew is not kept), and when
+  none is open back to what the page had. Tab and Shift-Tab are cycled inside the top card by the kit's handler,
+  through `active_focus_trap`. Escape is the kit's `Dismiss` on an ancestor of the top dialog. The scrim is the host's,
+  a visual only; the cards that are covered or leaving are under a transparent occluder that takes their hover and
+  press, and the top dialog's backdrop, over it, takes the press for the dialog to close on.
 - Look: the card is a `pop` (the material of menus) with a title, a description, a body and actions at the end; its
-  width is its own up to a maximum and the window less a margin. An alert has the role `AlertDialog`, its primary action
-  focused, no press on the scrim.
+  width is its own up to a maximum and the window less a margin. An alert has the role `AlertDialog` and no press on the
+  scrim closes it.
 - Done: `Dialogs` (`open`, `DialogHandle::close`, `Dialogs::of`), `dialog(name, build)` with `.alert()` and `.on_close`,
   `dialog_card()` (title, description, body, actions), the story Overlay / Dialog; tests: Tab stays in the top card,
   Escape and the scrim reach the top only, a press in the card is not the scrim's, a closing card is drawn until its exit
   ends, none snaps.
-- Limits: a `Dropdown` opened in a dialog is under it (kit overlays are priority 1, the dialog's 10; the tour is 2);
-  an alert's node has no name (gpui-base's `AlertDialog` takes none) and Enter does not confirm; the opener's focus is
-  restored without asking whether it is still drawn; covered cards stay in the accessibility tree; frame times on the
+- Limits: a `Dropdown` opened in a dialog is under it (kit overlays are priority 1, the dialog's 10; the tour is 2),
+  and Tab in an open one leaves the dialog; an alert's node has no name (gpui-base's `AlertDialog` takes none), its card
+  is what has the focus, not its primary action, and Enter does not confirm; the page's focus is restored without
+  asking whether it is still drawn; a card's builder is given its own element namespace, but not a say in the handles; covered cards stay in the accessibility tree; frame times on the
   GPU are not measured yet (the page is not cached in the gallery, so its own render runs each frame).
 - Not now: scale, a sheet and a toast on the same host, a declarative `open` in a tree (a render cannot order the
   stack).

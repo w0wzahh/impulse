@@ -24,13 +24,12 @@ fn discard() -> Dialog {
         let (cancel, confirm) = (this.clone(), this.clone());
         dialog_card()
             .title("Discard draft?")
-            .description("What you wrote is not saved anywhere else. Escape or a press outside the card keeps it.")
+            .description("What you wrote is not saved anywhere else. Escape, or Keep editing, keeps it.")
             .actions([
                 button("cancel", "Keep editing", Variant::Outline, Role::Neutral, Size::Md, cx)
                     .on_press(move |_, w, cx| cancel.close(w, cx)),
                 button("discard", "Discard", Variant::Solid, Role::Danger, Size::Md, cx).on_press(move |_, w, cx| confirm.close(w, cx)),
             ])
-            .into_any_element()
     })
     .alert()
 }
@@ -47,7 +46,6 @@ fn stacked(depth: usize) -> Dialog {
                 button("deeper", "Open another", Variant::Solid, Role::Accent, Size::Md, cx)
                     .on_press(move |_, w, cx| open(stacked(depth + 1), w, cx)),
             ])
-            .into_any_element()
     })
 }
 

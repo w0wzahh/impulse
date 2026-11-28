@@ -79,6 +79,17 @@ impl Run {
         draw(&mut self.cx, self.window);
     }
 
+    /// Opens a dialog that is one 300 px block, which logs `name` when clicked.
+    fn open_block(&mut self, name: &'static str) {
+        let log = self.log.clone();
+        let make = dialog(name, move |_, _, _| {
+            let log = log.clone();
+            div().id("block").size(gpui_kit::px(300.)).on_click(move |_, _, _| log.borrow_mut().push(name))
+        });
+        self.cx.update_window(self.window, |_, window, cx| self.dialogs.open(make, window, cx)).unwrap();
+        draw(&mut self.cx, self.window);
+    }
+
     fn press(&mut self, keys: &'static str) {
         press(&mut self.cx, self.window, keys);
     }
@@ -86,6 +97,19 @@ impl Run {
     /// A press where nothing but a scrim is: the window's corner.
     fn press_scrim(&mut self) {
         self.press_at(4., 4.);
+    }
+
+    fn click_center(&mut self) {
+        let size = self.cx.update_window(self.window, |_, window, _| window.viewport_size()).unwrap();
+        let (x, y) = (f32::from(size.width) / 2., f32::from(size.height) / 2.);
+        let (position, modifiers) = (point(gpui_kit::px(x), gpui_kit::px(y)), Default::default());
+        for event in [
+            PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }),
+            PlatformInput::MouseUp(gpui_kit::MouseUpEvent { button: MouseButton::Left, position, modifiers, click_count: 1 }),
+        ] {
+            self.cx.update_window(self.window, |_, window, cx| window.dispatch_event(event, cx)).unwrap();
+        }
+        draw(&mut self.cx, self.window);
     }
 
     fn press_at(&mut self, x: f32, y: f32) {
@@ -177,4 +201,31 @@ fn a_press_in_the_card_does_not_close_it() {
     let size = run.cx.update_window(run.window, |_, window, _| window.viewport_size()).unwrap();
     run.press_at(f32::from(size.width) / 2., f32::from(size.height) / 2.);
     assert_eq!(run.counts().0, 1, "the card is on the backdrop, not the backdrop");
+}
+
+#[test]
+fn a_card_that_is_leaving_takes_no_press() {
+    let mut run = Run::new(Motion::Full);
+    run.open_block("block");
+    run.wait(1000);
+    run.click_center();
+    assert_eq!(run.take(), ["block"], "a card takes a press while it is there");
+    run.press("escape");
+    assert_eq!(run.counts(), (0, 1), "closed, still drawn");
+    run.click_center();
+    assert!(run.take().is_empty(), "and none once it is leaving");
+}
+
+#[test]
+fn closing_the_top_hands_the_focus_to_the_card_under_it() {
+    let mut run = Run::new(Motion::None);
+    let [a, b, c] = [["a-1", "a-2"], ["b-1", "b-2"], ["c-1", "c-2"]];
+    run.open("a", a, false);
+    run.open("b", b, false);
+    run.open("c", c, false);
+    run.press("tab enter");
+    assert_eq!(run.take(), ["c-1"], "the top has the focus");
+    run.press("escape");
+    run.press("tab enter");
+    assert_eq!(run.take(), ["b-1"], "closing it hands the focus to the card under");
 }
