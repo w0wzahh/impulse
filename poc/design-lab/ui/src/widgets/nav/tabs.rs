@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use gpui_kit::{App, ElementId, Role as Aria, SharedString, Window, div, prelude::*, px};
+use gpui_kit::{AnyElement, App, ElementId, Orientation, Role as Aria, SharedString, Window, div, prelude::*, px};
 use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::{
@@ -14,7 +14,8 @@ use crate::{
 };
 
 /// The strip of a tab set, one tab shown at a time: one tab stop, at the current tab; the arrows, Home and End pick.
-/// A tab's label is its identity. The panel is the caller's, drawn by the current index.
+/// A tab's label is its identity. The panel is the caller's, drawn by the current index. A strip runs along the top, or
+/// down the side as a rail (`vertical`); a tab may carry a badge.
 #[derive(IntoElement)]
 pub struct Tabs {
     id: ElementId,
@@ -22,6 +23,8 @@ pub struct Tabs {
     labels: Vec<SharedString>,
     current: usize,
     on_pick: OnPick,
+    vertical: bool,
+    badges: Vec<(usize, SharedString, AnyElement)>,
     style: StyleRefinement,
 }
 
@@ -33,7 +36,30 @@ pub fn tabs(
     on_pick: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> Tabs {
     let labels = labels.into_iter().map(Into::into).collect();
-    Tabs { id: id.into(), name: name.into(), labels, current, on_pick: Rc::new(on_pick), style: StyleRefinement::default() }
+    Tabs {
+        id: id.into(),
+        name: name.into(),
+        labels,
+        current,
+        on_pick: Rc::new(on_pick),
+        vertical: false,
+        badges: Vec::new(),
+        style: StyleRefinement::default(),
+    }
+}
+
+impl Tabs {
+    /// A rail down the side: the tabs one under another, each as wide as the rail, the picked one marked at its left.
+    pub fn vertical(mut self) -> Self {
+        self.vertical = true;
+        self
+    }
+
+    /// `badge`, a count or a mark, at the end of tab `at`; `description` is what it says to assistive tech.
+    pub fn badge(mut self, at: usize, description: impl Into<SharedString>, badge: impl IntoElement) -> Self {
+        self.badges.push((at, description.into(), badge.into_any_element()));
+        self
+    }
 }
 
 impl Styled for Tabs {
@@ -44,31 +70,48 @@ impl Styled for Tabs {
 
 impl RenderOnce for Tabs {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, labels, current, on_pick, style } = self;
+        let Self { id, name, labels, current, on_pick, vertical, mut badges, style } = self;
         let handles = roving::stops(id.clone(), labels.iter().cloned().map(ElementId::from), Some(current), window, cx);
         let t = tokens(cx);
         let c = t.color;
         let sizing = t.character.controls[Size::Md as usize];
         let tabs = labels.into_iter().zip(&handles).enumerate().map(|(index, (label, handle))| {
             let picked = index == current;
+            let badge = badges.iter().position(|(at, ..)| *at == index).map(|place| badges.swap_remove(place));
             let tab = styled(div(), Text::Label, t)
                 .id(label.clone())
                 .flex()
                 .items_center()
+                .gap(t.u(2.))
                 .h(px(sizing.height))
                 .px(t.u(3.))
                 .text_size(t.text(sizing.text))
                 .cursor_pointer()
-                .border_b_2()
                 .border_color(if picked { c.accent.base } else { c.accent.base.opacity(0.) })
                 .text_color(if picked { c.text_1 } else { c.text_2 })
                 .when(!picked, |tab| tab.hover(move |style| style.text_color(c.text_1)))
+                .map(|tab| if vertical { tab.justify_between().border_l_2() } else { tab.border_b_2() })
                 .child(label.clone());
-            roving::pick_item(control(tab, Aria::Tab, label, cx).aria_selected(picked), handle, index, &on_pick)
+            let description = badge.as_ref().map(|(_, description, _)| description.clone());
+            let tab = match badge {
+                Some((_, _, badge)) => tab.child(badge),
+                None => tab,
+            };
+            let tab = control(tab, Aria::Tab, label, cx).aria_selected(picked);
+            let tab = match description {
+                Some(description) => tab.aria_description(description),
+                None => tab,
+            };
+            roving::pick_item(tab, handle, index, &on_pick)
         });
-        // The hairline is the first child, so the picked tab's underline paints over it: a border would paint after them.
-        let hairline = div().absolute().left_0().right_0().bottom_0().h(px(1.)).bg(c.stroke_1);
-        let strip = div().id(id).relative().flex().gap(t.u(1.)).child(hairline);
-        roving::pick_keys(strip.refine_style(&style).role(Aria::TabList).aria_label(name).children(tabs), handles, on_pick)
+        // The hairline is the first child, so the picked tab's mark paints over it: a border would paint after them.
+        let hairline = div().absolute().bg(c.stroke_1);
+        let (hairline, strip) = match vertical {
+            true => (hairline.top_0().bottom_0().left_0().w(px(1.)), div().id(id).relative().flex().flex_col().gap(t.u(1.))),
+            false => (hairline.left_0().right_0().bottom_0().h(px(1.)), div().id(id).relative().flex().gap(t.u(1.))),
+        };
+        let orientation = if vertical { Orientation::Vertical } else { Orientation::Horizontal };
+        let strip = strip.child(hairline).refine_style(&style).role(Aria::TabList).aria_label(name).aria_orientation(orientation);
+        roving::pick_keys(strip.children(tabs), handles, on_pick)
     }
 }

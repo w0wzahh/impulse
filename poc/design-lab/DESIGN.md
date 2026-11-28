@@ -139,6 +139,8 @@ sends commands back, nothing else.
    area, items, on_pick)` opens a menu of `Item`s (`danger`, `disabled`, a `rule` above) at a right press on `area`: a
    `PopoverState` placed at the point (flipped and shifted), the first command focused, a backdrop over the area for
    a press beside it, which closes it and goes no further; Escape and Tab close it, a pick closes it first.
+   `tabs(..)` is a strip along the top, or a rail down the side (`.vertical()`, its mark at the left), a tab ending
+   with a badge whose text assistive tech reads as the tab's description.
 3. Components: `#[derive(IntoElement)]` structs with `RenderOnce` once a control keeps state between frames under its
    id: a segmented pick and a list (their items' focus handles), a slider (its drag and the steps sent ahead of a
    frame), a select (its trigger's focus).
@@ -567,7 +569,7 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
   4. `Press::on_press_unless(disabled, handler)` on a button or any stateful element: no press, no stop, no hover, dimmed, and
      read as disabled (the fork's `aria_disabled`).
   5. A context menu at a point (the collections' right click), done: `context_menu`; 6. vertical `Tabs` with a badge
-     (the settings' rail); 7. per-script fonts and fallbacks (`Exo 2`, the CJK chain) in the tokens; 8. D3D11: backdrop,
+     (the settings' rail), done: `.vertical()` and `.badge(at, description, badge)`; 7. per-script fonts and fallbacks (`Exo 2`, the CJK chain) in the tokens; 8. D3D11: backdrop,
      outer shadow (the tour's spotlight), nose, the video stage. Impulse's own preset (flat, radius 0) needs no backdrop.
 - Needed, all of them the kit's look and variants over what exists, none an engine (`uniform_list` and `list` are GPUI's,
   `VirtualList` gpui-base's, and the shell already uses `uniform_list`): an editable `Dropdown` trigger (folder rows;
