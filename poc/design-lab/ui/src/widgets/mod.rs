@@ -35,6 +35,6 @@ pub use menu::{ContextMenu, Dropdown, Item, ListBox, MenuEvent, context_menu, li
 pub use nav::{Tabs, tabs};
 pub use popover::{Popover, PopoverHandle, popover};
 pub use side::Side;
-pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows};
+pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows, well};
 pub use text::{badge, eyebrow, figure, hint, name, styled, text, title};
 pub use tip::{Tip, TipLayer, Tipped, WithTip, tip, tipped};

@@ -6,7 +6,7 @@ use tweak_ui::{
 
 use super::{page, section, view};
 
-const ROLES: [Text; 12] = [
+const ROLES: [Text; 15] = [
     Text::Eyebrow,
     Text::Meta,
     Text::Tag,
@@ -16,9 +16,12 @@ const ROLES: [Text; 12] = [
     Text::Name,
     Text::Label,
     Text::Heading,
+    Text::Lead,
     Text::Title,
+    Text::Headline,
     Text::Display,
     Text::Figure,
+    Text::Code,
 ];
 
 /// A script and a line in it: what a font may lack.

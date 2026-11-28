@@ -6,7 +6,7 @@ use crate::{
     color::{BLACK, Oklch, Rgba, WHITE},
     knobs::{BLUR, CONTRAST, FPS, FROST, GROUND, Knobs, LENS, LIFT, Mode, Overrides, Stage, Surface, VEIL},
     style::Character,
-    theme::{Backdrop, Blob, Face, Material, Media, Metrics, Palette, Pattern, Shadow, StageLook, Theme, Tone},
+    theme::{Backdrop, Blob, Face, Material, Media, Metrics, Palette, Pattern, SERIES, Shadow, StageLook, Theme, Tone},
 };
 
 /// `picked`: what the stage's media suggested for `accent: auto`.
@@ -78,6 +78,11 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides, picked: Option<&Picked>) ->
         stroke_3: ink(0.22),
         hover: ink(if dark { 0.07 } else { 0.045 }),
         selected: ink(if dark { 0.1 } else { 0.07 }),
+        sunken: wash(BLACK, if dark { 0.35 } else { 0.045 }, k),
+        // Evenly around the wheel from the accent's side, at one lightness and chroma: none outshouts another.
+        series: std::array::from_fn(|at| {
+            Oklch::new(if dark { 0.72 } else { 0.6 }, 0.13, (accent.h + 360. / SERIES as f32 * at as f32 + 40.) % 360.).into()
+        }),
         thumb: WHITE.into(),
     };
     // Depth: light panels lift off the page instead of resting on a hairline; glass floats.
@@ -239,11 +244,23 @@ mod tests {
     }
 
     #[test]
+    fn a_well_is_a_black_wash_and_the_series_are_eight_opaque_colors_told_apart() {
+        for mode in [Mode::Dark, Mode::Light] {
+            let c = of(Knobs { mode, ..Knobs::default() }).palette;
+            assert!(c.sunken.r == 0. && c.sunken.g == 0. && c.sunken.b == 0., "{mode:?}: darkens, whatever the page");
+            assert!(c.series.iter().all(|color| color.a == 1.));
+            for (at, color) in c.series.iter().enumerate() {
+                assert!(c.series[at + 1..].iter().all(|other| other != color), "{mode:?}: {at} repeats");
+            }
+        }
+    }
+
+    #[test]
     fn washes_show_the_face_beneath() {
         for surface in [Surface::Flat, Surface::Subtle, Surface::Glass] {
             for mode in [Mode::Dark, Mode::Light] {
                 let c = of(Knobs { surface, mode, ..Knobs::default() }).palette;
-                for wash in [c.hover, c.selected, c.neutral.soft, c.accent.soft, c.stroke_1] {
+                for wash in [c.hover, c.selected, c.neutral.soft, c.accent.soft, c.stroke_1, c.sunken] {
                     assert!(wash.a < 1., "{surface:?} {mode:?}");
                 }
             }

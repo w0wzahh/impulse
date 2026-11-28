@@ -64,9 +64,16 @@ pub struct Palette<C = Rgba> {
     pub hover: C,
     /// A selected row.
     pub selected: C,
+    /// A well: what is sunk into a panel (a field, a sidebar, a code block), a wash of black over any face.
+    pub sunken: C,
+    /// Told apart, none standing for anything: a chart's series, a storage bar's kinds. As light as each other.
+    pub series: [C; SERIES],
     /// A switch's or slider's knob.
     pub thumb: C,
 }
+
+/// How many colors `Palette::series` has.
+pub const SERIES: usize = 8;
 
 impl<C: Copy> Palette<C> {
     pub fn tone(&self, role: Role) -> Tone<C> {
@@ -98,6 +105,8 @@ impl<C: Copy> Palette<C> {
             stroke_3: f(self.stroke_3),
             hover: f(self.hover),
             selected: f(self.selected),
+            sunken: f(self.sunken),
+            series: self.series.map(&f),
             thumb: f(self.thumb),
         }
     }

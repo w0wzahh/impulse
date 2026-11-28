@@ -1,7 +1,7 @@
 use gpui_kit::{AnyView, App, Context, Div, IntoElement, Render, Window, div, prelude::*, px};
 use tweak_ui::{
     Text, tokens,
-    widgets::{Edge, bar, brackets, frame, panel, pop, rows, text},
+    widgets::{Edge, bar, brackets, frame, hint, panel, pop, rows, text, well},
 };
 
 use super::{page, row, section, view};
@@ -29,8 +29,16 @@ impl Render for Surfaces {
                         .gap(t.u(4.))
                         .child(sample(panel(cx), "panel", 180., 90., cx))
                         .child(sample(pop(cx), "pop", 180., 90., cx))
-                        .child(sample(frame(cx), "frame", 180., 90., cx)),
+                        .child(sample(frame(cx), "frame", 180., 90., cx))
+                        .child(sample(well(cx), "well", 180., 90., cx)),
                 ),
+            )
+            .child(
+                section("SERIES", cx)
+                    .child(row(cx).children(
+                        t.color.series.iter().map(|&color| div().size(px(36.)).rounded(t.radius(tweak_ui::Radius::Base)).bg(color)),
+                    ))
+                    .child(hint("Eight colors told apart, none standing for anything; as light as each other.", cx)),
             )
             .child(
                 section("ROWS", cx).child(

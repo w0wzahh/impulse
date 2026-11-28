@@ -129,6 +129,11 @@ pub fn frame(cx: &App) -> Div {
     div().rounded(t.radius(Radius::Base)).border_1().border_color(t.color.stroke_2)
 }
 
+/// What is sunk into a panel, as a field or a sidebar is: a darker wash over whatever face it sits on, in a `frame`.
+pub fn well(cx: &App) -> Div {
+    frame(cx).bg(tokens(cx).color.sunken)
+}
+
 /// Accent corners over a featured panel, which must be `relative`; none unless the style asks.
 pub fn brackets(cx: &App) -> Vec<Div> {
     let t = tokens(cx);
