@@ -70,7 +70,7 @@ pub fn markdown(id: impl Into<ElementId>, source: impl Into<SharedString>, cx: &
     };
     let code = HighlightStyle { background_color: Some(t.color.sunken), ..Default::default() };
     let style = TextViewStyle::default().paragraph_gap(rems(t.u(3.) / px(16.))).heading_font_size(heading).inline_code(code);
-    let view = TextView::markdown(id, source).style(style).selectable(true);
+    let view = TextView::markdown(id, source).style(style).selectable(true).on_link_click(|_, _, _, _| {});
     styled(view, Text::Body, t).text_color(t.color.text_2)
 }
 

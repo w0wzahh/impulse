@@ -377,3 +377,23 @@ fn an_editable_selects_field_is_its_stop_and_a_press_in_it_does_not_open_the_lis
     assert_eq!((current.get(), open.get()), (1, false), "no option is current, so the list opens on its first");
     assert!(in_field(&mut cx), "and the focus is back in the field");
 }
+
+#[test]
+fn a_dropdown_that_mounts_open_puts_the_focus_on_its_first_option() {
+    use gpui_kit::component::input::InputState;
+    let mut cx = app();
+    let (open, current) = (Rc::new(Cell::new(true)), Rc::new(Cell::new(usize::MAX)));
+    let window = cx.add_window({
+        let (open, current) = (open.clone(), current.clone());
+        move |window, cx| {
+            let root = cx.focus_handle();
+            root.focus(window, cx);
+            let state = cx.new(|cx| InputState::new(window, cx).default_value("C:\\Games"));
+            Folder { root, state, open, current }
+        }
+    });
+    crate::testing::draw(&mut cx, window.into());
+    crate::testing::draw(&mut cx, window.into());
+    press(&mut cx, window.into(), "enter");
+    assert_eq!(current.get(), 0, "Enter picks the option that has the focus");
+}

@@ -7,7 +7,8 @@ use std::{
 };
 
 use gpui_kit::{
-    AnyWindowHandle, Context, FocusHandle, IntoElement, Render, TestAppContext, Window, component::input::InputState, div, prelude::*, px,
+    AnyWindowHandle, Context, FocusHandle, IntoElement, Render, TestAppContext, Window, base::ElementExt as _,
+    component::input::InputState, div, prelude::*, px,
 };
 use tweak_theme::{Knobs, Motion};
 
@@ -175,6 +176,7 @@ struct Search {
     state: gpui_kit::Entity<InputState>,
     active: Rc<Cell<usize>>,
     len: usize,
+    rows: Rc<Cell<gpui_kit::Bounds<gpui_kit::Pixels>>>,
 }
 
 impl Render for Search {
@@ -185,10 +187,12 @@ impl Render for Search {
             this.update(cx, |_, cx| cx.notify()).ok();
         });
         let rows = (0..self.len).map(|at| list_option(("row", at), "Row", at == self.active.get(), cx).h(px(30.)));
+        let seen = self.rows.clone();
+        let list = div().id("rows").flex().flex_col().on_prepaint(move |bounds, _, _| seen.set(bounds));
         navigable(div().size_full())
             .track_focus(&self.root)
             .child(field)
-            .child(ListBox::new(div().id("rows").flex().flex_col(), "Rows", Some(self.active.get())).driven().rows(rows))
+            .child(ListBox::new(list, "Rows", Some(self.active.get())).driven().rows(rows))
     }
 }
 
@@ -202,7 +206,7 @@ fn searched(keys: &'static str, len: usize, text: &'static str) -> (usize, Strin
             let root = cx.focus_handle();
             root.focus(window, cx);
             let state = cx.new(|cx| InputState::new(window, cx).default_value(text));
-            Search { root, state, active, len }
+            Search { root, state, active, len, rows: Default::default() }
         }
     });
     press(&mut cx, window.into(), "tab");
@@ -220,12 +224,31 @@ fn the_arrows_in_a_field_move_the_active_row_of_its_list_and_wrap_with_the_focus
     assert_eq!(searched("down up", 3, "ab").1, "ab", "the field keeps its text, and the focus");
 }
 
+#[test]
+fn a_press_on_a_row_of_a_driven_list_leaves_the_focus_in_the_field() {
+    use gpui_kit::{Focusable as _, component::input::InputState};
+    let mut cx = app();
+    let window = cx.add_window(|window, cx| {
+        let root = cx.focus_handle();
+        root.focus(window, cx);
+        let state = cx.new(|cx| InputState::new(window, cx).default_value("ab"));
+        Search { root, state, active: Rc::new(Cell::new(0)), len: 3, rows: Default::default() }
+    });
+    press(&mut cx, window.into(), "tab");
+    let rows = window.read_with(&cx, |view, _| view.rows.get()).unwrap();
+    assert!(rows.size.height > px(0.), "the rows are laid out");
+    click(&mut cx, window.into(), f32::from(rows.origin.x) + 20., f32::from(rows.origin.y) + 45.);
+    let in_field = window.update(&mut cx, |view, window, cx| view.state.focus_handle(cx).is_focused(window)).unwrap();
+    assert!(in_field, "the focus stays in the field");
+}
+
 /// A 150 px list of 200 rows of 30 px: the most rows its builder made in a frame, and the highest it was asked for.
 struct Long {
     root: FocusHandle,
     scroll: gpui_kit::UniformListScrollHandle,
     picked: Rc<RefCell<Vec<usize>>>,
     made: Rc<Cell<(usize, usize)>>,
+    current: Option<usize>,
 }
 
 impl Render for Long {
@@ -235,7 +258,7 @@ impl Render for Long {
             made.set((made.get().0.max(range.len()), made.get().1.max(range.end)));
             range.map(|at| list_option(("row", at), "Row", false, cx).h(px(30.))).collect()
         };
-        let list = long_list(div().id("long").h(px(150.)), "Long", 200, None, &self.scroll, rows)
+        let list = long_list(div().id("long").h(px(150.)), "Long", 200, self.current, &self.scroll, rows)
             .on_pick(move |at, _, _| picked.borrow_mut().push(at));
         navigable(div().size_full()).track_focus(&self.root).child(list)
     }
@@ -250,7 +273,7 @@ fn a_long_list_makes_only_the_rows_in_view_and_its_keys_move_an_active_row_into_
         move |window, cx| {
             let root = cx.focus_handle();
             root.focus(window, cx);
-            Long { root, scroll: gpui_kit::UniformListScrollHandle::new(), picked, made }
+            Long { root, scroll: gpui_kit::UniformListScrollHandle::new(), picked, made, current: None }
         }
     });
     press(&mut cx, window.into(), "tab");
@@ -265,4 +288,26 @@ fn a_long_list_makes_only_the_rows_in_view_and_its_keys_move_an_active_row_into_
     assert_eq!(*picked.borrow(), [2, 199, 199], "Down at the last stays on it");
     press(&mut cx, window.into(), "home up space");
     assert_eq!(*picked.borrow(), [2, 199, 199, 0], "Home goes to the first, Up stays on it, Space picks");
+}
+
+#[test]
+fn a_long_list_opens_on_its_current_row_and_a_press_on_a_row_picks_it() {
+    let mut cx = app();
+    let (picked, made) = (Rc::new(RefCell::new(Vec::new())), Rc::new(Cell::new((0, 0))));
+    let window = cx.add_window({
+        let (picked, made) = (picked.clone(), made.clone());
+        move |window, cx| {
+            let root = cx.focus_handle();
+            root.focus(window, cx);
+            Long { root, scroll: gpui_kit::UniformListScrollHandle::new(), picked, made, current: Some(150) }
+        }
+    });
+    press(&mut cx, window.into(), "tab");
+    assert!(made.get().1 > 150, "the current row is in view: {:?}", made.get());
+    press(&mut cx, window.into(), "enter");
+    assert_eq!(*picked.borrow(), [150], "and it is the active one");
+    for y in [10., 40., 70., 100.] {
+        click(&mut cx, window.into(), 20., y);
+    }
+    assert_eq!(*picked.borrow(), [150, 146, 147, 148, 149], "a press on a row picks it as Enter does, across its width");
 }

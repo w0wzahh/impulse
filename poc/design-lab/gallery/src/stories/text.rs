@@ -62,7 +62,7 @@ impl Render for Roles {
             )
             .child(
                 section("MARKDOWN", cx)
-                    .child(div().w(px(420.)).child(markdown("notes", NOTES, cx).on_link_click(|_, _, _, _| {})))
+                    .child(div().w(px(420.)).child(markdown("notes", NOTES, cx)))
                     .child(hint("The body role, its headings from the roles above it, links in the accent, code over a well; the mouse selects it. A link is the caller's.", cx)),
             )
     }

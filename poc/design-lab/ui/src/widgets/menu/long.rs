@@ -5,15 +5,16 @@ use gpui_kit::{
     UniformListScrollHandle, Window, prelude::*, uniform_list,
 };
 
-use crate::tokens;
+use crate::{tokens, widgets::Press};
 
 type Rows = Rc<dyn Fn(Range<usize>, &mut Window, &mut App) -> Vec<Stateful<Div>>>;
 type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// A list too long to make all its rows: `len` of them, of one height, of which `rows` makes only those in view. The
 /// list is one tab stop and the focus stays on it: Up, Down, Home and End move an active row, which is washed while the
-/// list has the focus and kept in view, and Enter and Space pick it. A row is a `list_option` with an `on_activate` of its
-/// own for a press. The active row starts at `current`, and goes to a `current` that changes.
+/// list has the focus and kept in view, and Enter and Space pick it, as a press on a row does. A row is a `list_option`
+/// that says nothing of its press: `on_pick` is the one answer. The active row starts at `current`, and goes to a
+/// `current` that changes, into view.
 #[derive(IntoElement)]
 pub struct LongList {
     list: Stateful<Div>,
@@ -38,7 +39,7 @@ pub fn long_list(
 }
 
 impl LongList {
-    /// Called with the active row's place on Enter and Space.
+    /// Called with a row's place on a press on it, and with the active row's on Enter and Space.
     pub fn on_pick(mut self, pick: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_pick = Some(Rc::new(pick));
         self
@@ -69,16 +70,35 @@ impl RenderOnce for LongList {
         let focus = held.update(cx, |held, _| {
             if held.current != current {
                 (held.current, held.active) = (current, current.unwrap_or(held.active));
+                if let Some(at) = current {
+                    scroll.scroll_to_item(at.min(len.saturating_sub(1)), ScrollStrategy::Nearest);
+                }
             }
             held.active = held.active.min(len.saturating_sub(1));
             held.focus.clone()
         });
         let active = focused_active(&held, &focus, window, cx);
         let wash = tokens(cx).color.hover;
+        let pressed = on_pick.clone();
         let items = uniform_list((id, "rows"), len, move |range: Range<usize>, window, cx| {
             let first = range.start;
             let made = rows(range, window, cx);
-            made.into_iter().enumerate().map(|(at, row)| if Some(first + at) == active { row.bg(wash) } else { row }).collect()
+            made.into_iter()
+                .enumerate()
+                .map(|(at, row)| {
+                    let place = first + at;
+                    // A virtual row is laid out as a root, which is as wide as its content unless told.
+                    let row = row.w_full();
+                    let row = match &pressed {
+                        Some(pick) => {
+                            let pick = pick.clone();
+                            row.on_activate(move |_, window, cx| pick(place, window, cx))
+                        }
+                        None => row,
+                    };
+                    if Some(place) == active { row.bg(wash) } else { row }
+                })
+                .collect()
         })
         .track_scroll(&scroll)
         .size_full();

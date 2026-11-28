@@ -55,11 +55,16 @@ pub fn slide_in(id: impl Into<TransitionId>, window: &mut Window, cx: &mut App) 
     entering(id, Kind::Slide, window, cx)
 }
 
+/// Whether motion is at its full level and the system asks for no less: what a loop or a timed stack needs to run.
+pub fn full(cx: &App) -> bool {
+    tokens(cx).motion == Motion::Full && !cx.reduce_motion()
+}
+
 /// Where a loop is (0 to 1, easing in and out) while something waits on an unknown end, as an indeterminate bar does,
 /// and `None` unless motion is full: a level `reduced` or `none` and the system's reduced motion leave the loop still,
 /// and the caller draws its still form. It asks for a frame for as long as it is drawn.
 pub fn cycle(id: impl Into<TransitionId>, period: Duration, window: &mut Window, cx: &mut App) -> Option<f32> {
-    if tokens(cx).motion != Motion::Full || cx.reduce_motion() {
+    if !full(cx) {
         return None;
     }
     let now = cx.background_executor().now();

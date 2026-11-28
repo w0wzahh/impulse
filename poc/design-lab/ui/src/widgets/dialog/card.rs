@@ -67,7 +67,7 @@ impl RenderOnce for DialogCard {
         let t = tokens(cx);
         let Self { title, description, body, actions, close, style } = self;
         let cross = close.map(|handle| {
-            icon_button("close", "Close", icon(glyph::X, 14., t.color.text_3), 26., cx)
+            icon_button("dialog-cross", "Close", icon(glyph::X, 14., t.color.text_3), 26., cx)
                 .on_press(move |_, window, cx| handle.close(window, cx))
         });
         let head = (title.is_some() || cross.is_some()).then(|| {

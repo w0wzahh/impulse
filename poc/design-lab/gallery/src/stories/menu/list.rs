@@ -60,11 +60,6 @@ impl Lists {
     }
 }
 
-fn set_line(this: &mut Lists, at: usize, cx: &mut Context<Lists>) {
-    this.line = at;
-    cx.notify();
-}
-
 impl Render for Lists {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
@@ -88,17 +83,16 @@ impl Render for Lists {
             let set = setter(cx, |this: &mut Self, at| this.active = at);
             move |at, window, cx| set(at, window, cx)
         });
-        let (this, line) = (cx.weak_entity(), self.line);
+        let line = self.line;
         let make = move |range: std::ops::Range<usize>, _: &mut Window, cx: &mut App| {
             let t = tokens(cx);
             range
                 .map(|at| {
-                    let this = this.clone();
-                    list_option(("line", at), format!("Line {at}"), at == line, cx)
-                        .h(px(30.))
-                        .px(t.u(2.5))
-                        .child(text(Text::Hint, format!("Line {}", at + 1), cx))
-                        .on_activate(move |_, _, cx| drop(this.update(cx, |this, cx| set_line(this, at, cx))))
+                    list_option(("line", at), format!("Line {}", at + 1), at == line, cx).h(px(30.)).px(t.u(2.5)).child(text(
+                        Text::Hint,
+                        format!("Line {}", at + 1),
+                        cx,
+                    ))
                 })
                 .collect()
         };

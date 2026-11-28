@@ -66,7 +66,7 @@ impl Render for Demo {
                             }
                         },
                     )))
-                    .child(hint("Five show at once; the older wait their turn.", cx)),
+                    .child(hint("Five show at once; the older ones are hidden, and still run out their time.", cx)),
             )
     }
 }

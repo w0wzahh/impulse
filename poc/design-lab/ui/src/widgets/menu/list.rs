@@ -1,5 +1,5 @@
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, InteractiveElement, Role as Aria, ScrollHandle, SharedString, Stateful, Window,
+    AnyElement, App, Div, ElementId, InteractiveElement, MouseButton, Role as Aria, ScrollHandle, SharedString, Stateful, Window,
     component::input::{MoveDown, MoveUp},
     div,
     prelude::*,
@@ -25,6 +25,8 @@ pub struct ListBox {
     entries: Vec<Entry>,
     /// In a pop: whether the current row, else the first, takes the focus.
     pop: Option<bool>,
+    /// A field drives it: no row takes the focus.
+    driven: bool,
     anchor: Option<Anchor>,
     role: Aria,
 }
@@ -37,7 +39,7 @@ enum Entry {
 
 impl ListBox {
     pub fn new(list: Stateful<Div>, name: impl Into<SharedString>, current: Option<usize>) -> Self {
-        Self { list, name: name.into(), current, entries: Vec::new(), pop: None, anchor: None, role: Aria::ListBox }
+        Self { list, name: name.into(), current, entries: Vec::new(), pop: None, driven: false, anchor: None, role: Aria::ListBox }
     }
 
     pub fn rows(mut self, rows: impl IntoIterator<Item = Stateful<Div>>) -> Self {
@@ -58,9 +60,10 @@ impl ListBox {
         self
     }
 
-    /// A list a field above it drives (see `drives`): the focus stays in the field, so no row is a tab stop.
+    /// A list a field above it drives (see `drives`): the focus stays in the field, so no row is a tab stop, and a press
+    /// on one leaves it there.
     pub fn driven(mut self) -> Self {
-        self.pop = Some(false);
+        self.driven = true;
         self
     }
 
@@ -79,21 +82,28 @@ impl ParentElement for ListBox {
 
 impl RenderOnce for ListBox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { mut list, name, current, mut entries, pop, anchor, role } = self;
+        let Self { mut list, name, current, mut entries, pop, driven, anchor, role } = self;
         let rows = entries.iter_mut().filter_map(|entry| match entry {
             Entry::Row(row) => Some(id_of(row)),
             Entry::Other(_) => None,
         });
         let rest = pop.is_none().then(|| current.unwrap_or(0));
-        let handles = roving::stops(id_of(&mut list), rows.collect::<Vec<_>>(), rest, window, cx);
+        let handles = match driven {
+            true => Vec::new(),
+            false => roving::stops(id_of(&mut list), rows.collect::<Vec<_>>(), rest, window, cx),
+        };
         if let Some(handle) = handles.get(current.unwrap_or(0)).filter(|_| pop == Some(true)).cloned() {
             window.defer(cx, move |window, cx| handle.focus(window, cx));
         }
-        let mut stops = handles.iter().enumerate();
+        let mut places = 0..;
         let children = entries.into_iter().map(|entry| match entry {
             Entry::Row(row) => {
-                let (at, handle) = stops.next().expect("a stop per row");
-                let row = row.track_focus(handle);
+                let at = places.next().unwrap_or_default();
+                let row = match handles.get(at) {
+                    Some(handle) => row.track_focus(handle),
+                    // The page's focus would take the press otherwise.
+                    None => row.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default()),
+                };
                 let row = if role == Aria::ListBox { row.aria_selected(Some(at) == current) } else { row };
                 anchor_if(anchor.map(|anchor| anchor.item(at)), row)
             }
@@ -110,7 +120,8 @@ impl RenderOnce for ListBox {
 
 /// `field`, whose text field drives the `len` rows of a list below it while the focus stays in the field: Up and Down move
 /// `active` to the next row, wrapping, ahead of the caret, and `scroll`, the list's, follows. The caller marks the active
-/// row (`list_option`'s `selected`) and picks it on Enter, which its field already says.
+/// row (`list_option`'s `selected`) and picks it on Enter, which its field already says. `scroll` counts the list's
+/// children, so a heading among the rows would shift it: the rows are all it has.
 pub fn drives<E: InteractiveElement>(
     field: E,
     len: usize,

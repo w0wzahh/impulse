@@ -589,7 +589,7 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
   and the glance (a transparent root, no stage; it meets the backdrop, so it waits with D3D11); `Sheet`, `HoverCard` and
   gpui-base's `SelectableText` for a plain label (no surface of Impulse's asks for them yet).
   Done: `long_list` (a `ListBox` over gpui's `uniform_list`: one tab stop, an active row moved by Up, Down, Home and End and
-  kept in view, Enter and Space pick, rows made only for what is in view), `markdown` (gpui-component's `TextView` on the
+  kept in view, a press, Enter and Space pick through one `on_pick`, rows made only for what is in view and full width), `markdown` (gpui-component's `TextView` on the
   Body role, headings from the roles above it, links in the accent, selectable, links the caller's), `popover_at(name, id, target_rect, content)` (a popover for a rect its caller measured, as a map pin's: open only as
   its owner says, it follows the rect each frame), an editable `Dropdown` trigger (`.editable(field_focus)`: the field is the tab stop, a press in it never opens the
   list, Down and Up in it do, the focus goes back to it; a current option out of range is none, the list opens on its

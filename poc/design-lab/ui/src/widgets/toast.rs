@@ -13,8 +13,8 @@ use gpui_kit::{
 };
 
 use crate::{
-    Motion, Role, Text,
-    motion::present,
+    Role, Text,
+    motion::{full, present},
     tokens,
     widgets::{
         Press, Size, Variant, button,
@@ -27,7 +27,7 @@ use crate::{
 const PRIORITY: usize = 12;
 const WIDTH: f32 = 340.;
 const MARGIN: f32 = 16.;
-/// How many show at once; the older ones wait their turn.
+/// How many show at once; the older ones are hidden, and still run out their time.
 const SHOWN: usize = 5;
 const TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -104,7 +104,7 @@ impl Toasts {
     pub fn new(window: &Window, cx: &mut App) -> Self {
         let host = cx.new(|cx| Host {
             manager: ToastManager::new(motion(cx)),
-            snaps: snaps(cx),
+            snaps: !full(cx),
             back: None,
             state: ToastStackState::default(),
             focus: cx.focus_handle(),
@@ -138,15 +138,11 @@ impl RenderOnce for Toasts {
     }
 }
 
-fn snaps(cx: &App) -> bool {
-    tokens(cx).motion != Motion::Full || cx.reduce_motion()
-}
-
 /// What the theme's motion allows: gpui-base's timing at full, a stack that snaps when it is not.
 fn motion(cx: &App) -> ToastMotion {
-    match snaps(cx) {
-        true => ToastMotion { duration: Duration::ZERO, exit_duration: Duration::ZERO, ..ToastMotion::sonner() },
-        false => ToastMotion::sonner(),
+    match full(cx) {
+        true => ToastMotion::sonner(),
+        false => ToastMotion { duration: Duration::ZERO, exit_duration: Duration::ZERO, ..ToastMotion::sonner() },
     }
 }
 
@@ -165,8 +161,9 @@ impl Host {
     fn push(&mut self, toast: Toast, cx: &mut Context<Self>) -> u64 {
         let id = self.next;
         self.next += 1;
-        if self.manager.is_empty() && self.snaps != snaps(cx) {
-            (self.manager, self.snaps) = (ToastManager::new(motion(cx)), snaps(cx));
+        let snaps = !full(cx);
+        if self.manager.is_empty() && self.snaps != snaps {
+            (self.manager, self.snaps) = (ToastManager::new(motion(cx)), snaps);
         }
         let options = ToastOptions { timeout: toast.timeout };
         self.manager.push(id, toast, options, cx.background_executor().now());
@@ -180,12 +177,17 @@ impl Host {
         }
     }
 
-    /// `dismiss` for a press on the toast: the focus it had leaves with it.
-    fn dismiss_pressed(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        self.dismiss(id, cx);
+    /// `dismiss` for a press on the toast: the focus it had leaves with it. Whether this press took it away: a second one
+    /// on a toast that is leaving does not.
+    fn dismiss_pressed(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let first = self.manager.dismiss(&id, cx.background_executor().now());
+        if first {
+            cx.notify();
+        }
         if let Some(back) = self.back.as_ref().and_then(WeakFocusHandle::upgrade) {
             back.focus(window, cx);
         }
+        first
     }
 }
 
@@ -196,10 +198,14 @@ impl Render for Host {
         }
         self.manager.advance(cx.background_executor().now(), self.state.is_expanded());
         if self.manager.is_empty() {
+            // The pointer that was on the last stack is not on the next.
+            self.state = ToastStackState::default();
             return div().into_any_element();
         }
-        // Timers and exits run on the clock, and the stack's springs on frames.
-        window.request_animation_frame();
+        // Timers and exits run on the clock; the stack's springs ask for their own frames.
+        if self.manager.iter().any(|(_, toast, status)| status != ToastTransitionStatus::Present || toast.timeout.is_some()) {
+            window.request_animation_frame();
+        }
         let mut stack = ToastStack::new("toasts", self.state.clone())
             .placement(Anchor::BottomRight)
             .motion(motion(cx))
@@ -237,12 +243,18 @@ fn card(id: u64, toast: &Toast, status: ToastTransitionStatus, shown: f32, cx: &
         .children(toast.body.clone().map(|body| text(Text::Hint, body, cx).text_color(t.color.text_2)));
     let act = toast.action.clone().map(|(label, act)| {
         button(("toast-act", id), label, Variant::Ghost, Role::Neutral, Size::Sm, cx).on_press(cx.listener(move |host, _, window, cx| {
-            act(window, cx);
-            host.dismiss_pressed(id, window, cx);
+            // After the toast has gone and the focus is back: an action may push a toast or open a dialog.
+            if host.dismiss_pressed(id, window, cx) {
+                let act = act.clone();
+                window.defer(cx, move |window, cx| act(window, cx));
+            }
         }))
     });
-    let close = icon_button(("toast-close", id), "Dismiss", icon(glyph::X, 12., t.color.text_3), 22., cx)
-        .on_press(cx.listener(move |host, _, window, cx| host.dismiss_pressed(id, window, cx)));
+    let close = icon_button(("toast-close", id), "Dismiss", icon(glyph::X, 12., t.color.text_3), 22., cx).on_press(cx.listener(
+        move |host, _, window, cx| {
+            host.dismiss_pressed(id, window, cx);
+        },
+    ));
     let body = pop(cx)
         .border_l_2()
         .border_color(tone)
@@ -407,5 +419,47 @@ mod tests {
         });
         run.wait(0);
         assert_eq!(run.mounted(), 1);
+    }
+
+    #[test]
+    fn an_action_may_push_a_toast_of_its_own_and_a_stack_that_emptied_forgets_the_pointer() {
+        let mut run = Run::new(Motion::Full);
+        run.cx.update(|cx| {
+            run.toasts.push(
+                toast("Deleted").sticky().action("Undo", |window, cx| {
+                    let toasts = Toasts::of(window, cx).expect("the window's toasts");
+                    toasts.push(toast("Restored").sticky(), cx);
+                }),
+                cx,
+            );
+        });
+        run.wait(0);
+        press(&mut run.cx, run.window, "tab enter");
+        run.wait(400);
+        assert_eq!(run.mounted(), 1, "the toast it pushed is shown and the first has gone");
+        let (width, height) = run
+            .cx
+            .update_window(run.window, |_, window, _| {
+                let size = window.viewport_size();
+                (f32::from(size.width), f32::from(size.height))
+            })
+            .unwrap();
+        hover(&mut run.cx, run.window, width - super::MARGIN - 20., height - super::MARGIN - 10.);
+        run.cx.update(|cx| run.toasts.push(toast("Timed").timeout(Duration::from_secs(1)), cx));
+        run.wait(0);
+        run.wait(400);
+        run.wait(5_000);
+        assert_eq!(run.mounted(), 2, "held while the pointer is on the stack");
+        let hovered = run.toasts.clone();
+        run.cx.update(|cx| hovered.host.update(cx, |host, cx| drop(host.manager.dismiss_all(cx.background_executor().now()))));
+        run.wait(0);
+        run.wait(400);
+        assert_eq!(run.mounted(), 0);
+        run.cx.update(|cx| run.toasts.push(toast("Again").timeout(Duration::from_secs(1)), cx));
+        run.wait(0);
+        run.wait(400);
+        run.wait(1_100);
+        run.wait(300);
+        assert_eq!(run.mounted(), 0, "a new stack does not wait for a pointer that left with the old one");
     }
 }

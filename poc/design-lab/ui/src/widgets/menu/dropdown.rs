@@ -1,4 +1,4 @@
-use std::{mem, rc::Rc};
+use std::rc::Rc;
 
 use gpui_kit::{
     App, Div, FocusHandle, Pixels, Role as Aria, SharedString, Stateful, Window,
@@ -136,7 +136,7 @@ impl Dropdown {
         let id = id_of(&mut trigger);
         let held = window.use_keyed_state(id.clone(), cx, |_, cx| Held { trigger: cx.focus_handle().tab_stop(true), open: false });
         let seen = seen(&id, window, cx);
-        let (own, was_open) = held.update(cx, |held, _| (held.trigger.clone(), mem::replace(&mut held.open, open)));
+        let (own, was_open) = held.update(cx, |held, _| (held.trigger.clone(), held.open));
         let toggle = on_event.clone();
         let trigger = trigger.relative().aria_expanded(open);
         // Its tab stop is its handle's, or the field's.
@@ -145,6 +145,7 @@ impl Dropdown {
             None => (trigger.track_focus(&own).on_activate(move |_, window, cx| toggle(MenuEvent::Open(!open), window, cx)), own),
         };
         let target = seen.read(cx).bounds().filter(|_| open);
+        held.update(cx, |held, _| held.open = target.is_some());
         let Some(target) = target else {
             let opens = on_event.clone();
             let open_now = move |window: &mut Window, cx: &mut App| {

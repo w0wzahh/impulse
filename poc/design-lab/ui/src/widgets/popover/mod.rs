@@ -143,7 +143,6 @@ impl RenderOnce for Popover {
         let open = state.read(cx).is_open();
         let shown = present((id.clone(), "present"), open, window, cx);
         let rise = slide((id.clone(), "rise"), open, window, cx);
-        let seen = seen(&id, window, cx);
 
         let handle = PopoverHandle(state.clone());
         let toggle = state.clone();
@@ -151,14 +150,18 @@ impl RenderOnce for Popover {
             let handle = handle.clone();
             Rc::new(move |window, cx| handle.close(window, cx))
         };
-        let trigger = match at {
-            Some(_) => trigger,
-            None => trigger
-                .aria_expanded(open)
-                .on_press(move |_, window, cx| toggle.update(cx, |state, cx| state.toggle_open(window, cx)))
-                .on_prepaint(watch(&seen, open.then(|| close.clone()))),
+        let (trigger, target) = match at {
+            Some(target) => (trigger, Some(target)),
+            None => {
+                let seen = seen(&id, window, cx);
+                let trigger = trigger
+                    .aria_expanded(open)
+                    .on_press(move |_, window, cx| toggle.update(cx, |state, cx| state.toggle_open(window, cx)))
+                    .on_prepaint(watch(&seen, open.then(|| close.clone())));
+                (trigger, seen.read(cx).bounds())
+            }
         };
-        let Some(target) = at.or_else(|| seen.read(cx).bounds()).filter(|_| shown.should_render()) else { return trigger };
+        let Some(target) = target.filter(|_| shown.should_render()) else { return trigger };
 
         let t = tokens(cx);
         let (pop, gap) = pop_beside(target, cx);
