@@ -79,7 +79,7 @@ far as it is understood. No file, or a broken one, is the base preset.
 | `text` | body px; every step scales with it | PoC |
 | `font`, `mono` | families (`system-ui` the platform's), with per-script fallbacks (Cyrillic, CJK) | PoC, no fallbacks |
 | `style` | `soft` (the web), `hud` (Impulse): the widgets' character | PoC |
-| `motion` | `none`, `reduced`, `full` | new |
+| `motion` | `none`, `reduced`, `full`: what moves (see Motion) | new |
 | `nose` | `true`, `false`: a pop points at its target with a nose (see Noses) | PoC |
 
 `style` resolves to a struct (`Character`): the text roles' table, the controls' heights and captions by size, a
@@ -378,6 +378,18 @@ chevron turns; dialogs, popovers, toasts and the tour enter and leave.
 - Enter and exit: GPUI's `with_animation`, and a presence wrapper that keeps an element mounted until its exit ends.
 - Theme changes snap. A circular reveal, as the web's, needs the old frame as a texture: a fork change, later.
 
+Done (`ui/src/motion.rs`, the kit's policy; the engine is gpui-base's `transition`, `Presence`, `MotionReveal`):
+
+- `motion` knob: `none` snaps everything, `reduced` keeps fades and snaps what travels (as the system's reduce-motion
+  does), `full` moves all. The system's setting is gpui-base's, read into `App::reduce_motion`; the stricter wins.
+- `fade` / `slide` (toward a state, keyed under the element), `fade_in` / `slide_in` (from the first frame): the one way
+  a control animates. A fade is 120 ms ease-out, a move 180 ms ease-in-out. `mix` blends two colors through RGB.
+- In use: a soft switch's thumb slides and its track fades; a collapsible's body (and a callout's) grows and shrinks
+  in a `MotionReveal`, only while it moves, and is out of the tree once closed; a tooltip fades in, and one that takes
+  over within the grace period slides from the last one's place (the overlay's `render_with`).
+- Not yet: hover, press and focus fades (a control's `.hover(..)` switches at once), the HUD switch's cells, a segmented
+  pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, dialogs, popovers, toasts and the tour.
+
 ## GPUI fork
 
 Done, Metal: `backdrop-filter` (blur, saturate, a liquid edge), drop shadows outside their box. Every platform:
@@ -495,7 +507,7 @@ Deferred on purpose: none changes how a control is written.
   focus does.
 - Text fields (`input`, `textarea`, `number_input`) show a caret and no focus mark on their frame.
 - A tip shows on the pointer only, not on keyboard focus; its text is a hint, the control's name is its own.
-- `progress` has no indeterminate bar, and `collapsible` no transition: both wait for Motion.
+- `progress` has no indeterminate bar: it moves onto gpui-base's `Progress` with Motion's next step.
 - Static text has no accessibility node (GPUI registers a node with an id and a role): a field's error and a callout's
   text are not read apart from their controls. A text role with a label role and an id is the fix, kit-wide.
 - A select's and a folding header's `aria_expanded` is read, but assistive tech's Expand and Collapse do nothing: `control`

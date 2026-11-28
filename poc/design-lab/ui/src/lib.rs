@@ -1,6 +1,7 @@
 //! The design engine's GPUI side: a resolved theme as the tokens widgets read, and gpui-component's theme from them.
 
 pub mod look;
+pub mod motion;
 mod part;
 mod stage;
 #[cfg(test)]
@@ -17,7 +18,7 @@ use gpui_kit::{
 pub use part::{Part, part};
 pub use stage::{Frame, Frames, Player, Stage, Video};
 pub use tokens::{Face, Tokens, hsla};
-pub use tweak_theme::{Blob, Media, Pattern, Picked, Radius, Role, StageLook, Text};
+pub use tweak_theme::{Blob, Media, Motion, Pattern, Picked, Radius, Role, StageLook, Text};
 
 struct Current(Tokens);
 

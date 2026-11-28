@@ -140,6 +140,7 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides, picked: Option<&Picked>) ->
         thumb_shadow: shadow(0., 1., 2., 0., 0.2),
         stage: stage(knobs, accent, text_1, bg_base, dark, k),
         nose: knobs.nose,
+        motion: knobs.motion,
     }
 }
 

@@ -51,6 +51,7 @@ pub struct Knobs {
     pub fps: f32,
     /// A pop points at its target with a nose; off, none does.
     pub nose: bool,
+    pub motion: Motion,
 }
 
 impl Default for Knobs {
@@ -80,6 +81,7 @@ impl Default for Knobs {
             dim: 0.5,
             fps: 30.,
             nose: true,
+            motion: Motion::Full,
         }
     }
 }
@@ -136,6 +138,7 @@ choices!(Mode { Dark => "Dark", Light => "Light" });
 choices!(Surface { Flat => "Flat", Subtle => "Subtle", Glass => "Glass" });
 choices!(Density { Compact => "Compact", Comfortable => "Comfy", Spacious => "Spacious" });
 choices!(Style { Soft => "Soft", Hud => "HUD" });
+choices!(Motion { None => "None", Reduced => "Reduced", Full => "Full" });
 choices!(Stage { Plain => "Plain", Clean => "Clean", Noisy => "Noisy", Grid => "Grid", Image => "Image", Video => "Video" });
 
 impl Knobs {

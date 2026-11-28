@@ -13,5 +13,5 @@ paths:
 - A control composes like an element: a function returns a `Div` or a `Stateful<Div>`, a builder takes `Styled` on its root, one over a primitive is also interactive (`.tip(..)`, `on_hover`). Its own state styles win over the caller's. A look-only sample, with no press, is no tab stop and takes no click's focus.
 - A control has an accessible role and a required name; a glyph it draws is a prop over a stock path; `.disabled(..)` gates its press and its focus and is read as disabled.
 - A popup over an element states a preferred `Side` and is flipped and shifted to fit, by gpui-base's `Positioner`; a tooltip is `.tip(tip(..))` through a `TipLayer`, timed by `TooltipDefaults`.
-- Motion is a policy (durations, easings, springs, the user's level, reduced motion) over gpui-base's engine, never an engine of the kit's.
+- Motion is a policy (durations, easings, springs, the user's level, reduced motion) over gpui-base's engine, never an engine of the kit's: a control animates through `motion::{fade, slide, fade_in, slide_in}`, never `with_animation` or a timer of its own.
 - Rows of a panel go through `rows()`, the text through the `Text` roles, every color and size through `tokens(cx)`.

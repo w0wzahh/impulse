@@ -4,9 +4,15 @@ use std::{
     rc::{Rc, Weak},
 };
 
+use crate::motion::{fade_in, slide_in};
+
 use gpui_kit::{
-    App, AppContext, Bounds, DispatchPhase, Entity, Global, GlobalElementId, IntoElement, MouseExitEvent, MouseMoveEvent, ParentElement,
-    Pixels, RenderOnce, WeakEntity, Window, WindowId, base::TooltipOverlay, canvas, div, prelude::*, px,
+    AnyElement, AnyView, App, AppContext, Bounds, DispatchPhase, Entity, Global, GlobalElementId, IntoElement, MouseExitEvent,
+    MouseMoveEvent, ParentElement, Pixels, RenderOnce, WeakEntity, Window, WindowId,
+    base::{TooltipOverlay, TooltipTransition},
+    canvas, div,
+    prelude::*,
+    px,
 };
 
 /// The trigger the overlay is for, or about to be: who asked, whether it is still drawn, and where it was.
@@ -57,12 +63,24 @@ pub struct TipLayer {
 
 impl TipLayer {
     pub fn new(window: &Window, cx: &mut App) -> Self {
-        let overlay = cx.new(|_| TooltipOverlay::new());
+        let overlay = cx.new(|_| TooltipOverlay::new().render_with(arrive));
         let state = Rc::new(RefCell::new(State::default()));
         let id = window.window_handle().window_id();
         cx.default_global::<Layers>().0.insert(id, Handle { state: Rc::clone(&state), overlay: overlay.downgrade() });
         cx.observe_release(&overlay, move |_, cx| drop(cx.default_global::<Layers>().0.remove(&id))).detach();
         Self { overlay, state }
+    }
+}
+
+/// A tip fades in; one that takes over from another within the grace period slides from where that one stood.
+fn arrive(view: AnyView, how: TooltipTransition, window: &mut Window, cx: &mut App) -> AnyElement {
+    match how {
+        TooltipTransition::Enter { epoch } => div().opacity(fade_in((epoch, "enter"), window, cx)).child(view).into_any_element(),
+        TooltipTransition::Switch { epoch, previous, current } => {
+            let behind = 1. - slide_in((epoch, "switch"), window, cx);
+            let from = previous.origin - current.origin;
+            div().relative().left(from.x * behind).top(from.y * behind).child(view).into_any_element()
+        }
     }
 }
 

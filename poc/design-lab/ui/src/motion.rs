@@ -1,0 +1,132 @@
+//! Motion as a policy over gpui-base's engine: how long a move takes is the kit's, the user's level and the system's
+//! reduced motion bound it. The engine (`transition`, `Presence`, `MotionReveal`) is gpui-base's: it keeps a move's
+//! state under the element, asks for frames while it runs and none once it has settled.
+
+use std::time::Duration;
+
+use gpui_kit::{
+    App, Hsla, Rgba, Window,
+    base::{Easing, Presence, ReducedMotion, Transition, TransitionId, transition},
+};
+use tweak_theme::Motion;
+
+use crate::tokens;
+
+const FADE: Duration = Duration::from_millis(120);
+const SLIDE: Duration = Duration::from_millis(180);
+
+/// How far a fade has come (0 to 1) toward `on`: a color, an opacity. The level `reduced` and the system's reduced
+/// motion keep it, as they ask for less travel, not for no change.
+pub fn fade(id: impl Into<TransitionId>, on: bool, window: &mut Window, cx: &mut App) -> f32 {
+    toward(id, on, FADE, false, window, cx)
+}
+
+/// How far a move or a growth has come (0 to 1) toward `on`: a thumb, a reveal. It snaps under the level `reduced` and
+/// the system's reduced motion.
+pub fn slide(id: impl Into<TransitionId>, on: bool, window: &mut Window, cx: &mut App) -> f32 {
+    toward(id, on, SLIDE, true, window, cx)
+}
+
+/// 0 to 1 from the first frame an element with `id` is drawn: something entering, as a fade. The engine finishes an
+/// entrance at once under the system's reduced motion.
+pub fn fade_in(id: impl Into<TransitionId>, window: &mut Window, cx: &mut App) -> f32 {
+    entering(id, FADE, false, window, cx)
+}
+
+/// `fade_in` for something that travels: a level `reduced` snaps it too.
+pub fn slide_in(id: impl Into<TransitionId>, window: &mut Window, cx: &mut App) -> f32 {
+    entering(id, SLIDE, true, window, cx)
+}
+
+fn entering(id: impl Into<TransitionId>, time: Duration, spatial: bool, window: &mut Window, cx: &mut App) -> f32 {
+    Presence::new(id, true).transition(transition_of(tokens(cx).motion, time, spatial)).sample(window, cx).progress
+}
+
+fn toward(id: impl Into<TransitionId>, on: bool, time: Duration, spatial: bool, window: &mut Window, cx: &mut App) -> f32 {
+    transition(id, f32::from(on), transition_of(tokens(cx).motion, time, spatial), window, cx)
+}
+
+fn transition_of(level: Motion, time: Duration, spatial: bool) -> Transition {
+    let time = if level == Motion::None || (spatial && level == Motion::Reduced) { Duration::ZERO } else { time };
+    // A fade leaves fast and settles; a move eases both ways: out only, a closing body loses a quarter of itself in a frame.
+    match spatial {
+        true => Transition::new(time).easing(Easing::EaseInOut).reduced_motion(ReducedMotion::Finish),
+        false => Transition::new(time).reduced_motion(ReducedMotion::Continue),
+    }
+}
+
+/// `from` toward `to` by `progress`, through RGB: a hue's linear mix would pass through other hues between a grey and
+/// an accent.
+pub fn mix(from: Hsla, to: Hsla, progress: f32) -> Hsla {
+    let (from, to) = (Rgba::from(from), Rgba::from(to));
+    let at = |from: f32, to: f32| from + (to - from) * progress;
+    Rgba { r: at(from.r, to.r), g: at(from.g, to.g), b: at(from.b, to.b), a: at(from.a, to.a) }.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::{Context, IntoElement, Render, TestAppContext, div, prelude::*};
+    use tweak_theme::{Knobs, Overrides, resolve};
+
+    use super::*;
+    use crate::testing::{app, draw, window_of};
+
+    /// What `fade` and `slide` say while a view is drawn toward `on`.
+    struct Moves {
+        on: bool,
+        seen: (f32, f32),
+    }
+
+    impl Render for Moves {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            self.seen = (fade("fade", self.on, window, cx), slide("slide", self.on, window, cx));
+            div().id("moves")
+        }
+    }
+
+    /// Both moves a quarter of the way into a turn on, at the level `motion`.
+    fn quarter_in(motion: Motion, system_reduced: bool) -> (f32, f32) {
+        let mut cx: TestAppContext = app();
+        cx.update(|cx| {
+            crate::set(cx, &resolve(&Knobs { motion, ..Knobs::default() }, &Overrides::default(), None));
+            cx.set_reduce_motion(system_reduced);
+        });
+        let window = window_of(&mut cx, |_| Moves { on: false, seen: (0., 0.) });
+        draw(&mut cx, window);
+        let view = window.downcast::<Moves>().unwrap();
+        view.update(&mut cx, |view, _, cx| {
+            view.on = true;
+            cx.notify();
+        })
+        .unwrap();
+        cx.executor().advance_clock(SLIDE / 4);
+        draw(&mut cx, window);
+        view.read_with(&cx, |view, _| view.seen).unwrap()
+    }
+
+    fn running(progress: f32) -> bool {
+        progress > 0. && progress < 1.
+    }
+
+    #[test]
+    fn full_motion_runs_both_and_none_snaps_both() {
+        let (fade, slide) = quarter_in(Motion::Full, false);
+        assert!(running(fade) && running(slide), "{fade} {slide}");
+        assert_eq!(quarter_in(Motion::None, false), (1., 1.));
+    }
+
+    #[test]
+    fn reduced_motion_keeps_a_fade_and_snaps_a_slide_whoever_asks_for_it() {
+        for (motion, system) in [(Motion::Reduced, false), (Motion::Full, true)] {
+            let (fade, slide) = quarter_in(motion, system);
+            assert!(running(fade) && slide == 1., "{motion:?} {system}: {fade} {slide}");
+        }
+    }
+
+    #[test]
+    fn a_mix_ends_on_its_ends() {
+        let (grey, red) = (gpui_kit::hsla(0., 0., 0.5, 1.), gpui_kit::hsla(0., 1., 0.5, 1.));
+        assert_eq!(mix(grey, red, 0.), grey);
+        assert_eq!(mix(grey, red, 1.), red);
+    }
+}

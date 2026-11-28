@@ -124,7 +124,7 @@ mod tests {
     use crate::{
         accent::Accent,
         color::Oklch,
-        knobs::{Mode, Style, Surface},
+        knobs::{Mode, Motion, Style, Surface},
     };
 
     fn knobs(json: &str) -> Knobs {
@@ -168,9 +168,17 @@ mod tests {
 
     #[test]
     fn a_newer_file_is_read_as_far_as_it_is_understood_and_keeps_its_version() {
-        let json = r#"{ "version": 9, "extends": "web", "mode": "light", "motion": "full" }"#;
+        let json = r#"{ "version": 9, "extends": "web", "mode": "light", "hologram": "full" }"#;
         assert_eq!(knobs(json).mode, Mode::Light);
         assert_eq!(stored(json).unwrap()["version"], 9);
+    }
+
+    #[test]
+    fn motion_is_full_unless_the_file_says_less() {
+        assert_eq!(knobs("{}").motion, Motion::Full);
+        assert_eq!(knobs(r#"{ "motion": "reduced" }"#).motion, Motion::Reduced);
+        assert_eq!(knobs(r#"{ "motion": "none" }"#).motion, Motion::None);
+        assert_eq!(knobs(r#"{ "motion": "wild" }"#).motion, Motion::Full);
     }
 
     #[test]
