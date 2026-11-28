@@ -392,6 +392,46 @@ Done (`ui/src/motion.rs`, the kit's policy; the engine is gpui-base's `transitio
 - Not yet: hover, press and focus fades (a control's `.hover(..)` switches at once), the HUD switch's cells, a segmented
   pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, dialogs, popovers, toasts and the tour.
 
+## Dialogs
+
+The stack is the kit's; the input of the top dialog is gpui-base's. gpui-base has no stack manager (its `Root` knows
+plugin layers, not dialogs), and its `Dialog` has no motion: it is a modal host with Escape, a press on its backdrop,
+callbacks, a focus trap and its role, one per window as far as input goes.
+
+- `Dialogs`: made once where the window is composed, mounted once at its root, and passed to whoever opens one (no
+  lookup by window: a second host cannot take over). It is a `ModalLayer`: `open(spec)` and `close(id)` are commands,
+  not state read at render; the app owns its intent as a menu's owner does, and the host sequences the commands, so two
+  opens in one frame are ordered as called. A spec is a name, a kind (dialog, alert) and a builder `Fn(&Handle, ..)` of
+  the card, rebuilt each frame; its `Handle` closes it. An entry has its opener's focus handle, its own focus handle and
+  a phase: open, or closing until its exit ends.
+- Only the top open entry is a `base::Dialog`. Covered and closing ones are inert cards painted under it (an exiting
+  card must not keep a viewport host or a trap). A card's element state does not survive being covered; entity state
+  does. The hidden hooks of gpui-base's `Dialog` (`.focus_handle`, `.request_close`) are called in one private adapter
+  and are a pin-specific dependency: a bump of `=0.9.1` checks the order of dialogs' priority, the dismissal and the
+  focus first.
+- Smooth by construction. The web's stack was slow because every card's width and height animated, so layout ran each
+  frame. A card's size is its own and never animates; the stack moves what is painted: a lift (`with_element_offset`, in
+  prepaint) and an opacity (the fork's backdrop honors it: glass fades whole). GPUI has no subtree scale (a matrix is
+  for sprites), so the deck is a lift and a fade; a fork `scale` is a later option. Motion is gpui-base's: the host
+  gives each card a target depth and a presence, `motion` samples them, the engine asks for frames while any runs and
+  none once all settled. No animated layout input, no idle frame request. The page is not read by the host: a page
+  that is `cached()` is not redrawn by a dialog's frames. To measure, in release: renders, layout requests and frame
+  times, one card against three, flat against glass, entering against idle.
+- Levels: `full` lifts a covered card 12 px and fades it to 0.6 for each one above, a card deeper than two behind is not
+  painted; `reduced` fades it out with no lift; `none` snaps. An enter is a fade and a short rise, `reduced` keeps the
+  fade.
+- One scrim, the host's: a presence of "any open entry", under every card; a press on it is the top dialog's backdrop
+  press (a transparent base backdrop), so only the top is dismissed.
+- Focus: on open the host records the focused handle and moves focus into the top card; when the top changes it goes
+  to the new top (a live handle in it) and, once none is open, back to the opener if it is still drawn. Tab and
+  Shift-Tab are cycled inside the top card by the kit's handler, through `active_focus_trap`. Escape reaches the top
+  only. Covered cards and the page are inert to the pointer (the top's host covers the window).
+- Look: the card is a `pop` (the material of menus) with a title, a description, a body and actions at the end; its
+  width is its own up to a maximum and the window less a margin. An alert has the role `AlertDialog`, its primary action
+  focused, no press on the scrim.
+- Not now: scale, a sheet and a toast on the same host, a declarative `open` in a tree (a render cannot order the
+  stack). Covered cards' content stays in the accessibility tree.
+
 ## GPUI fork
 
 Done, Metal: `backdrop-filter` (blur, saturate, a liquid edge), drop shadows outside their box. Every platform:
