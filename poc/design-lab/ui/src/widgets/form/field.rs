@@ -1,9 +1,12 @@
-use gpui_kit::{AnyElement, App, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, px};
-use gpui_kit::{StyleRefinement, base::StyledExt};
+use gpui_kit::base::StyledExt;
+use gpui_kit::{AnyElement, App, Div, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
     Text, tokens,
-    widgets::{hint, name, text},
+    widgets::{
+        forward::{bare, element},
+        hint, name, text,
+    },
 };
 
 /// A caption over its control, and under it a hint or, instead, an error. It only draws: the control keeps its own name
@@ -15,11 +18,11 @@ pub struct Field {
     error: Option<SharedString>,
     required: bool,
     children: Vec<AnyElement>,
-    style: StyleRefinement,
+    root: Div,
 }
 
 pub fn field(label: impl Into<SharedString>) -> Field {
-    Field { label: label.into(), note: None, error: None, required: false, children: Vec::new(), style: StyleRefinement::default() }
+    Field { label: label.into(), note: None, error: None, required: false, children: Vec::new(), root: div() }
 }
 
 impl Field {
@@ -47,15 +50,12 @@ impl ParentElement for Field {
     }
 }
 
-impl Styled for Field {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(Field, root);
 
 impl RenderOnce for Field {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { label, note, error, required, children, style } = self;
+        let Self { label, note, error, required, children, root } = self;
+        let (root, style) = bare(root);
         let t = tokens(cx);
         let danger = t.color.danger.ink;
         let message = match (error, note) {
@@ -63,8 +63,7 @@ impl RenderOnce for Field {
             (None, Some(note)) => Some(hint(note, cx)),
             (None, None) => None,
         };
-        div()
-            .flex()
+        root.flex()
             .flex_col()
             .gap(t.u(1.5))
             .child(

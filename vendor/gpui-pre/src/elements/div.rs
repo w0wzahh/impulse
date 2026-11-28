@@ -873,6 +873,12 @@ pub trait InteractiveElement: Sized {
         self
     }
 
+    /// Drops the style set for hover, if any: an element that was given one and is then unavailable.
+    fn no_hover(mut self) -> Self {
+        self.interactivity().hover_style = None;
+        self
+    }
+
     /// Apply the given style to this element when the mouse hovers over a group member
     fn group_hover(
         mut self,

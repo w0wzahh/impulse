@@ -124,7 +124,7 @@ impl RenderOnce for ContextMenu {
                 .h(px(30.))
                 .px(t.u(2.5))
                 .text_color(if danger { tone.ink } else { t.color.text_1 })
-                .when(danger, |row| row.hover(move |style| style.bg(tone.soft)))
+                .when(danger, |row| row.no_hover().hover(move |style| style.bg(tone.soft)))
                 .child(clipped(("cut", index), Text::Tag, label));
             let row = if disabled {
                 row.unavailable()

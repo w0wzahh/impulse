@@ -85,13 +85,13 @@ pub fn pressable(
     control(face, Aria::Button, name, cx)
 }
 
-/// The glyphs a kit control draws itself, from the app's assets: gpui-kit's stock set has them, an app's own file at
+/// The glyphs a kit control draws itself, from the app's assets: gpui-kit's default `Assets` have them, an app's own file at
 /// the path wins.
 pub(super) mod glyph {
     pub const CHECK: &str = "icons/check.svg";
     pub const MINUS: &str = "icons/minus.svg";
     pub const PLUS: &str = "icons/plus.svg";
-    pub const X: &str = "icons/x.svg";
+    pub const X: &str = "icons/close.svg";
     pub const CHEVRON_DOWN: &str = "icons/chevron-down.svg";
     pub const CHEVRON_UP: &str = "icons/chevron-up.svg";
 }
@@ -119,4 +119,18 @@ pub fn icon_button(id: impl Into<ElementId>, name: impl Into<SharedString>, glyp
         .hover(move |style| style.bg(hover))
         .child(glyph.group_hover(GROUP, move |style| style.text_color(lit)));
     control(square, Aria::Button, name, cx)
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::{AssetSource, assets::Assets};
+
+    use super::glyph;
+
+    #[test]
+    fn every_glyph_a_control_draws_is_in_the_stock_assets() {
+        for path in [glyph::CHECK, glyph::MINUS, glyph::PLUS, glyph::X, glyph::CHEVRON_DOWN, glyph::CHEVRON_UP] {
+            assert!(matches!(Assets.load(path), Ok(Some(_))), "{path} is not in the default assets");
+        }
+    }
 }

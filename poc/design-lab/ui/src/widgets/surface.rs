@@ -1,7 +1,10 @@
+use gpui_kit::base::StyledExt;
 use gpui_kit::{App, Bounds, Deferred, Div, Hsla, IntoElement, Nose, Pixels, Stateful, Styled, Window, deferred, div, prelude::*, px};
-use gpui_kit::{StyleRefinement, base::StyledExt};
 
-use crate::{Face, Radius, tokens};
+use crate::{
+    Face, Radius, tokens,
+    widgets::forward::{bare, dress, element},
+};
 
 /// The side of a bar that meets the content.
 #[derive(Clone, Copy, Debug)]
@@ -27,7 +30,7 @@ pub fn panel(cx: &App) -> Div {
 #[derive(IntoElement)]
 pub struct Rows {
     rows: Vec<Row>,
-    style: StyleRefinement,
+    root: Div,
 }
 
 pub enum Row {
@@ -48,7 +51,7 @@ impl From<Stateful<Div>> for Row {
 }
 
 pub fn rows() -> Rows {
-    Rows { rows: Vec::new(), style: StyleRefinement::default() }
+    Rows { rows: Vec::new(), root: div() }
 }
 
 impl Rows {
@@ -63,11 +66,7 @@ impl Rows {
     }
 }
 
-impl Styled for Rows {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(Rows, root);
 
 impl RenderOnce for Rows {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -80,7 +79,8 @@ impl RenderOnce for Rows {
                 .when(at == 0, |row| row.rounded_t(inside))
                 .when(at == last, |row| row.rounded_b(inside))
         }
-        panel(cx).overflow_hidden().flex().flex_col().refine_style(&self.style).children(self.rows.into_iter().enumerate().map(
+        let (root, style) = bare(self.root);
+        dress(root, panel(cx)).overflow_hidden().flex().flex_col().refine_style(&style).children(self.rows.into_iter().enumerate().map(
             |(at, row)| match row {
                 Row::Plain(row) => place(row, at, last, inside, hairline).into_any_element(),
                 Row::Stateful(row) => place(row, at, last, inside, hairline).into_any_element(),

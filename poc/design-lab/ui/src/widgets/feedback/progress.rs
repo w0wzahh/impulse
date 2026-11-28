@@ -1,9 +1,14 @@
 use std::time::Duration;
 
-use gpui_kit::{App, ElementId, Hsla, Role as Aria, SharedString, Window, div, prelude::*, px, relative};
-use gpui_kit::{StyleRefinement, base::StyledExt};
+use gpui_kit::base::StyledExt;
+use gpui_kit::{App, Div, ElementId, Hsla, Role as Aria, SharedString, Stateful, Window, div, prelude::*, px, relative};
 
-use crate::{Role, motion::cycle, tokens};
+use crate::{
+    Role,
+    motion::cycle,
+    tokens,
+    widgets::forward::{bare, element},
+};
 
 const HEIGHT: f32 = 6.;
 /// The waiting segment's width, as a share of the track, and how long it takes to cross.
@@ -26,17 +31,12 @@ pub struct Progress {
     name: SharedString,
     bar: Bar,
     role: Role,
-    style: StyleRefinement,
+    root: Stateful<Div>,
 }
 
 pub fn progress(id: impl Into<ElementId>, name: impl Into<SharedString>, value: f32) -> Progress {
-    Progress {
-        id: id.into(),
-        name: name.into(),
-        bar: Bar::Value(value.clamp(0., 1.)),
-        role: Role::Accent,
-        style: StyleRefinement::default(),
-    }
+    let id = id.into();
+    Progress { root: div().id(id.clone()), id, name: name.into(), bar: Bar::Value(value.clamp(0., 1.)), role: Role::Accent }
 }
 
 impl Progress {
@@ -69,11 +69,7 @@ impl Progress {
     }
 }
 
-impl Styled for Progress {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(Progress, root, stateful);
 
 /// Where the waiting segment's left edge is, as a share of the track, for a loop at `at` (0 to 1): from just off the
 /// left to just off the right.
@@ -83,12 +79,12 @@ fn sweep(at: f32) -> f32 {
 
 impl RenderOnce for Progress {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, bar, role, style } = self;
+        let Self { id, name, bar, role, root } = self;
+        let (root, style) = bare(root);
         let at = matches!(bar, Bar::Waiting).then(|| cycle((id.clone(), "wait"), CROSSING, window, cx)).flatten();
         let c = tokens(cx).color;
         let pill = px(HEIGHT / 2.);
-        let track = div()
-            .id(id)
+        let track = root
             .role(Aria::ProgressIndicator)
             .aria_label(name)
             .aria_min_numeric_value(0.)

@@ -1,11 +1,15 @@
 use gpui_kit::{
-    AnyElement, App, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window, base::StyledExt, div,
-    prelude::*, px,
+    AnyElement, App, Div, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, base::StyledExt, div, prelude::*, px,
 };
 
 use crate::{
     Text, tokens,
-    widgets::{DialogHandle, Press, button::glyph, icon, icon_button, name, pop, text},
+    widgets::{
+        DialogHandle, Press,
+        button::glyph,
+        forward::{bare, dress, element},
+        icon, icon_button, name, pop, text,
+    },
 };
 
 /// The width a card is its own up to; a narrower window narrows it.
@@ -19,11 +23,11 @@ pub struct DialogCard {
     body: Vec<AnyElement>,
     actions: Vec<AnyElement>,
     close: Option<DialogHandle>,
-    style: StyleRefinement,
+    root: Div,
 }
 
 pub fn dialog_card() -> DialogCard {
-    DialogCard { title: None, description: None, body: Vec::new(), actions: Vec::new(), close: None, style: StyleRefinement::default() }
+    DialogCard { title: None, description: None, body: Vec::new(), actions: Vec::new(), close: None, root: div() }
 }
 
 impl DialogCard {
@@ -56,16 +60,13 @@ impl ParentElement for DialogCard {
     }
 }
 
-impl Styled for DialogCard {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(DialogCard, root);
 
 impl RenderOnce for DialogCard {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(cx);
-        let Self { title, description, body, actions, close, style } = self;
+        let Self { title, description, body, actions, close, root } = self;
+        let (root, style) = bare(root);
         let cross = close.map(|handle| {
             icon_button("dialog-cross", "Close", icon(glyph::X, 14., t.color.text_3), 26., cx)
                 .on_press(move |_, window, cx| handle.close(window, cx))
@@ -74,7 +75,7 @@ impl RenderOnce for DialogCard {
             div().flex().items_center().justify_between().gap(t.u(2.)).children(title.map(|title| name(title, cx))).children(cross)
         });
         // A body taller than the window scrolls between the title and the actions, which stay in view.
-        pop(cx)
+        dress(root, pop(cx))
             .w(px(WIDTH))
             .min_w_0()
             .max_w_full()

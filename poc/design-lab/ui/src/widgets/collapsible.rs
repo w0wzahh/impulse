@@ -1,9 +1,10 @@
 use std::{cell::Cell, rc::Rc};
 
+use gpui_kit::base::StyledExt;
 use gpui_kit::{
-    AnyElement, App, ElementId, IntoElement, ParentElement, Pixels, RenderOnce, Role as Aria, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, Div, ElementId, IntoElement, ParentElement, Pixels, RenderOnce, Role as Aria, SharedString, Window, div, prelude::*,
+    px,
 };
-use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::{
     motion::slide,
@@ -11,6 +12,7 @@ use crate::{
     widgets::{
         button::glyph,
         control::{Press, control},
+        forward::{bare, element},
         icon,
     },
 };
@@ -36,7 +38,7 @@ pub struct Collapsible {
     fold: Option<Fold>,
     glyphs: (&'static str, &'static str),
     body: Vec<AnyElement>,
-    style: StyleRefinement,
+    root: Div,
 }
 
 pub fn collapsible(header: impl IntoElement) -> Collapsible {
@@ -46,7 +48,7 @@ pub fn collapsible(header: impl IntoElement) -> Collapsible {
         fold: None,
         glyphs: (glyph::CHEVRON_DOWN, glyph::CHEVRON_UP),
         body: Vec::new(),
-        style: StyleRefinement::default(),
+        root: div(),
     }
 }
 
@@ -87,18 +89,15 @@ impl ParentElement for Collapsible {
     }
 }
 
-impl Styled for Collapsible {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(Collapsible, root);
 
 impl RenderOnce for Collapsible {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { header, trailing, fold, glyphs, body, style } = self;
+        let Self { header, trailing, fold, glyphs, body, root } = self;
+        let (root, style) = bare(root);
         let t = tokens(cx);
         let gap = t.u(2.);
-        let column = div().flex().flex_col();
+        let column = root.flex().flex_col();
         let body = (!body.is_empty()).then(|| div().flex().flex_col().gap(gap).pt(gap).children(body));
         // The header and its controls in a row; the controls are no part of what folds.
         let beside = |head: AnyElement, trailing: Option<AnyElement>| match trailing {

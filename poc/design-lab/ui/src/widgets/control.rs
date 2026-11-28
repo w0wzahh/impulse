@@ -111,7 +111,7 @@ pub trait Press: StatefulInteractiveElement + Sized {
     {
         self.opacity(DISABLED)
             .cursor_default()
-            .hover(|style| style)
+            .no_hover()
             .aria_disabled(true)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
     }

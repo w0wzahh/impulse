@@ -1,16 +1,23 @@
+use gpui_kit::base::StyledExt;
 use gpui_kit::{
-    App, Entity, IntoElement, RenderOnce, SharedString, TextAlign, Window,
+    App, Div, Entity, IntoElement, RenderOnce, SharedString, Stateful, TextAlign, Window,
     base::{Button, NumberInput as Stepper},
     component::input::InputState,
+    div,
     prelude::*,
     px,
 };
-use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use super::input;
 use crate::{
     Radius, Text, tokens,
-    widgets::{Size, button::glyph, icon, surface::frame},
+    widgets::{
+        Size,
+        button::glyph,
+        forward::{bare, dress, element},
+        icon,
+        surface::frame,
+    },
     words::words,
 };
 
@@ -26,11 +33,12 @@ pub struct NumberInput {
     state: Entity<InputState>,
     name: SharedString,
     glyphs: (&'static str, &'static str),
-    style: StyleRefinement,
+    root: Stateful<Div>,
 }
 
 pub fn number_input(state: &Entity<InputState>, name: impl Into<SharedString>) -> NumberInput {
-    NumberInput { state: state.clone(), name: name.into(), glyphs: (glyph::MINUS, glyph::PLUS), style: StyleRefinement::default() }
+    let root = div().id(("number-input", state.entity_id()));
+    NumberInput { state: state.clone(), name: name.into(), glyphs: (glyph::MINUS, glyph::PLUS), root }
 }
 
 impl NumberInput {
@@ -41,15 +49,12 @@ impl NumberInput {
     }
 }
 
-impl Styled for NumberInput {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(NumberInput, root, stateful);
 
 impl RenderOnce for NumberInput {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { state, name, glyphs, style } = self;
+        let Self { state, name, glyphs, root } = self;
+        let (root, style) = bare(root);
         let (t, words) = (tokens(cx), words(cx));
         let c = t.color;
         let sizing = t.character.controls[Size::Md as usize];
@@ -66,7 +71,7 @@ impl RenderOnce for NumberInput {
                 .hover(move |style| style.bg(c.hover))
                 .child(icon(path, GLYPH, c.text_2))
         };
-        frame(cx).w(px(WIDTH)).h(px(sizing.height)).refine_style(&style).child(
+        dress(root, frame(cx)).w(px(WIDTH)).h(px(sizing.height)).refine_style(&style).child(
             Stepper::new(&state)
                 .size_full()
                 .accessibility_label(name)

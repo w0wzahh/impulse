@@ -1,10 +1,11 @@
 use std::rc::Rc;
 
+use gpui_kit::base::StyledExt;
 use gpui_kit::{App, Div, ElementId, Hsla, Role as Aria, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
-use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::widgets::{
     control::control,
+    forward::{bare, element},
     roving::{self, OnPick},
     text::styled,
 };
@@ -20,7 +21,7 @@ pub struct Segmented {
     options: Vec<SharedString>,
     current: usize,
     on_pick: OnPick,
-    style: StyleRefinement,
+    root: Stateful<Div>,
 }
 
 pub fn segmented(
@@ -31,23 +32,21 @@ pub fn segmented(
     on_pick: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> Segmented {
     let options = options.into_iter().map(Into::into).collect();
-    Segmented { id: id.into(), name: name.into(), options, current, on_pick: Rc::new(on_pick), style: StyleRefinement::default() }
+    let id = id.into();
+    Segmented { root: div().id(id.clone()), id, name: name.into(), options, current, on_pick: Rc::new(on_pick) }
 }
 
-impl Styled for Segmented {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(Segmented, root, stateful);
 
 impl RenderOnce for Segmented {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, options, current, on_pick, style } = self;
+        let Self { id, name, options, current, on_pick, root } = self;
+        let (root, style) = bare(root);
         let handles = roving::stops(id.clone(), options.iter().cloned().map(ElementId::from), Some(current), window, cx);
         let t = tokens(cx);
         let c = t.color;
         let solid = t.character.solid_pick;
-        let track = div().id(id).flex().h(px(t.character.compact)).rounded(t.radius(Radius::Base)).map(|track| match solid {
+        let track = root.flex().h(px(t.character.compact)).rounded(t.radius(Radius::Base)).map(|track| match solid {
             true => track.border_1().border_color(c.stroke_2),
             // The hover wash reads on every surface.
             false => track.p(px(3.)).gap(px(2.)).bg(c.hover),

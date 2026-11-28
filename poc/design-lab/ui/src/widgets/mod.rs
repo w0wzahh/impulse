@@ -6,8 +6,11 @@ mod clipped;
 mod collapsible;
 mod control;
 mod dialog;
+#[cfg(test)]
+mod element_tests;
 mod feedback;
 mod form;
+mod forward;
 mod hosts;
 mod menu;
 mod nav;
@@ -40,4 +43,4 @@ pub use side::Side;
 pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows, well};
 pub use text::{badge, eyebrow, figure, hint, markdown, name, styled, text, title};
 pub use tip::{Tip, TipLayer, Tipped, WithTip, tip, tipped};
-pub use toast::{Spot, Toast, ToastHandle, Toasts, toast};
+pub use toast::{Spot, Toast, ToastHandle, Toasts, note, toast};

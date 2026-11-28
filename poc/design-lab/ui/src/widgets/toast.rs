@@ -31,27 +31,47 @@ const WIDTH: f32 = 340.;
 const MARGIN: f32 = 16.;
 /// How many show at once; the older ones are hidden, and still run out their time.
 const SHOWN: usize = 5;
+/// A line's height over its text's size.
+const LEADING: f32 = 1.4;
+/// The glyph before the text and the one on the close button, and the button's side.
+const GLYPH: f32 = 18.;
+const CLOSE: f32 = 32.;
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// What to say: a title, perhaps a line under it and one thing to do about it.
+/// What to say, in at most two lines whatever it is: a title with a line under it, or a description of two lines; a glyph
+/// before it, one thing to do about it. Every toast is as tall as the others.
 #[derive(Clone)]
 pub struct Toast {
-    title: SharedString,
-    body: Option<SharedString>,
+    title: Option<SharedString>,
+    description: Option<SharedString>,
+    glyph: Option<&'static str>,
     role: Role,
     timeout: Option<Duration>,
     action: Option<(SharedString, Act)>,
 }
 
+/// A toast with a title; `.description(..)` adds a line under it.
 pub fn toast(title: impl Into<SharedString>) -> Toast {
-    Toast { title: title.into(), body: None, role: Role::Neutral, timeout: Some(TIMEOUT), action: None }
+    Toast { title: Some(title.into()), ..note(String::new()) }
+}
+
+/// A toast of a description alone: it takes both lines, and stands in the middle of the card when it needs one.
+pub fn note(description: impl Into<SharedString>) -> Toast {
+    Toast { title: None, description: Some(description.into()), glyph: None, role: Role::Neutral, timeout: Some(TIMEOUT), action: None }
 }
 
 impl Toast {
-    pub fn body(mut self, body: impl Into<SharedString>) -> Self {
-        self.body = Some(body.into());
+    /// The line under the title: one line, cut with an ellipsis.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// An svg of the app's assets before the text, in the tone of the toast.
+    pub fn icon(mut self, path: &'static str) -> Self {
+        self.glyph = Some(path);
         self
     }
 
@@ -273,15 +293,25 @@ impl Render for Host {
 
 fn card(id: u64, toast: &Toast, status: ToastTransitionStatus, shown: f32, cx: &mut Context<Host>) -> impl IntoElement + use<> {
     let t = tokens(cx);
-    let tone = if toast.role == Role::Neutral { t.color.stroke_3 } else { t.color.tone(toast.role).base };
+    let c = t.color;
+    let tone = if toast.role == Role::Neutral { c.stroke_3 } else { c.tone(toast.role).base };
+    let (name, hint) = (t.character.of_text(Text::Name).size, t.character.of_text(Text::Hint).size);
+    let line = t.text(name.max(hint)) * LEADING;
+    let titled = toast.title.is_some();
     let words = div()
         .flex_1()
         .min_w_0()
+        .h(line * 2.)
+        .overflow_hidden()
         .flex()
         .flex_col()
-        .gap(t.u(1.))
-        .child(text(Text::Name, toast.title.clone(), cx).text_color(t.color.text_1))
-        .children(toast.body.clone().map(|body| text(Text::Hint, body, cx).text_color(t.color.text_2)));
+        .justify_center()
+        .children(toast.title.clone().map(|title| text(Text::Name, title, cx).h(line).line_height(line).truncate().text_color(c.text_1)))
+        .children(toast.description.clone().map(|description| {
+            let lines = text(Text::Hint, description, cx).line_height(line).text_color(if titled { c.text_2 } else { c.text_1 });
+            if titled { lines.h(line).truncate() } else { lines.max_h(line * 2.).line_clamp(2).text_ellipsis() }
+        }));
+    let before = toast.glyph.map(|path| icon(path, GLYPH, if toast.role == Role::Neutral { c.text_2 } else { c.tone(toast.role).ink }));
     let act = toast.action.clone().map(|(label, act)| {
         button(("toast-act", id), label, Variant::Ghost, Role::Neutral, Size::Sm, cx).on_press(cx.listener(move |host, _, window, cx| {
             // After the toast has gone and the focus is back: an action may push a toast or open a dialog.
@@ -291,7 +321,7 @@ fn card(id: u64, toast: &Toast, status: ToastTransitionStatus, shown: f32, cx: &
             }
         }))
     });
-    let close = icon_button(("toast-close", id), "Dismiss", icon(glyph::X, 12., t.color.text_3), 22., cx).on_press(cx.listener(
+    let close = icon_button(("toast-close", id), "Dismiss", icon(glyph::X, GLYPH, c.text_3), CLOSE, cx).on_press(cx.listener(
         move |host, _, window, cx| {
             host.dismiss_pressed(id, window, cx);
         },
@@ -299,11 +329,14 @@ fn card(id: u64, toast: &Toast, status: ToastTransitionStatus, shown: f32, cx: &
     let body = pop(cx)
         .border_l_2()
         .border_color(tone)
-        .p(t.u(3.))
+        .h(line * 2. + t.u(3.) * 2.)
+        .pl(t.u(3.))
+        .pr(t.u(2.))
         .flex()
-        .items_start()
+        .items_center()
         .gap(t.u(2.5))
         .opacity(shown)
+        .children(before)
         .child(words)
         .children(act)
         .child(close);
@@ -317,7 +350,7 @@ mod tests {
     use gpui_kit::{AnyWindowHandle, Context, FocusHandle, IntoElement, Render, TestAppContext, Window, div, prelude::*};
     use tweak_theme::{Knobs, Motion};
 
-    use super::{Spot, Toasts, toast};
+    use super::{Spot, Toasts, note, toast};
     use crate::{
         testing::{app, draw, hover, press, set_knobs},
         widgets::navigable,
@@ -536,5 +569,39 @@ mod tests {
         assert!(!held_at(BottomRight, TopLeft), "and the bottom right, where it starts, does not hold one at the top left");
         assert!(!held_at(TopCenter, BottomRight));
         assert!(!held_at(BottomLeft, BottomRight));
+    }
+
+    /// How tall `shown` stands at the bottom right of an 800 px window: the nearest the pointer can be to the top of the
+    /// stack and still hold it, found by walking up from the margin.
+    fn height_of(shown: super::Toast) -> u32 {
+        let mut height = 0;
+        for up in (0..160).step_by(2) {
+            let mut run = Run::new(Motion::None);
+            let (toasts, window) = (run.toasts.clone(), run.window);
+            run.cx.update(|cx| toasts.push(shown.clone().timeout(Duration::from_secs(1)), cx));
+            run.wait(0);
+            let size = run.cx.update_window(window, |_, window, _| window.viewport_size()).unwrap();
+            let x = f32::from(size.width) - super::MARGIN - 10.;
+            hover(&mut run.cx, window, x, f32::from(size.height) - super::MARGIN - up as f32);
+            run.wait(3_000);
+            if run.mounted() == 1 {
+                height = up;
+            }
+        }
+        height
+    }
+
+    #[test]
+    fn every_toast_is_as_tall_as_the_others_whatever_it_says() {
+        let long = "A description that goes on and on until it has to be cut off, and it will not take a third line of the card.";
+        let heights = [
+            height_of(toast("Saved")),
+            height_of(toast("Saved").description("The preset is on disk.")),
+            height_of(note("One line")),
+            height_of(note(long)),
+            height_of(toast(long).description(long).icon("icons/check.svg").action("Undo", |_, _| {})),
+        ];
+        assert!(heights[0] > 40, "a card has its height: {heights:?}");
+        assert!(heights.iter().all(|&height| height == heights[0]), "{heights:?}");
     }
 }

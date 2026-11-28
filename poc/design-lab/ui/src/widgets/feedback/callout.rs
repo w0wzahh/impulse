@@ -1,11 +1,16 @@
 use std::rc::Rc;
 
-use gpui_kit::{App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, px};
-use gpui_kit::{StyleRefinement, base::StyledExt};
+use gpui_kit::base::StyledExt;
+use gpui_kit::{App, Div, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
     Radius, Role, Text, tokens,
-    widgets::{collapsible, collapsible::OnToggle, icon, text},
+    widgets::{
+        collapsible,
+        collapsible::OnToggle,
+        forward::{bare, element},
+        icon, text,
+    },
 };
 
 const GLYPH: f32 = 16.;
@@ -19,11 +24,11 @@ pub struct Callout {
     description: Option<SharedString>,
     glyph: Option<&'static str>,
     fold: Option<(ElementId, bool, OnToggle)>,
-    style: StyleRefinement,
+    root: Div,
 }
 
 pub fn callout(role: Role, title: impl Into<SharedString>) -> Callout {
-    Callout { role, title: title.into(), description: None, glyph: None, fold: None, style: StyleRefinement::default() }
+    Callout { role, title: title.into(), description: None, glyph: None, fold: None, root: div() }
 }
 
 impl Callout {
@@ -45,15 +50,12 @@ impl Callout {
     }
 }
 
-impl Styled for Callout {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(Callout, root);
 
 impl RenderOnce for Callout {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { role, title, description, glyph, fold, style } = self;
+        let Self { role, title, description, glyph, fold, root } = self;
+        let (root, style) = bare(root);
         let t = tokens(cx);
         let tone = t.color.tone(role);
         let header = div()
@@ -70,8 +72,7 @@ impl RenderOnce for Callout {
             let indent = if glyph.is_some() { px(GLYPH) + t.u(2.5) } else { px(0.) };
             text(Text::Body, description, cx).pl(indent).text_color(t.color.text_2)
         });
-        div()
-            .p(t.u(3.))
+        root.p(t.u(3.))
             .rounded(t.radius(Radius::Lg))
             .bg(tone.soft)
             .border_1()

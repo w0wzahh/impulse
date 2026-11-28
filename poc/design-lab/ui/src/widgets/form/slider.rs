@@ -5,10 +5,13 @@ use gpui_kit::{
     MouseMoveEvent, MouseUpEvent, Pixels, RenderOnce, Role as Aria, ScrollEvent, SharedString, Styled, Window, canvas, div, fill, point,
     prelude::*, px, size,
 };
-use gpui_kit::{StyleRefinement, base::StyledExt};
+use gpui_kit::{Div, Stateful, base::StyledExt};
 
 use crate::tokens;
-use crate::widgets::control::control;
+use crate::widgets::{
+    control::control,
+    forward::{bare, element},
+};
 
 const HEIGHT: f32 = 18.;
 const TRACK: f32 = 4.;
@@ -39,7 +42,7 @@ pub struct Slider {
     muted: bool,
     disabled: bool,
     on_change: OnChange,
-    style: StyleRefinement,
+    root: Stateful<Div>,
 }
 
 impl Slider {
@@ -51,7 +54,8 @@ impl Slider {
         on_change: impl Fn(f32, &mut Window, &mut App) + 'static,
     ) -> Self {
         let (id, name, on_change) = (id.into(), name.into(), Rc::new(on_change));
-        Self { id, name, value, range, steps: None, muted: false, disabled: false, on_change, style: StyleRefinement::default() }
+        let root = div().id(id.clone());
+        Self { id, name, value, range, steps: None, muted: false, disabled: false, on_change, root }
     }
 
     /// Snaps to `count` positions, ends included; a ticked style draws them and the wheel moves one.
@@ -73,15 +77,12 @@ impl Slider {
     }
 }
 
-impl Styled for Slider {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(Slider, root, stateful);
 
 impl RenderOnce for Slider {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, value, range, steps, muted, disabled, on_change, style } = self;
+        let Self { id, name, value, range, steps, muted, disabled, on_change, root } = self;
+        let (root, style) = bare(root);
         let held = window.use_keyed_state(id.clone(), cx, |_, _| Held::default());
         // A step drawn, or a value from elsewhere: the next step starts from what is drawn.
         held.update(cx, |held, _| held.sent = held.sent.filter(|&(drawn, _)| drawn == value));
@@ -175,7 +176,7 @@ impl RenderOnce for Slider {
             Some(count) => element.w(px(f32::from(count) * (TICK.0 + TICK.2))).h(px(TICK.1)),
             None => element.w_full().h(px(HEIGHT)),
         };
-        let shown = control(div().id(id), Aria::Slider, name, cx)
+        let shown = control(root, Aria::Slider, name, cx)
             .aria_numeric_value(f64::from(value))
             .aria_min_numeric_value(f64::from(range.0))
             .aria_max_numeric_value(f64::from(range.1))

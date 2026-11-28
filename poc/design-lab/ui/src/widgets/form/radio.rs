@@ -1,12 +1,13 @@
 use std::rc::Rc;
 
-use gpui_kit::{App, ElementId, Role as Aria, SharedString, Toggled, Window, div, prelude::*, px};
-use gpui_kit::{StyleRefinement, base::StyledExt};
+use gpui_kit::base::StyledExt;
+use gpui_kit::{App, Div, ElementId, Role as Aria, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
 
 use crate::{
     Radius, Text, tokens,
     widgets::{
         control::control,
+        forward::{bare, element},
         roving::{self, OnPick},
         text::styled,
     },
@@ -25,7 +26,7 @@ pub struct RadioGroup {
     current: usize,
     horizontal: bool,
     on_pick: OnPick,
-    style: StyleRefinement,
+    root: Stateful<Div>,
 }
 
 pub fn radio_group(
@@ -36,15 +37,8 @@ pub fn radio_group(
     on_pick: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> RadioGroup {
     let options = options.into_iter().map(Into::into).collect();
-    RadioGroup {
-        id: id.into(),
-        name: name.into(),
-        options,
-        current,
-        horizontal: false,
-        on_pick: Rc::new(on_pick),
-        style: StyleRefinement::default(),
-    }
+    let id = id.into();
+    RadioGroup { root: div().id(id.clone()), id, name: name.into(), options, current, horizontal: false, on_pick: Rc::new(on_pick) }
 }
 
 impl RadioGroup {
@@ -55,15 +49,12 @@ impl RadioGroup {
     }
 }
 
-impl Styled for RadioGroup {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(RadioGroup, root, stateful);
 
 impl RenderOnce for RadioGroup {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, options, current, horizontal, on_pick, style } = self;
+        let Self { id, name, options, current, horizontal, on_pick, root } = self;
+        let (root, style) = bare(root);
         let handles = roving::stops(id.clone(), options.iter().cloned().map(ElementId::from), Some(current), window, cx);
         let t = tokens(cx);
         let c = t.color;
@@ -94,7 +85,7 @@ impl RenderOnce for RadioGroup {
             let radio = control(row, Aria::RadioButton, option, cx).aria_toggled(if picked { Toggled::True } else { Toggled::False });
             roving::pick_item(radio, handle, index, &on_pick)
         });
-        let group = div().id(id).flex().map(|group| if horizontal { group.gap(t.u(5.)) } else { group.flex_col().gap(t.u(2.)) });
+        let group = root.flex().map(|group| if horizontal { group.gap(t.u(5.)) } else { group.flex_col().gap(t.u(2.)) });
         roving::pick_keys(group.refine_style(&style).role(Aria::RadioGroup).aria_label(name).children(items), handles, on_pick)
     }
 }

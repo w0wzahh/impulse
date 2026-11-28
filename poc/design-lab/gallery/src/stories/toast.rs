@@ -1,7 +1,7 @@
 use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, prelude::*};
 use tweak_ui::{
     Role,
-    widgets::{Press, Size, Spot, Toast, Toasts, Variant, button, hint, toast},
+    widgets::{Press, Size, Spot, Toast, Toasts, Variant, button, hint, note, toast},
 };
 
 use super::{page, row, section, view};
@@ -38,7 +38,7 @@ impl Render for Demo {
                 section("TONES", cx)
                     .child(
                         row(cx)
-                            .child(tone("neutral", "Neutral", Role::Neutral, toast("Saved").body("The preset is on disk."), cx))
+                            .child(tone("neutral", "Neutral", Role::Neutral, toast("Saved").description("The preset is on disk."), cx))
                             .child(tone("success", "Success", Role::Success, toast("Updated").role(Role::Success), cx))
                             .child(tone("warning", "Warning", Role::Warning, toast("Low on space").role(Role::Warning), cx))
                             .child(tone("danger", "Danger", Role::Danger, toast("Could not save").role(Role::Danger), cx)),
@@ -47,6 +47,37 @@ impl Render for Demo {
                         "A toast goes by itself after five seconds, and waits while the pointer or the focus is on the stack.",
                         cx,
                     )),
+            )
+            .child(
+                section("CONTENT", cx)
+                    .child(
+                        row(cx)
+                            .child(tone(
+                                "icon",
+                                "With a glyph",
+                                Role::Success,
+                                toast("Updated").description("Impulse 0.3 is installed.").icon("icons/check.svg").role(Role::Success),
+                                cx,
+                            ))
+                            .child(tone("note", "Description only", Role::Neutral, note("A line of a description, with no title."), cx))
+                            .child(tone(
+                                "two",
+                                "Two lines",
+                                Role::Neutral,
+                                note("A description that takes both lines, and goes on until it has to be cut off with an ellipsis at the end of the second."),
+                                cx,
+                            ))
+                            .child(tone(
+                                "long",
+                                "Long title",
+                                Role::Warning,
+                                toast("A title that is far too long to fit in the card, and is cut")
+                                    .description("So is its line, which never takes a second one.")
+                                    .role(Role::Warning),
+                                cx,
+                            )),
+                    )
+                    .child(hint("Every toast is as tall as the others: a title and a line, or a description of up to two lines.", cx)),
             )
             .child(
                 section("ACTION", cx)
@@ -69,7 +100,7 @@ impl Render for Demo {
                             if let Some(toasts) = Toasts::of(w, cx) {
                                 toasts.place(spot, cx);
                             }
-                            show(toast(label).body("The stack stands here from now on."), w, cx);
+                            show(toast(label).description("The stack stands here from now on."), w, cx);
                         })
                     })))
                     .child(hint(
@@ -83,7 +114,8 @@ impl Render for Demo {
                         |_, w, cx| {
                             for at in 1..=4 {
                                 show(
-                                    toast(format!("Toast {at}")).body("Older ones sit behind the newest, and open under the pointer."),
+                                    toast(format!("Toast {at}"))
+                                        .description("Older ones sit behind the newest, and open under the pointer."),
                                     w,
                                     cx,
                                 );

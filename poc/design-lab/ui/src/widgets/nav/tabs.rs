@@ -1,13 +1,14 @@
 use std::rc::Rc;
 
-use gpui_kit::{AnyElement, App, ElementId, Orientation, Role as Aria, SharedString, Window, div, prelude::*, px};
-use gpui_kit::{StyleRefinement, base::StyledExt};
+use gpui_kit::base::StyledExt;
+use gpui_kit::{AnyElement, App, Div, ElementId, Orientation, Role as Aria, SharedString, Stateful, Window, div, prelude::*, px};
 
 use crate::{
     Text, tokens,
     widgets::{
         Size,
         control::control,
+        forward::{bare, element},
         roving::{self, OnPick},
         text::styled,
     },
@@ -25,7 +26,7 @@ pub struct Tabs {
     on_pick: OnPick,
     vertical: bool,
     badges: Vec<(usize, SharedString, AnyElement)>,
-    style: StyleRefinement,
+    root: Stateful<Div>,
 }
 
 pub fn tabs(
@@ -36,15 +37,16 @@ pub fn tabs(
     on_pick: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> Tabs {
     let labels = labels.into_iter().map(Into::into).collect();
+    let id = id.into();
     Tabs {
-        id: id.into(),
+        root: div().id(id.clone()),
+        id,
         name: name.into(),
         labels,
         current,
         on_pick: Rc::new(on_pick),
         vertical: false,
         badges: Vec::new(),
-        style: StyleRefinement::default(),
     }
 }
 
@@ -62,15 +64,12 @@ impl Tabs {
     }
 }
 
-impl Styled for Tabs {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
+element!(Tabs, root, stateful);
 
 impl RenderOnce for Tabs {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { id, name, labels, current, on_pick, vertical, mut badges, style } = self;
+        let Self { id, name, labels, current, on_pick, vertical, mut badges, root } = self;
+        let (root, style) = bare(root);
         let handles = roving::stops(id.clone(), labels.iter().cloned().map(ElementId::from), Some(current), window, cx);
         let t = tokens(cx);
         let c = t.color;
@@ -107,8 +106,8 @@ impl RenderOnce for Tabs {
         // The hairline is the first child, so the picked tab's mark paints over it: a border would paint after them.
         let hairline = div().absolute().bg(c.stroke_1);
         let (hairline, strip) = match vertical {
-            true => (hairline.top_0().bottom_0().left_0().w(px(1.)), div().id(id).relative().flex().flex_col().gap(t.u(1.))),
-            false => (hairline.left_0().right_0().bottom_0().h(px(1.)), div().id(id).relative().flex().gap(t.u(1.))),
+            true => (hairline.top_0().bottom_0().left_0().w(px(1.)), root.relative().flex().flex_col().gap(t.u(1.))),
+            false => (hairline.left_0().right_0().bottom_0().h(px(1.)), root.relative().flex().gap(t.u(1.))),
         };
         let orientation = if vertical { Orientation::Vertical } else { Orientation::Horizontal };
         let strip = strip.child(hairline).refine_style(&style).role(Aria::TabList).aria_label(name).aria_orientation(orientation);

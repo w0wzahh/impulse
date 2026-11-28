@@ -133,6 +133,8 @@ sends commands back, nothing else.
    and a focus ring shown only on keyboard focus (outside the box; inside for a collection's item, edge to edge with
    its neighbors). The caller's `on_press` makes it a tab stop and its one callback, which a click, Enter, Space and
    assistive tech all reach, so a look-only sample or an unavailable control never takes focus. Names are required.
+   Every control is an element: its caller's style, handlers, focus and `.tip(..)` work on it as on a `Div` (a builder
+   holds its `root` and `element!` forwards to it; `element_tests` lists them), so none is wrapped to get one.
    A select is `Dropdown` over a face the caller makes of the current label: it owns the trigger's role, name, value
    and availability. A collection's item takes `on_activate`: the same callback, its collection keeping the stops;
    `ListBox` is that collection for rows in the caller's box, headings between them as plain children; `.menu()` makes
@@ -196,7 +198,7 @@ its name and focus). Nav: `tabs` (the strip; the caller draws the panel by the c
 Right walk its controls, wrapping, with Tab walking them too; `separator` between groups). Feedback: `progress`
 (a value, `.parts(..)` of a whole, or `.indeterminate()`) and `callout` (a tone, a title and a text; it can fold). Flat: `toggle` (a button on or off), `collapsible`
 (a header over a body, folded by the caller's `open`: a header that is a button with a chevron, or a plain one, with
-`.trailing(..)` controls beside it that a press on never folds; the callout is built on it), `toast` (a title, a text, a
+`.trailing(..)` controls beside it that a press on never folds; the callout is built on it), `toast` and `note` (a title and a line under it, or a description of two lines: every toast the same height, text cut with an ellipsis, a `.icon(..)`, a large close at the end, a
 tone, `.action(..)`, `.sticky()`; pushed to the window's `Toasts`, which mounts at the root as `Dialogs` does and stands at a `Spot`, the bottom right unless `place` says: a corner or the middle of the top or bottom edge), `tip` (a tooltip, see Tooltips). A select's list is as
 wide as its trigger, left-aligned under it, unless `.width` says; the trigger's width is the last frame's, and a change
 repaints the view. The radio-like trio shares
