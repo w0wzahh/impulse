@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gpui_kit::{
     App, Hsla, Rgba, Window,
-    base::{Easing, Presence, ReducedMotion, Transition, TransitionId, transition},
+    base::{Easing, Presence, PresenceSample, ReducedMotion, Transition, TransitionId, transition},
 };
 use tweak_theme::Motion;
 
@@ -18,13 +18,30 @@ const SLIDE: Duration = Duration::from_millis(180);
 /// How far a fade has come (0 to 1) toward `on`: a color, an opacity. The level `reduced` and the system's reduced
 /// motion keep it, as they ask for less travel, not for no change.
 pub fn fade(id: impl Into<TransitionId>, on: bool, window: &mut Window, cx: &mut App) -> f32 {
-    toward(id, on, Kind::Fade, window, cx)
+    fade_to(id, f32::from(on), window, cx)
+}
+
+/// `fade` toward any value, retargeted as it changes: a depth, a count.
+pub fn fade_to(id: impl Into<TransitionId>, target: f32, window: &mut Window, cx: &mut App) -> f32 {
+    toward(id, target, Kind::Fade, window, cx)
 }
 
 /// How far a move or a growth has come (0 to 1) toward `on`: a thumb, a reveal. It snaps under the level `reduced` and
 /// the system's reduced motion.
 pub fn slide(id: impl Into<TransitionId>, on: bool, window: &mut Window, cx: &mut App) -> f32 {
-    toward(id, on, Kind::Slide, window, cx)
+    slide_to(id, f32::from(on), window, cx)
+}
+
+/// `slide` toward any value, retargeted as it changes.
+pub fn slide_to(id: impl Into<TransitionId>, target: f32, window: &mut Window, cx: &mut App) -> f32 {
+    toward(id, target, Kind::Slide, window, cx)
+}
+
+/// An element that comes and goes: its progress (0 to 1) toward `on`, and whether it is still to be drawn, which it is
+/// until its exit has ended. A fade's timing: a level `reduced` keeps it, `none` and the system's reduced motion
+/// snap it.
+pub fn present(id: impl Into<TransitionId>, on: bool, window: &mut Window, cx: &mut App) -> PresenceSample {
+    Presence::new(id, on).transition(transition_of(tokens(cx).motion, Kind::Fade)).sample(window, cx)
 }
 
 /// 0 to 1 from the first frame an element with `id` is drawn: something entering, as a fade. The engine finishes an
@@ -42,8 +59,8 @@ fn entering(id: impl Into<TransitionId>, kind: Kind, window: &mut Window, cx: &m
     Presence::new(id, true).transition(transition_of(tokens(cx).motion, kind)).sample(window, cx).progress
 }
 
-fn toward(id: impl Into<TransitionId>, on: bool, kind: Kind, window: &mut Window, cx: &mut App) -> f32 {
-    transition(id, f32::from(on), transition_of(tokens(cx).motion, kind), window, cx)
+fn toward(id: impl Into<TransitionId>, target: f32, kind: Kind, window: &mut Window, cx: &mut App) -> f32 {
+    transition(id, target, transition_of(tokens(cx).motion, kind), window, cx)
 }
 
 /// What kind of move: a fade of a color or an opacity, or a slide of something that travels.

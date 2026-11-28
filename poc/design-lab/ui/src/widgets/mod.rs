@@ -4,6 +4,7 @@ mod anchor;
 mod button;
 mod collapsible;
 mod control;
+mod dialog;
 mod feedback;
 mod form;
 mod menu;
@@ -20,6 +21,7 @@ pub use anchor::{Anchor, Pressed, Target, anchor, target};
 pub use button::{Size, Variant, button, icon, icon_button, pressable, toggle};
 pub use collapsible::{Collapsible, collapsible};
 pub use control::{Dismiss, Press, bind_keys, control, navigable};
+pub use dialog::{Dialog, DialogCard, DialogHandle, Dialogs, dialog, dialog_card};
 pub use feedback::{Callout, Progress, callout, progress};
 pub use form::{
     Check, Checkbox, Field, NumberInput, RadioGroup, Slider, Switch, checkbox, field, input, number_input, radio_group, segmented, swatch,

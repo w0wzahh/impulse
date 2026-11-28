@@ -390,7 +390,7 @@ Done (`ui/src/motion.rs`, the kit's policy; the engine is gpui-base's `transitio
   a tooltip fades in, and one that takes over within the grace period glides in from where the last one stood (the
   placed origin, flips and clamps included, kept by `Glide`).
 - Not yet: hover, press and focus fades (a control's `.hover(..)` switches at once), the HUD switch's cells, a segmented
-  pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, dialogs, popovers, toasts and the tour.
+  pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, popovers, toasts and the tour.
 
 ## Dialogs
 
@@ -406,14 +406,15 @@ callbacks, a focus trap and its role, one per window as far as input goes.
   a phase: open, or closing until its exit ends.
 - Only the top open entry is a `base::Dialog`. Covered and closing ones are inert cards painted under it (an exiting
   card must not keep a viewport host or a trap). A card's element state does not survive being covered; entity state
-  does. The hidden hooks of gpui-base's `Dialog` (`.focus_handle`, `.request_close`) are called in one private adapter
-  and are a pin-specific dependency: a bump of `=0.9.1` checks the order of dialogs' priority, the dismissal and the
-  focus first.
+  does. The only hidden hook of gpui-base in use is `active_focus_trap` (in the Tab step of `navigable`): a pin-specific
+  dependency, as is the dialog's priority (10) and its backdrop's press; a bump of `=0.9.1` checks the trap, the
+  dismissal and the order first. Escape is the kit's `Dismiss` on the card, which holds the focus, so a menu open in
+  it gets Escape first; gpui-base's own key context (Escape, Enter) is off.
 - Smooth by construction. The web's stack was slow because every card's width and height animated, so layout ran each
   frame. A card's size is its own and never animates; the stack moves what is painted: a lift (`with_element_offset`, in
   prepaint) and an opacity (the fork's backdrop honors it: glass fades whole). GPUI has no subtree scale (a matrix is
   for sprites), so the deck is a lift and a fade; a fork `scale` is a later option. Motion is gpui-base's: the host
-  gives each card a target depth and a presence, `motion` samples them, the engine asks for frames while any runs and
+  gives each card a target depth and a presence, `motion` samples them (`slide_to`, `fade_to`, `present`), the engine asks for frames while any runs and
   none once all settled. No animated layout input, no idle frame request. The page is not read by the host: a page
   that is `cached()` is not redrawn by a dialog's frames. To measure, in release: renders, layout requests and frame
   times, one card against three, flat against glass, entering against idle.
@@ -429,8 +430,16 @@ callbacks, a focus trap and its role, one per window as far as input goes.
 - Look: the card is a `pop` (the material of menus) with a title, a description, a body and actions at the end; its
   width is its own up to a maximum and the window less a margin. An alert has the role `AlertDialog`, its primary action
   focused, no press on the scrim.
+- Done: `Dialogs` (`open`, `DialogHandle::close`, `Dialogs::of`), `dialog(name, build)` with `.alert()` and `.on_close`,
+  `dialog_card()` (title, description, body, actions), the story Overlay / Dialog; tests: Tab stays in the top card,
+  Escape and the scrim reach the top only, a press in the card is not the scrim's, a closing card is drawn until its exit
+  ends, none snaps.
+- Limits: a `Dropdown` opened in a dialog is under it (kit overlays are priority 1, the dialog's 10; the tour is 2);
+  an alert's node has no name (gpui-base's `AlertDialog` takes none) and Enter does not confirm; the opener's focus is
+  restored without asking whether it is still drawn; covered cards stay in the accessibility tree; frame times on the
+  GPU are not measured yet (the page is not cached in the gallery, so its own render runs each frame).
 - Not now: scale, a sheet and a toast on the same host, a declarative `open` in a tree (a render cannot order the
-  stack). Covered cards' content stays in the accessibility tree.
+  stack).
 
 ## GPUI fork
 

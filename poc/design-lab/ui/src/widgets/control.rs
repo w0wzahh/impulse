@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use gpui_kit::{
     AccessibleAction, App, Bounds, ClickEvent, Div, InteractiveElement, KeyBinding, KeyboardButton, KeyboardClickEvent, MouseButton,
-    Outline, Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, px,
+    Outline, Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, base, px,
 };
 
 use super::anchor;
@@ -29,9 +29,29 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// Tab and Shift-Tab walk the window's tab stops: on the app's root.
+/// Tab and Shift-Tab walk the window's tab stops, or the active focus trap's (a dialog's) alone: on the app's root.
 pub fn navigable<E: InteractiveElement>(root: E) -> E {
-    root.on_action(|_: &FocusNext, window, cx| window.focus_next(cx)).on_action(|_: &FocusPrev, window, cx| window.focus_prev(cx))
+    root.on_action(|_: &FocusNext, window, cx| step(window, cx, Window::focus_next))
+        .on_action(|_: &FocusPrev, window, cx| step(window, cx, Window::focus_prev))
+}
+
+/// One Tab step that stays in the trap the focus is in. gpui-base's own interception needs its `Root`, which the kit
+/// does not use; the walk is as theirs: GPUI cannot list the stops, so it steps until one is inside, and ends at the
+/// first stop met twice.
+fn step(window: &mut Window, cx: &mut App, advance: fn(&mut Window, &mut App)) {
+    let trap = base::active_focus_trap(window, cx);
+    advance(window, cx);
+    let Some(trap) = trap else { return };
+    let mut met = Vec::new();
+    while !trap.contains_focused(window, cx) {
+        let at = window.focused(cx);
+        if met.contains(&at) {
+            trap.focus(window, cx);
+            break;
+        }
+        met.push(at);
+        advance(window, cx);
+    }
 }
 
 /// `element` as a control named `name`. Its ring shows only while it has keyboard focus, over everything at its draw

@@ -1,0 +1,180 @@
+//! The stack in a headless window: the focus goes in and comes back, Tab stays in the top card, Escape and a press on the
+//! scrim reach the top only, a closing card is drawn until its exit ends.
+
+use std::{cell::RefCell, rc::Rc, time::Duration};
+
+use gpui_kit::{
+    AnyWindowHandle, AppContext, Context, FocusHandle, IntoElement, MouseButton, MouseDownEvent, PlatformInput, Render, TestAppContext,
+    Window, div, point, prelude::*,
+};
+use tweak_theme::{Knobs, Motion};
+
+use super::{Dialogs, dialog, dialog_card};
+use crate::{
+    Role,
+    testing::{app, draw, press, set_knobs},
+    widgets::{Press, Size, Variant, button, navigable},
+};
+
+/// What was pressed, in order.
+type Log = Rc<RefCell<Vec<&'static str>>>;
+
+struct Page {
+    root: FocusHandle,
+    log: Log,
+    dialogs: Dialogs,
+}
+
+impl Render for Page {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let log = self.log.clone();
+        navigable(div().size_full())
+            .track_focus(&self.root)
+            .child(
+                button("page", "Page", Variant::Outline, Role::Neutral, Size::Md, cx)
+                    .on_press(move |_, _, _| log.borrow_mut().push("page")),
+            )
+            .child(self.dialogs.clone())
+    }
+}
+
+struct Run {
+    cx: TestAppContext,
+    window: AnyWindowHandle,
+    dialogs: Dialogs,
+    log: Log,
+}
+
+impl Run {
+    fn new(motion: Motion) -> Self {
+        let mut cx = app();
+        cx.update(|cx| set_knobs(cx, Knobs { motion, ..Knobs::default() }));
+        let log = Log::default();
+        let handle = cx.add_window(|window, cx| {
+            let dialogs = Dialogs::new(window, cx);
+            let root = cx.focus_handle();
+            root.focus(window, cx);
+            Page { root, log: log.clone(), dialogs }
+        });
+        let window: AnyWindowHandle = handle.into();
+        let dialogs = cx.update_window(window, |_, window, cx| Dialogs::of(window, cx).unwrap()).unwrap();
+        Self { cx, window, dialogs, log }
+    }
+
+    /// Opens a dialog named `name` with two buttons that log `buttons` when pressed.
+    fn open(&mut self, name: &'static str, buttons: [&'static str; 2], alert: bool) {
+        let log = self.log.clone();
+        let make = dialog(name, move |_, _, cx| {
+            let press = |at: usize, variant, role| {
+                let log = log.clone();
+                button(buttons[at], buttons[at], variant, role, Size::Md, cx).on_press(move |_, _, _| log.borrow_mut().push(buttons[at]))
+            };
+            dialog_card()
+                .title(name)
+                .actions([press(0, Variant::Outline, Role::Neutral), press(1, Variant::Solid, Role::Accent)])
+                .into_any_element()
+        });
+        let make = if alert { make.alert() } else { make };
+        self.cx.update_window(self.window, |_, window, cx| self.dialogs.open(make, window, cx)).unwrap();
+        draw(&mut self.cx, self.window);
+    }
+
+    fn press(&mut self, keys: &'static str) {
+        press(&mut self.cx, self.window, keys);
+    }
+
+    /// A press where nothing but a scrim is: the window's corner.
+    fn press_scrim(&mut self) {
+        self.press_at(4., 4.);
+    }
+
+    fn press_at(&mut self, x: f32, y: f32) {
+        let event = MouseDownEvent {
+            button: MouseButton::Left,
+            position: point(gpui_kit::px(x), gpui_kit::px(y)),
+            modifiers: Default::default(),
+            click_count: 1,
+            first_mouse: false,
+        };
+        self.cx.update_window(self.window, |_, window, cx| window.dispatch_event(PlatformInput::MouseDown(event), cx)).unwrap();
+        draw(&mut self.cx, self.window);
+    }
+
+    fn wait(&mut self, millis: u64) {
+        self.cx.executor().advance_clock(Duration::from_millis(millis));
+        draw(&mut self.cx, self.window);
+    }
+
+    fn counts(&mut self) -> (usize, usize) {
+        self.cx.update(|cx| (self.dialogs.open_count(cx), self.dialogs.drawn_count(cx)))
+    }
+
+    fn take(&self) -> Vec<&'static str> {
+        self.log.take()
+    }
+}
+
+#[test]
+fn tab_stays_in_the_top_card_escape_closes_it_and_the_focus_goes_back_to_where_it_was() {
+    let mut run = Run::new(Motion::Full);
+    run.press("tab");
+    run.open("one", ["one-a", "one-b"], false);
+    run.press("tab enter");
+    run.press("tab enter");
+    run.press("tab enter");
+    assert_eq!(run.take(), ["one-a", "one-b", "one-a"], "Tab cycles the card's two and never reaches the page");
+    run.press("escape");
+    assert_eq!(run.counts().0, 0, "Escape closes it");
+    run.press("enter");
+    assert_eq!(run.take(), ["page"], "and the focus is back on the button that was focused");
+}
+
+#[test]
+fn a_closing_card_is_drawn_until_its_exit_ends_and_none_snaps_it() {
+    let mut run = Run::new(Motion::Full);
+    run.open("one", ["one-a", "one-b"], false);
+    run.wait(1000);
+    run.press("escape");
+    assert_eq!(run.counts(), (0, 1), "closed, still drawn");
+    run.wait(1000);
+    run.wait(0);
+    assert_eq!(run.counts(), (0, 0), "gone once its exit ended");
+    let mut snap = Run::new(Motion::None);
+    snap.open("one", ["one-a", "one-b"], false);
+    snap.wait(1000);
+    snap.press("escape");
+    snap.wait(0);
+    assert_eq!(snap.counts(), (0, 0), "and at once with motion none");
+}
+
+#[test]
+fn escape_and_a_press_on_the_scrim_reach_the_top_dialog_only_and_an_alert_ignores_the_scrim() {
+    let mut run = Run::new(Motion::Full);
+    run.open("one", ["one-a", "one-b"], false);
+    run.open("two", ["two-a", "two-b"], false);
+    assert_eq!(run.counts().0, 2);
+    run.press_scrim();
+    assert_eq!(run.counts().0, 1, "a press on the scrim closes the top one");
+    run.open("two", ["two-a", "two-b"], false);
+    run.press("escape");
+    assert_eq!(run.counts().0, 1, "so does Escape");
+    run.press("tab enter");
+    assert_eq!(run.take(), ["one-a"], "and the focus is back in the one under it");
+    run.press("escape");
+    assert_eq!(run.counts().0, 0);
+    run.open("one", ["one-a", "one-b"], true);
+    run.press_scrim();
+    assert_eq!(run.counts().0, 1, "an alert stays");
+    run.press("escape");
+    assert_eq!(run.counts().0, 0, "until it is closed from inside");
+}
+
+#[test]
+fn a_press_in_the_card_does_not_close_it() {
+    let mut run = Run::new(Motion::Full);
+    run.open("one", ["one-a", "one-b"], false);
+    run.wait(1000);
+    let size = run.cx.update_window(run.window, |_, window, _| window.viewport_size()).unwrap();
+    run.press_at(f32::from(size.width) / 2., f32::from(size.height) / 2.);
+    assert_eq!(run.counts().0, 1, "the card is on the backdrop, not the backdrop");
+}
