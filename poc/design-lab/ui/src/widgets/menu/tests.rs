@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 use tweak_theme::{Knobs, Motion};
 
-use super::{Item, ListBox, context_menu, drives, list_option};
+use super::{Item, ListBox, context_menu, drives, list_option, long_list};
 use crate::testing::{app, click, draw, press, right_click, set_knobs, window_of};
 use crate::{
     Text,
@@ -218,4 +218,51 @@ fn the_arrows_in_a_field_move_the_active_row_of_its_list_and_wrap_with_the_focus
     assert_eq!(searched("up", 3, "ab").0, 2, "and before the first it goes to the last");
     assert_eq!(searched("down", 0, "ab").0, 0, "an empty list has none to move to");
     assert_eq!(searched("down up", 3, "ab").1, "ab", "the field keeps its text, and the focus");
+}
+
+/// A 150 px list of 200 rows of 30 px: the most rows its builder made in a frame, and the highest it was asked for.
+struct Long {
+    root: FocusHandle,
+    scroll: gpui_kit::UniformListScrollHandle,
+    picked: Rc<RefCell<Vec<usize>>>,
+    made: Rc<Cell<(usize, usize)>>,
+}
+
+impl Render for Long {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (picked, made) = (self.picked.clone(), self.made.clone());
+        let rows = move |range: std::ops::Range<usize>, _: &mut Window, cx: &mut gpui_kit::App| {
+            made.set((made.get().0.max(range.len()), made.get().1.max(range.end)));
+            range.map(|at| list_option(("row", at), "Row", false, cx).h(px(30.))).collect()
+        };
+        let list = long_list(div().id("long").h(px(150.)), "Long", 200, None, &self.scroll, rows)
+            .on_pick(move |at, _, _| picked.borrow_mut().push(at));
+        navigable(div().size_full()).track_focus(&self.root).child(list)
+    }
+}
+
+#[test]
+fn a_long_list_makes_only_the_rows_in_view_and_its_keys_move_an_active_row_into_view() {
+    let mut cx = app();
+    let (picked, made) = (Rc::new(RefCell::new(Vec::new())), Rc::new(Cell::new((0, 0))));
+    let window = cx.add_window({
+        let (picked, made) = (picked.clone(), made.clone());
+        move |window, cx| {
+            let root = cx.focus_handle();
+            root.focus(window, cx);
+            Long { root, scroll: gpui_kit::UniformListScrollHandle::new(), picked, made }
+        }
+    });
+    press(&mut cx, window.into(), "tab");
+    assert!(made.get().0 <= 12, "of 200 rows it made {} in a frame", made.get().0);
+    press(&mut cx, window.into(), "down down enter");
+    assert_eq!(*picked.borrow(), [2], "Down moves the active row, Enter picks it");
+    press(&mut cx, window.into(), "end");
+    press(&mut cx, window.into(), "enter");
+    assert_eq!(*picked.borrow(), [2, 199], "End goes to the last row, which the list scrolled to");
+    assert!(made.get().1 >= 199, "and made it: {:?}", made.get());
+    press(&mut cx, window.into(), "down enter");
+    assert_eq!(*picked.borrow(), [2, 199, 199], "Down at the last stays on it");
+    press(&mut cx, window.into(), "home up space");
+    assert_eq!(*picked.borrow(), [2, 199, 199, 0], "Home goes to the first, Up stays on it, Space picks");
 }

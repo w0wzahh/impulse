@@ -53,6 +53,7 @@ fn stock(t: &Tokens, cx: &mut App) {
     theme.muted_foreground = c.text_3;
     theme.caret = c.text_1;
     theme.selection = c.accent.soft;
+    (theme.link, theme.link_hover, theme.link_active) = (c.accent.ink, c.accent.ink, c.accent.ink);
     theme.border = c.stroke_2;
     theme.input = c.stroke_2;
     theme.ring = c.accent.edge;

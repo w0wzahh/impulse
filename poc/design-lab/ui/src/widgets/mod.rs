@@ -33,11 +33,11 @@ pub use form::{
     Check, Checkbox, Field, NumberInput, RadioGroup, Slider, Switch, checkbox, field, input, number_input, radio_group, segmented, swatch,
     switch, textarea,
 };
-pub use menu::{ContextMenu, Dropdown, Item, ListBox, MenuEvent, context_menu, drives, list_option, list_row};
+pub use menu::{ContextMenu, Dropdown, Item, ListBox, LongList, MenuEvent, context_menu, drives, list_option, list_row, long_list};
 pub use nav::{Tabs, separator, tabs, toolbar};
 pub use popover::{Popover, PopoverHandle, popover, popover_at};
 pub use side::Side;
 pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows, well};
-pub use text::{badge, eyebrow, figure, hint, name, styled, text, title};
+pub use text::{badge, eyebrow, figure, hint, markdown, name, styled, text, title};
 pub use tip::{Tip, TipLayer, Tipped, WithTip, tip, tipped};
 pub use toast::{Toast, ToastHandle, Toasts, toast};
