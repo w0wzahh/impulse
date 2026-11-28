@@ -17,11 +17,9 @@ use crate::{
     widgets::Dismiss,
 };
 
-/// How far a card above lifts the one under it, and by how much it shrinks it (for each one above).
+/// How far a card above lifts the one under it, and how far a card rises as it enters.
 const LIFT: f32 = 12.;
-const SINK: f32 = 0.95;
-/// How much bigger than its place a card is as it enters or leaves: it comes down onto the stack, goes up off it.
-const NEAR: f32 = 0.05;
+const RISE: f32 = 8.;
 /// What a card keeps of its opacity for each one above it; past `BEHIND` it is not painted.
 const COVERED: f32 = 0.6;
 const BEHIND: f32 = 2.;
@@ -232,13 +230,11 @@ impl Render for Host {
             }
             let covered = above as f32;
             let (depth, veil) = (slide_to((key, "depth"), covered, window, cx), fade_to((key, "veil"), covered, window, cx));
-            let (lift, scale, alpha) = match level {
-                Motion::Full => (
-                    depth.min(BEHIND + 1.) * LIFT,
-                    SINK.powf(depth.min(BEHIND + 1.)) * (1. + (1. - shown.progress) * NEAR),
-                    COVERED.powf(veil) * (BEHIND + 1. - veil).clamp(0., 1.),
-                ),
-                _ => (0., 1., (1. - veil).clamp(0., 1.)),
+            let (lift, rise, alpha) = match level {
+                Motion::Full => {
+                    (depth.min(BEHIND + 1.) * LIFT, (1. - shown.progress) * RISE, COVERED.powf(veil) * (BEHIND + 1. - veil).clamp(0., 1.))
+                }
+                _ => (0., 0., (1. - veil).clamp(0., 1.)),
             };
             let alpha = alpha * shown.progress;
             if alpha <= 0. && top != Some(at) {
@@ -248,15 +244,14 @@ impl Render for Host {
             let handle = DialogHandle { host: host.downgrade(), id: entry.id };
             // Under the card's own namespace: what its builder keeps by key is its own, not another card's.
             let card = window.with_id(("dialog", key), |window| (entry.dialog.build)(&handle, window, cx));
-            // Moved and scaled as painted, not resized: its text does not wrap again.
+            // Moved without being resized: a box that is lifted does not wrap its text again.
             let card = div()
                 .id(("dialog", key))
                 .track_focus(&entry.focus)
                 // A press in the card is not one on the backdrop under it, as gpui-base's own popup keeps it.
                 .occlude()
                 .relative()
-                .top(px(-lift))
-                .scale(scale)
+                .top(px(rise - lift))
                 .opacity(alpha)
                 .flex()
                 .flex_col()

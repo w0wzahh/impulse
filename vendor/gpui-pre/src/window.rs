@@ -4543,24 +4543,6 @@ impl Window {
         result
     }
 
-    /// Impulse: what `f` paints is scaled by `scale` about the center of `bounds`.
-    pub(crate) fn with_scale<R>(
-        &mut self,
-        scale: Option<f32>,
-        bounds: Bounds<Pixels>,
-        f: impl FnOnce(&mut Self) -> R,
-    ) -> R {
-        self.invalidator.debug_assert_paint();
-        let Some(scale) = scale.filter(|scale| (scale - 1.).abs() > 1e-4) else {
-            return f(self);
-        };
-        let center = bounds.center().scale(self.scale_factor());
-        self.next_frame.scene.push_zoom(center, scale);
-        let result = f(self);
-        self.next_frame.scene.pop_zoom();
-        result
-    }
-
     pub(crate) fn with_element_opacity<R>(
         &mut self,
         opacity: Option<f32>,

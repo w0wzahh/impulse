@@ -42,8 +42,6 @@ pub struct Scene {
     pub(crate) paint_operations: Vec<PaintOperation>,
     primitive_bounds: BoundsTree<ScaledPixels>,
     layer_stack: Vec<DrawOrder>,
-    /// Impulse: the scales about a point the primitives inserted now are under, the innermost last.
-    zooms: Vec<Zoom>,
     pub shadows: Vec<Shadow>,
     pub quads: Vec<Quad>,
     pub paths: Vec<Path<ScaledPixels>>,
@@ -61,7 +59,6 @@ impl Scene {
         self.paint_operations.clear();
         self.primitive_bounds.clear();
         self.layer_stack.clear();
-        self.zooms.clear();
         self.paths.clear();
         self.shadows.clear();
         self.quads.clear();
@@ -89,26 +86,8 @@ impl Scene {
         self.paint_operations.push(PaintOperation::EndLayer);
     }
 
-    /// Impulse: what is inserted from now until `pop_zoom` is scaled by `factor` about `origin`.
-    pub fn push_zoom(&mut self, origin: Point<ScaledPixels>, factor: f32) {
-        self.zooms.push(Zoom { origin, factor });
-    }
-
-    pub fn pop_zoom(&mut self) {
-        self.zooms.pop();
-    }
-
     pub fn insert_primitive(&mut self, primitive: impl Into<Primitive>) {
         let mut primitive = primitive.into();
-        // Innermost first: the outer scale is of what the inner one made.
-        for zoom in self.zooms.iter().rev() {
-            zoom.apply(&mut primitive);
-        }
-        self.place(primitive);
-    }
-
-    /// A primitive as it is: a replay's, which was scaled when it was first inserted.
-    fn place(&mut self, mut primitive: Primitive) {
         let clipped_bounds = match &primitive {
             // Impulse: a backdrop reads past its clip, so all it reads orders it.
             Primitive::Backdrop(backdrop) => backdrop.reach,
@@ -170,7 +149,7 @@ impl Scene {
     pub fn replay(&mut self, range: Range<usize>, prev_scene: &Scene) {
         for operation in &prev_scene.paint_operations[range] {
             match operation {
-                PaintOperation::Primitive(primitive) => self.place(primitive.clone()),
+                PaintOperation::Primitive(primitive) => self.insert_primitive(primitive.clone()),
                 PaintOperation::StartLayer(bounds) => self.push_layer(*bounds),
                 PaintOperation::EndLayer => self.pop_layer(),
             }
@@ -219,103 +198,6 @@ impl Scene {
             surfaces_iter: self.surfaces.iter().peekable(),
             backdrops_start: 0,
             backdrops_iter: self.backdrops.iter().peekable(),
-        }
-    }
-}
-
-/// Impulse: a uniform scale of what is painted about a point, as CSS's `transform: scale()`. It is applied to the
-/// primitives as they are inserted, so every renderer takes it as it is; a sprite's bitmap is resampled.
-#[derive(Clone, Copy)]
-struct Zoom {
-    origin: Point<ScaledPixels>,
-    factor: f32,
-}
-
-impl Zoom {
-    fn point(&self, point: Point<ScaledPixels>) -> Point<ScaledPixels> {
-        let at = |from: f32, to: f32| ScaledPixels(from + (to - from) * self.factor);
-        Point { x: at(self.origin.x.0, point.x.0), y: at(self.origin.y.0, point.y.0) }
-    }
-
-    fn length(&self, length: ScaledPixels) -> ScaledPixels {
-        ScaledPixels(length.0 * self.factor)
-    }
-
-    fn bounds(&self, bounds: &mut Bounds<ScaledPixels>) {
-        bounds.origin = self.point(bounds.origin);
-        bounds.size = Size { width: self.length(bounds.size.width), height: self.length(bounds.size.height) };
-    }
-
-    fn mask(&self, mask: &mut ContentMask<ScaledPixels>) {
-        self.bounds(&mut mask.bounds);
-    }
-
-    fn corners(&self, corners: Corners<ScaledPixels>) -> Corners<ScaledPixels> {
-        corners.map(|radius| self.length(*radius))
-    }
-
-    fn edges(&self, edges: Edges<ScaledPixels>) -> Edges<ScaledPixels> {
-        edges.map(|width| self.length(*width))
-    }
-
-    fn apply(&self, primitive: &mut Primitive) {
-        match primitive {
-            Primitive::Shadow(shadow) => {
-                shadow.blur_radius = self.length(shadow.blur_radius);
-                self.bounds(&mut shadow.bounds);
-                self.bounds(&mut shadow.element_bounds);
-                self.mask(&mut shadow.content_mask);
-                shadow.corner_radii = self.corners(shadow.corner_radii);
-                shadow.element_corner_radii = self.corners(shadow.element_corner_radii);
-                shadow.element_nose = shadow.element_nose.scale(self.factor);
-            }
-            Primitive::Quad(quad) => {
-                self.bounds(&mut quad.bounds);
-                self.mask(&mut quad.content_mask);
-                quad.corner_radii = self.corners(quad.corner_radii);
-                quad.border_widths = self.edges(quad.border_widths);
-                quad.nose = quad.nose.scale(self.factor);
-            }
-            Primitive::Path(path) => {
-                self.bounds(&mut path.bounds);
-                self.mask(&mut path.content_mask);
-                for vertex in &mut path.vertices {
-                    vertex.xy_position = self.point(vertex.xy_position);
-                    self.mask(&mut vertex.content_mask);
-                }
-            }
-            Primitive::Underline(underline) => {
-                self.bounds(&mut underline.bounds);
-                self.mask(&mut underline.content_mask);
-                underline.thickness = self.length(underline.thickness);
-            }
-            Primitive::MonochromeSprite(sprite) => {
-                self.bounds(&mut sprite.bounds);
-                self.mask(&mut sprite.content_mask);
-            }
-            Primitive::SubpixelSprite(sprite) => {
-                self.bounds(&mut sprite.bounds);
-                self.mask(&mut sprite.content_mask);
-            }
-            Primitive::PolychromeSprite(sprite) => {
-                self.bounds(&mut sprite.bounds);
-                self.mask(&mut sprite.content_mask);
-                sprite.corner_radii = self.corners(sprite.corner_radii);
-            }
-            Primitive::Surface(surface) => {
-                self.bounds(&mut surface.bounds);
-                self.mask(&mut surface.content_mask);
-            }
-            Primitive::Backdrop(backdrop) => {
-                backdrop.blur_radius = self.length(backdrop.blur_radius);
-                backdrop.refraction = self.length(backdrop.refraction);
-                backdrop.rim_width = self.length(backdrop.rim_width);
-                self.bounds(&mut backdrop.bounds);
-                self.bounds(&mut backdrop.reach);
-                self.mask(&mut backdrop.content_mask);
-                backdrop.corner_radii = self.corners(backdrop.corner_radii);
-                backdrop.nose = backdrop.nose.scale(self.factor);
-            }
         }
     }
 }

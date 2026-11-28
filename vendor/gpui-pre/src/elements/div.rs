@@ -2671,7 +2671,7 @@ impl Interactivity {
                     tab_group = self.tab_index;
                 }
 
-                window.with_scale(style.scale, bounds, |window| window.with_element_opacity(style.opacity, |window| {
+                window.with_element_opacity(style.opacity, |window| {
                     if let Some(shown) = &self.outline_shown {
                         shown.set(window.element_opacity());
                     }
@@ -2764,7 +2764,7 @@ impl Interactivity {
                             );
                         });
                     });
-                }));
+                });
 
                 ((), element_state)
             },

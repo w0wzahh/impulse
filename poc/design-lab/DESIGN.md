@@ -412,19 +412,17 @@ callbacks, a focus trap and its role, one per window as far as input goes.
   it gets Escape first; gpui-base's own key context (Escape, Enter) is off.
 - Smooth by construction. The web's stack was slow because every card's width and height animated, so layout ran each
   frame. A card's size is its own and never animates; the stack moves what is painted: a lift (an inset,
-  `relative().top`, which moves the box without resizing it), an opacity (the fork's backdrop honors it: glass fades
-  whole) and a scale (the fork's `Styled::scale`: the primitives a subtree paints are scaled about its center as they
-  are inserted, so every renderer takes it; a sprite's bitmap is resampled, so text is a little soft while a card moves
-  and exact at rest, when the scale is 1). GPUI lays the whole tree out each frame; what is avoided is an animated
-  size, so no text wraps again. Motion is gpui-base's: the host gives each card a target depth and a presence, `motion`
-  samples them (`slide_to`, `fade_to`, `present`), the engine asks for frames while any runs and none once all
-  settled. No idle frame request. The page is not read by the host: a page that is `cached()` is not redrawn by a
-  dialog's frames. To measure, in release: renders, layout requests and frame times, one card against three, flat
-  against glass, entering against idle.
-- Levels: `full` lifts a covered card 12 px, shrinks it to 0.95 and fades it to 0.6 for each one above, a card deeper
-  than two behind is not painted; `reduced` fades it out with no lift or scale; `none` snaps. A card comes down onto
-  the stack (1.05 to 1 as it fades in) and goes up off it as it leaves, the ones under it coming forward as it goes;
-  `reduced` keeps the fade. The last opened leaves first.
+  `relative().top`, which moves the box without resizing it, so its text does not wrap again) and an opacity (the
+  fork's backdrop honors it: glass fades whole). GPUI has no subtree scale (a matrix is for sprites), so the deck is a
+  lift and a fade; a scale was built in the fork (`e8de0c7`) and taken out: not worth its weight for now. GPUI lays the
+  whole tree out each frame; what is avoided is an animated size. Motion is gpui-base's: the host gives each card a
+  target depth and a presence, `motion` samples them (`slide_to`, `fade_to`, `present`), the engine asks for frames
+  while any runs and none once all settled. No idle frame request. The page is not read by the host: a page that is
+  `cached()` is not redrawn by a dialog's frames. To measure, in release: renders, layout requests and frame times, one
+  card against three, flat against glass, entering against idle.
+- Levels: `full` lifts a covered card 12 px and fades it to 0.6 for each one above, a card deeper than two behind is not
+  painted; `reduced` fades it out with no lift; `none` snaps. An enter is a fade and a short rise, `reduced` keeps the
+  fade.
 - One scrim, the host's: a presence of "any open entry", under every card; a press on it is the top dialog's backdrop
   press (a transparent base backdrop), so only the top is dismissed.
 - Focus: the first dialog opened over the page records what had the focus and moves it into the card; when the top
@@ -444,13 +442,11 @@ callbacks, a focus trap and its role, one per window as far as input goes.
   stacking context, as the web's): a `Dropdown` (1) in a dialog (10) is over the dialog and under the next layer, a
   page's is under the tour. The order is page, kit overlays (1), dialogs (10 up), gpui-base's popups (100), the tour
   (150), gpui-base's tooltips (200). Impulse's own settings dropdown never met it: its dialog was no deferred draw.
-- Limits: a scale paints only: a card's hit boxes, its focus ring and a layer declared in it (a dropdown's list) stay
-  unscaled, and a `cached()` view in it replays at the scale it was first drawn at; Tab in an open `Dropdown` in a
-  dialog leaves the dialog; an alert's node has no name (gpui-base's `AlertDialog` takes none), its card
+- Limits: Tab in an open `Dropdown` in a dialog leaves the dialog; an alert's node has no name (gpui-base's `AlertDialog` takes none), its card
   is what has the focus, not its primary action, and Enter does not confirm; the page's focus is restored without
   asking whether it is still drawn; a card's builder is given its own element namespace, but not a say in the handles; covered cards stay in the accessibility tree; frame times on the
   GPU are not measured yet (the page is not cached in the gallery, so its own render runs each frame).
-- Not now: a sheet and a toast on the same host, a declarative `open` in a tree (a render cannot order the
+- Not now: scale, a sheet and a toast on the same host, a declarative `open` in a tree (a render cannot order the
   stack).
 
 ## GPUI fork
@@ -462,9 +458,8 @@ Per frame: tab stops as a log, a truncated text's measure cached, `BoundsTree`
 as a splitting R-tree. Cached views: an entity read dirties its readers; only the last frame's ranges replay; none
 while assistive tech is active. A tour's: `paint_spotlight` (a feathered `Shadow::outside`), `cache_views`,
 `capture_focus`, `hold_outside`; deferred draws prepaint in paint's order, so their hitboxes stack as painted. A
-deferred draw's priority counts among the draws nested in the same layer (four levels of 1024: a stacking context).
-`Styled::scale`: a subtree's paint scaled about its center, in the scene's insert (`Scene::push_zoom`). A pop's
-`Styled::nose` (see Noses).
+deferred draw's priority counts among the draws nested in the same layer (four levels of 1024: a stacking context). A
+pop's `Styled::nose` (see Noses).
 
 Next, by need:
 
