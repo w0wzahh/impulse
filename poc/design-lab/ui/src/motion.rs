@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gpui_kit::{
     App, Hsla, Rgba, Window,
-    base::{Easing, Presence, PresenceSample, ReducedMotion, Transition, TransitionId, transition},
+    base::{Easing, IterationCount, Presence, PresenceSample, ReducedMotion, Timing, Transition, TransitionId, transition},
 };
 use tweak_theme::Motion;
 
@@ -53,6 +53,20 @@ pub fn fade_in(id: impl Into<TransitionId>, window: &mut Window, cx: &mut App) -
 /// `fade_in` for something that travels: a level `reduced` snaps it too.
 pub fn slide_in(id: impl Into<TransitionId>, window: &mut Window, cx: &mut App) -> f32 {
     entering(id, Kind::Slide, window, cx)
+}
+
+/// Where a loop is (0 to 1, easing in and out) while something waits on an unknown end, as an indeterminate bar does,
+/// and `None` unless motion is full: a level `reduced` or `none` and the system's reduced motion leave the loop still,
+/// and the caller draws its still form. It asks for a frame for as long as it is drawn.
+pub fn cycle(id: impl Into<TransitionId>, period: Duration, window: &mut Window, cx: &mut App) -> Option<f32> {
+    if tokens(cx).motion != Motion::Full || cx.reduce_motion() {
+        return None;
+    }
+    let now = cx.background_executor().now();
+    let started = window.use_keyed_state(id.into(), cx, |_, _| now);
+    let elapsed = now.saturating_duration_since(*started.read(cx));
+    window.request_animation_frame();
+    Some(Timing::new(period).iterations(IterationCount::Infinite).ease(Easing::EaseInOut).sample(elapsed).directed_progress)
 }
 
 fn entering(id: impl Into<TransitionId>, kind: Kind, window: &mut Window, cx: &mut App) -> f32 {
@@ -134,6 +148,42 @@ mod tests {
         cx.executor().advance_clock(SLIDE / 4);
         draw(&mut cx, window);
         view.read_with(&cx, |view, _| view.seen).unwrap()
+    }
+
+    /// What `cycle` says as the clock runs, a second a loop, at `motion`.
+    fn looped(motion: Motion, steps: &[u64]) -> Vec<Option<f32>> {
+        struct Loop(Option<f32>);
+        impl Render for Loop {
+            fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                self.0 = cycle("loop", Duration::from_secs(1), window, cx);
+                div().id("loop")
+            }
+        }
+        let mut cx: TestAppContext = app();
+        cx.update(|cx| set_knobs(cx, Knobs { motion, ..Knobs::default() }));
+        let window = window_of(&mut cx, |_| Loop(None));
+        let view = window.downcast::<Loop>().unwrap();
+        draw(&mut cx, window);
+        steps
+            .iter()
+            .map(|&millis| {
+                cx.executor().advance_clock(Duration::from_millis(millis));
+                draw(&mut cx, window);
+                view.read_with(&cx, |view, _| view.0).unwrap()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_cycle_runs_around_and_around_in_full_motion_and_is_still_otherwise() {
+        let full = looped(Motion::Full, &[250, 250, 500, 250]);
+        let [a, b, c, d] = [0, 1, 2, 3].map(|at| full[at].expect("running"));
+        assert!(a > 0. && a < b && b < 1., "on its way after a quarter and a half second: {full:?}");
+        assert!(c < 0.01, "a second in it has come round: {c}");
+        assert!(d > 0. && d < 0.5, "the next loop has begun: {d}");
+        for motion in [Motion::Reduced, Motion::None] {
+            assert!(looped(motion, &[250, 250]).iter().all(Option::is_none), "{motion:?}");
+        }
     }
 
     fn running(progress: f32) -> bool {

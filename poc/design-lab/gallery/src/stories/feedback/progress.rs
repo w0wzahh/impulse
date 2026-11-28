@@ -32,6 +32,21 @@ impl Render for Progresses {
                     .children([0., 0.25, 0.6, 1.].map(|value| wide(progress(("state", (value * 100.) as usize), "State", value)))),
             )
             .child(
+                section("PARTS", cx)
+                    .child(wide(progress("parts", "Storage", 0.).parts([
+                        (0.34, t.color.series[0]),
+                        (0.18, t.color.series[1]),
+                        (0.12, t.color.series[2]),
+                        (0.08, t.color.series[3]),
+                    ])))
+                    .child(hint("A whole in parts, each in its own color of the theme's series; what is left is the track.", cx)),
+            )
+            .child(
+                section("WAITING", cx)
+                    .child(wide(progress("waiting", "Working", 0.).indeterminate()))
+                    .child(hint("An end not known: a segment crosses to and fro; still in the middle when motion is not full.", cx)),
+            )
+            .child(
                 section("TONES", cx).children(
                     [Role::Accent, Role::Success, Role::Warning, Role::Danger, Role::Info]
                         .map(|role| wide(progress(format!("{role:?}"), "Tone", 0.6).role(role))),

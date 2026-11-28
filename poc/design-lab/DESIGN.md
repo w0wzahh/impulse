@@ -193,7 +193,7 @@ Widgets are grouped by kind, `widgets/{form,menu,nav,feedback}/`, and used flat 
 `checkbox` (a builder; `Check::Mixed` for a select-all), `radio_group` and `segmented` (radio groups), `Slider`, `input`,
 `textarea`, `number_input`, `Field` (a caption, a hint or an error around a control: it only draws, the control keeps
 its name and focus). Nav: `tabs` (the strip; the caller draws the panel by the current index). Feedback: `progress`
-(determinate) and `callout` (a tone, a title and a text; it can fold). Flat: `toggle` (a button on or off), `collapsible`
+(a value, `.parts(..)` of a whole, or `.indeterminate()`) and `callout` (a tone, a title and a text; it can fold). Flat: `toggle` (a button on or off), `collapsible`
 (a header over a body, folded by the caller's `open`: a header that is a button with a chevron, or a plain one; the
 callout is built on it), `tip` (a tooltip, see Tooltips). A select's list is as
 wide as its trigger, left-aligned under it, unless `.width` says; the trigger's width is the last frame's, and a change
@@ -430,7 +430,8 @@ Done (`ui/src/motion.rs`, the kit's policy; the engine is gpui-base's `transitio
   placed origin, flips and clamps included, kept by `Glide`); a popover fades and rises out of its trigger and leaves
   the same way; dialogs enter and stack (see Dialogs).
 - Not yet: hover, press and focus fades (a control's `.hover(..)` switches at once), the HUD switch's cells, a segmented
-  pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, toasts and the tour.
+  pick's slide, a chevron's turn, a tooltip's exit, toasts and the tour. A loop (`motion::cycle`, over gpui-base's `Timing` with infinite iterations) runs in
+  full motion only: an indeterminate `progress` crosses its track to and fro, and rests in the middle otherwise.
 
 ## Dialogs
 
@@ -585,17 +586,19 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
   `VirtualList` gpui-base's, and the shell already uses `uniform_list`): an editable `Dropdown` trigger (folder rows;
   `Align::End` is done); `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
   virtual one would make them for the rows drawn); a search field that drives a list by arrows (the game picker); a dialog's
-  scrolling body and Enter; `keycap`'s states (the truncation tip is done); markdown and selectable text on tokens; a
-  per-window material without a backdrop for the HUD and the glance (a transparent root, no stage); text steps 13, 16
-  and 24 and a lowercase mono role; a sunken surface (16 uses); a categorical palette; a collapsible's header slot; a
-  segmented or indeterminate `Progress`; `Toast`, `Sheet`, `HoverCard`, `Toolbar`; a popover anchored to a canvas item.
+  scrolling body and Enter; markdown and selectable text on tokens; a per-window material without a backdrop for the HUD
+  and the glance (a transparent root, no stage); a collapsible's header slot; `Toast`, `Sheet`, `HoverCard`, `Toolbar`; a
+  popover anchored to a canvas item. Done: the truncation tip (`clipped`, `keycap`), the roles `Lead` (16), `Headline` (24)
+  and `Code` (lowercase mono; 13 is `Hint`), the palette's `sunken` (`well`) and `series` (8 colors), `progress` in parts and
+  waiting.
 - Seams: `Dialogs` and `TipLayer` mount at `Root`, outside the cached `Page`; a token change is `refresh_windows`.
   Settings stays the one writer: a `theme.json` in `client::storage::Paths`, the accent moved once into a patch over
   `impulse`, the reduce-motion pref kept (the kit's motion already takes the stricter). The kit as a crate adds rows to
   `GRAPH` and the GPUI list, `architecture.md`, `CLAUDE.md` and the journal's `OURS`; as a repository, none. Both pin
   `gpui-kit =0.9.1` and the same vendor patches.
 - Colors: 353 uses of 26 constants, 444 helper calls, 38 hex. The seven greys fall to four text levels. No token:
-  `SUNKEN`, `STATUSBAR`, `AVATAR`, the storage bar's 8 colors, the QR's fixed black and white, the map's own colors.
+  `STATUSBAR`, `AVATAR`, the QR's fixed black and white, the map's own colors (`SUNKEN` is `sunken`, the storage bar's
+  8 colors are `series`).
   Control heights (button 26, action 38, segmented 26 and 28, switch 24) become `character.controls`, so rows shift.
 - Cost: no blur on the map's chips, the pin card over a video or the HUD's docks (a drag notifies per move); the `Hud` is
   not cached. `LIVE`'s `with_animation` becomes a kit motion.
@@ -647,7 +650,7 @@ Deferred on purpose: none changes how a control is written.
   focus does.
 - Text fields (`input`, `textarea`, `number_input`) show a caret and no focus mark on their frame.
 - A tip shows on the pointer only, not on keyboard focus; its text is a hint, the control's name is its own.
-- `progress` has no indeterminate bar: it moves onto gpui-base's `Progress` with Motion's next step.
+- `progress` draws its own bar: gpui-base's `Progress` is a root with the accessibility only, so it has nothing to carry.
 - Static text has no accessibility node (GPUI registers a node with an id and a role): a field's error and a callout's
   text are not read apart from their controls. A text role with a label role and an id is the fix, kit-wide.
 - A select's and a folding header's `aria_expanded` is read, but assistive tech's Expand and Collapse do nothing: `control`
