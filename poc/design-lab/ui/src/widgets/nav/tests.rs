@@ -1,13 +1,17 @@
 //! The tabs' keys in a headless window.
 
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui_kit::{Bounds, Context, FocusHandle, IntoElement, Pixels, Render, Window, base::ElementExt, div, prelude::*, px};
 
-use super::tabs;
+use super::{separator, tabs, toolbar};
 use crate::{
+    Role,
     testing::{app, press, window_of},
-    widgets::navigable,
+    widgets::{Press, Size, Variant, button, navigable},
 };
 
 /// Three tabs in an app that keeps the pick.
@@ -89,4 +93,49 @@ fn a_rail_stacks_its_tabs_takes_up_and_down_and_ends_each_tab_with_its_badge() {
     assert!(second.top() >= first.bottom(), "one under the other: {first:?}, {second:?}");
     assert_eq!(first.right(), second.right(), "at the rail's end, whatever the label's width");
     assert!(first.right() > px(150.) && first.right() <= px(200.), "{first:?}");
+}
+
+/// A toolbar of three buttons that log their names, and a fourth one outside it.
+struct Tools {
+    root: FocusHandle,
+    log: Rc<RefCell<Vec<&'static str>>>,
+    disabled: bool,
+}
+
+impl Render for Tools {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let button = |name: &'static str, cx: &Context<Self>| {
+            let log = self.log.clone();
+            button(name, name, Variant::Ghost, Role::Neutral, Size::Md, cx).on_press(move |_, _, _| log.borrow_mut().push(name))
+        };
+        let tools = toolbar("tools", "Tools", cx)
+            .disabled(self.disabled)
+            .child(button("a", cx))
+            .child(separator(cx))
+            .child(button("b", cx))
+            .child(button("c", cx));
+        navigable(div().size_full()).track_focus(&self.root).child(tools).child(button("out", cx))
+    }
+}
+
+/// The names of what Enter presses after `keys`, from a fresh window.
+fn toolbar_after(keys: &'static str, disabled: bool) -> Vec<&'static str> {
+    let mut cx = app();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let window = window_of(&mut cx, {
+        let log = log.clone();
+        move |root| Tools { root, log, disabled }
+    });
+    press(&mut cx, window, keys);
+    press(&mut cx, window, "enter");
+    log.take()
+}
+
+#[test]
+fn the_arrows_walk_a_toolbars_controls_and_wrap_and_never_leave_it() {
+    assert_eq!(toolbar_after("tab right", false), ["b"]);
+    assert_eq!(toolbar_after("tab right right right", false), ["a"], "past the last it wraps to the first, not out");
+    assert_eq!(toolbar_after("tab left", false), ["c"], "and before the first to the last");
+    assert_eq!(toolbar_after("tab tab tab tab", false), ["out"], "Tab walks every control and leaves by the last");
+    assert_eq!(toolbar_after("tab right", true), ["a"], "a disabled toolbar's arrows do nothing");
 }

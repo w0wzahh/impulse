@@ -6,12 +6,17 @@ use std::{
     rc::Rc,
 };
 
-use gpui_kit::{AnyWindowHandle, Context, FocusHandle, IntoElement, Render, TestAppContext, Window, div, prelude::*, px};
+use gpui_kit::{
+    AnyWindowHandle, Context, FocusHandle, IntoElement, Render, TestAppContext, Window, component::input::InputState, div, prelude::*, px,
+};
 use tweak_theme::{Knobs, Motion};
 
-use super::{Item, context_menu};
+use super::{Item, ListBox, context_menu, drives, list_option};
 use crate::testing::{app, click, draw, press, right_click, set_knobs, window_of};
-use crate::widgets::navigable;
+use crate::{
+    Text,
+    widgets::{input, navigable},
+};
 
 /// An area of files from x = 100 to 600 over the window's height, a menu on it, and what it was asked and clicked.
 struct Files {
@@ -162,4 +167,55 @@ fn near_the_windows_bottom_it_opens_above_the_point() {
     // point, it would stand 8 px of margin from the bottom, and the press here would be on the unavailable one.
     run.click(210., at - 28.);
     assert_eq!(run.picked(), [3]);
+}
+
+/// A text field over a list of three rows, the field driving them: where the active row was moved to, and the field.
+struct Search {
+    root: FocusHandle,
+    state: gpui_kit::Entity<InputState>,
+    active: Rc<Cell<usize>>,
+    len: usize,
+}
+
+impl Render for Search {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (active, this) = (self.active.clone(), cx.weak_entity());
+        let field = drives(div().child(input(&self.state, Text::Body, cx)), self.len, self.active.get(), None, move |to, _, cx| {
+            active.set(to);
+            this.update(cx, |_, cx| cx.notify()).ok();
+        });
+        let rows = (0..self.len).map(|at| list_option(("row", at), "Row", at == self.active.get(), cx).h(px(30.)));
+        navigable(div().size_full())
+            .track_focus(&self.root)
+            .child(field)
+            .child(ListBox::new(div().id("rows").flex().flex_col(), "Rows", Some(self.active.get())).driven().rows(rows))
+    }
+}
+
+/// The row active after `keys` in a field with `text` over `len` rows, and the field's text.
+fn searched(keys: &'static str, len: usize, text: &'static str) -> (usize, String) {
+    let mut cx = app();
+    let active = Rc::new(Cell::new(0));
+    let window = cx.add_window({
+        let active = active.clone();
+        move |window, cx| {
+            let root = cx.focus_handle();
+            root.focus(window, cx);
+            let state = cx.new(|cx| InputState::new(window, cx).default_value(text));
+            Search { root, state, active, len }
+        }
+    });
+    press(&mut cx, window.into(), "tab");
+    press(&mut cx, window.into(), keys);
+    let typed = window.read_with(&cx, |view, cx| view.state.read(cx).value().to_string()).unwrap();
+    (active.get(), typed)
+}
+
+#[test]
+fn the_arrows_in_a_field_move_the_active_row_of_its_list_and_wrap_with_the_focus_staying_in_the_field() {
+    assert_eq!(searched("down down", 3, "ab").0, 2);
+    assert_eq!(searched("down down down", 3, "ab").0, 0, "past the last it comes round");
+    assert_eq!(searched("up", 3, "ab").0, 2, "and before the first it goes to the last");
+    assert_eq!(searched("down", 0, "ab").0, 0, "an empty list has none to move to");
+    assert_eq!(searched("down up", 3, "ab").1, "ab", "the field keeps its text, and the focus");
 }

@@ -1,4 +1,9 @@
-use gpui_kit::{AnyElement, App, Div, ElementId, Role as Aria, SharedString, Stateful, Window, div, prelude::*};
+use gpui_kit::{
+    AnyElement, App, Div, ElementId, InteractiveElement, Role as Aria, ScrollHandle, SharedString, Stateful, Window,
+    component::input::{MoveDown, MoveUp},
+    div,
+    prelude::*,
+};
 
 use crate::{
     Radius, tokens,
@@ -53,6 +58,12 @@ impl ListBox {
         self
     }
 
+    /// A list a field above it drives (see `drives`): the focus stays in the field, so no row is a tab stop.
+    pub fn driven(mut self) -> Self {
+        self.pop = Some(false);
+        self
+    }
+
     /// Each row a tour's target as `anchor.item(at)`, `at` its place among the rows.
     pub fn anchor(mut self, anchor: Option<Anchor>) -> Self {
         self.anchor = anchor;
@@ -95,6 +106,35 @@ impl RenderOnce for ListBox {
             }
         })
     }
+}
+
+/// `field`, whose text field drives the `len` rows of a list below it while the focus stays in the field: Up and Down move
+/// `active` to the next row, wrapping, ahead of the caret, and `scroll`, the list's, follows. The caller marks the active
+/// row (`list_option`'s `selected`) and picks it on Enter, which its field already says.
+pub fn drives<E: InteractiveElement>(
+    field: E,
+    len: usize,
+    active: usize,
+    scroll: Option<ScrollHandle>,
+    on_move: impl Fn(usize, &mut Window, &mut App) + 'static,
+) -> E {
+    let on_move = std::rc::Rc::new(on_move);
+    let step = move |by: isize| {
+        let (scroll, on_move) = (scroll.clone(), on_move.clone());
+        move |window: &mut Window, cx: &mut App| {
+            if len == 0 {
+                return;
+            }
+            let to = (active as isize + by).rem_euclid(len as isize) as usize;
+            if let Some(scroll) = &scroll {
+                scroll.scroll_to_item(to);
+            }
+            on_move(to, window, cx);
+            cx.stop_propagation();
+        }
+    };
+    let (up, down) = (step(-1), step(1));
+    field.capture_action(move |_: &MoveUp, window, cx| up(window, cx)).capture_action(move |_: &MoveDown, window, cx| down(window, cx))
 }
 
 /// A row's look: washed while `selected`, else lit on hover. Its collection gives it a role (`control`) and decides

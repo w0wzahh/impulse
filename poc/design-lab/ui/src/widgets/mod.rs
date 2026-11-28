@@ -33,8 +33,8 @@ pub use form::{
     Check, Checkbox, Field, NumberInput, RadioGroup, Slider, Switch, checkbox, field, input, number_input, radio_group, segmented, swatch,
     switch, textarea,
 };
-pub use menu::{ContextMenu, Dropdown, Item, ListBox, MenuEvent, context_menu, list_option, list_row};
-pub use nav::{Tabs, tabs};
+pub use menu::{ContextMenu, Dropdown, Item, ListBox, MenuEvent, context_menu, drives, list_option, list_row};
+pub use nav::{Tabs, separator, tabs, toolbar};
 pub use popover::{Popover, PopoverHandle, popover};
 pub use side::Side;
 pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows, well};
