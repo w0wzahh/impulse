@@ -18,38 +18,49 @@ const SLIDE: Duration = Duration::from_millis(180);
 /// How far a fade has come (0 to 1) toward `on`: a color, an opacity. The level `reduced` and the system's reduced
 /// motion keep it, as they ask for less travel, not for no change.
 pub fn fade(id: impl Into<TransitionId>, on: bool, window: &mut Window, cx: &mut App) -> f32 {
-    toward(id, on, FADE, false, window, cx)
+    toward(id, on, Kind::Fade, window, cx)
 }
 
 /// How far a move or a growth has come (0 to 1) toward `on`: a thumb, a reveal. It snaps under the level `reduced` and
 /// the system's reduced motion.
 pub fn slide(id: impl Into<TransitionId>, on: bool, window: &mut Window, cx: &mut App) -> f32 {
-    toward(id, on, SLIDE, true, window, cx)
+    toward(id, on, Kind::Slide, window, cx)
 }
 
 /// 0 to 1 from the first frame an element with `id` is drawn: something entering, as a fade. The engine finishes an
 /// entrance at once under the system's reduced motion.
 pub fn fade_in(id: impl Into<TransitionId>, window: &mut Window, cx: &mut App) -> f32 {
-    entering(id, FADE, false, window, cx)
+    entering(id, Kind::Fade, window, cx)
 }
 
 /// `fade_in` for something that travels: a level `reduced` snaps it too.
 pub fn slide_in(id: impl Into<TransitionId>, window: &mut Window, cx: &mut App) -> f32 {
-    entering(id, SLIDE, true, window, cx)
+    entering(id, Kind::Slide, window, cx)
 }
 
-fn entering(id: impl Into<TransitionId>, time: Duration, spatial: bool, window: &mut Window, cx: &mut App) -> f32 {
-    Presence::new(id, true).transition(transition_of(tokens(cx).motion, time, spatial)).sample(window, cx).progress
+fn entering(id: impl Into<TransitionId>, kind: Kind, window: &mut Window, cx: &mut App) -> f32 {
+    Presence::new(id, true).transition(transition_of(tokens(cx).motion, kind)).sample(window, cx).progress
 }
 
-fn toward(id: impl Into<TransitionId>, on: bool, time: Duration, spatial: bool, window: &mut Window, cx: &mut App) -> f32 {
-    transition(id, f32::from(on), transition_of(tokens(cx).motion, time, spatial), window, cx)
+fn toward(id: impl Into<TransitionId>, on: bool, kind: Kind, window: &mut Window, cx: &mut App) -> f32 {
+    transition(id, f32::from(on), transition_of(tokens(cx).motion, kind), window, cx)
 }
 
-fn transition_of(level: Motion, time: Duration, spatial: bool) -> Transition {
-    let time = if level == Motion::None || (spatial && level == Motion::Reduced) { Duration::ZERO } else { time };
+/// What kind of move: a fade of a color or an opacity, or a slide of something that travels.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Fade,
+    Slide,
+}
+
+fn transition_of(level: Motion, kind: Kind) -> Transition {
+    let (time, slide) = match kind {
+        Kind::Fade => (FADE, false),
+        Kind::Slide => (SLIDE, true),
+    };
+    let time = if level == Motion::None || (slide && level == Motion::Reduced) { Duration::ZERO } else { time };
     // A fade leaves fast and settles; a move eases both ways: out only, a closing body loses a quarter of itself in a frame.
-    match spatial {
+    match slide {
         true => Transition::new(time).easing(Easing::EaseInOut).reduced_motion(ReducedMotion::Finish),
         false => Transition::new(time).reduced_motion(ReducedMotion::Continue),
     }
@@ -66,10 +77,10 @@ pub fn mix(from: Hsla, to: Hsla, progress: f32) -> Hsla {
 #[cfg(test)]
 mod tests {
     use gpui_kit::{Context, IntoElement, Render, TestAppContext, div, prelude::*};
-    use tweak_theme::{Knobs, Overrides, resolve};
+    use tweak_theme::Knobs;
 
     use super::*;
-    use crate::testing::{app, draw, window_of};
+    use crate::testing::{app, draw, set_knobs, window_of};
 
     /// What `fade` and `slide` say while a view is drawn toward `on`.
     struct Moves {
@@ -88,7 +99,7 @@ mod tests {
     fn quarter_in(motion: Motion, system_reduced: bool) -> (f32, f32) {
         let mut cx: TestAppContext = app();
         cx.update(|cx| {
-            crate::set(cx, &resolve(&Knobs { motion, ..Knobs::default() }, &Overrides::default(), None));
+            set_knobs(cx, Knobs { motion, ..Knobs::default() });
             cx.set_reduce_motion(system_reduced);
         });
         let window = window_of(&mut cx, |_| Moves { on: false, seen: (0., 0.) });

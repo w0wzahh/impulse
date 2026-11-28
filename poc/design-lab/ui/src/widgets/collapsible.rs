@@ -1,10 +1,9 @@
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, Role as Aria, SharedString, Window, div, prelude::*};
 use gpui_kit::{
-    StyleRefinement,
-    base::{MotionReveal, StyledExt},
+    AnyElement, App, ElementId, IntoElement, ParentElement, Pixels, RenderOnce, Role as Aria, SharedString, Window, div, prelude::*, px,
 };
+use gpui_kit::{StyleRefinement, base::StyledExt};
 
 use crate::{
     motion::slide,
@@ -108,12 +107,23 @@ impl RenderOnce for Collapsible {
             .child(div().min_w_0().flex_1().child(header))
             .child(chevron);
         let head = control(row, Aria::Button, name, cx).aria_expanded(open).on_press(move |_, window, cx| on_toggle(!open, window, cx));
-        let progress = slide((id.clone(), "reveal"), open, window, cx);
-        // The reveal clips what overhangs its body, so only a body that is moving is in one.
-        let body = body.and_then(|body| match (open, progress) {
-            (true, 1.) => Some(body.into_any_element()),
-            (false, 0.) => None,
-            _ => Some(MotionReveal::new((id, "reveal"), progress, body.into_any_element()).into_any_element()),
+        let body = body.and_then(|body| {
+            let progress = slide((id.clone(), "reveal"), open, window, cx);
+            if !open && progress == 0. {
+                return None;
+            }
+            // gpui-base's `MotionReveal` sizes itself only after its own first prepaint: a body that starts to close
+            // would be zero tall for a frame. The height of the last frame is kept here instead; a body at rest is
+            // unclipped, whatever overhangs it shows.
+            let seen = window.use_keyed_state((id, "height"), cx, |_, _| Cell::<Pixels>::new(px(0.)));
+            let moving = !open || progress < 1.;
+            let remember = seen.clone();
+            Some(
+                div()
+                    .on_children_prepainted(move |bounds, _, cx| remember.read(cx).set(bounds[0].size.height))
+                    .when(moving, |clip| clip.h(seen.read(cx).get() * progress).overflow_hidden())
+                    .child(body.flex_none()),
+            )
         });
         column.child(head).children(body).refine_style(&style)
     }
@@ -123,11 +133,11 @@ impl RenderOnce for Collapsible {
 mod tests {
     use std::{cell::Cell, rc::Rc, time::Duration};
 
-    use gpui_kit::{Context, Render, TestAppContext, px};
-    use tweak_theme::{Knobs, Motion, Overrides, resolve};
+    use gpui_kit::{Context, Render, TestAppContext};
+    use tweak_theme::{Knobs, Motion};
 
     use super::*;
-    use crate::testing::{app, draw, window_of};
+    use crate::testing::{app, draw, set_knobs, window_of};
 
     /// A folding header over a 40 px body, and the height the pair is drawn at.
     struct Fold {
@@ -144,17 +154,18 @@ mod tests {
         }
     }
 
-    /// The heights closed, a third of the way into opening, open, and closed again, at the level `motion`.
-    fn heights(motion: Motion) -> [f32; 4] {
+    /// The heights closed, a third of the way into opening, open, as it starts to close, and closed again, at the level
+    /// `motion`.
+    fn heights(motion: Motion) -> [f32; 5] {
         let mut cx: TestAppContext = app();
-        cx.update(|cx| crate::set(cx, &resolve(&Knobs { motion, ..Knobs::default() }, &Overrides::default(), None)));
+        cx.update(|cx| set_knobs(cx, Knobs { motion, ..Knobs::default() }));
         let height = Rc::new(Cell::new(0.));
         let window = window_of(&mut cx, {
             let height = height.clone();
             move |_| Fold { open: false, height }
         });
         let view = window.downcast::<Fold>().unwrap();
-        let mut at = |open: Option<bool>, elapsed: Duration| {
+        let mut at = |open: Option<bool>, elapsed: Duration, frames: usize| {
             if let Some(open) = open {
                 view.update(&mut cx, |view, _, cx| {
                     view.open = open;
@@ -163,23 +174,24 @@ mod tests {
                 .unwrap();
             }
             cx.executor().advance_clock(elapsed);
-            // A frame to measure the body, one to size it by what was measured.
-            (0..3).for_each(|_| draw(&mut cx, window));
+            (0..frames).for_each(|_| draw(&mut cx, window));
             height.get()
         };
-        let closed = at(None, Duration::ZERO);
-        let opening = at(Some(true), Duration::from_millis(60));
-        let open = at(None, Duration::from_secs(1));
-        let closed_again = at(Some(false), Duration::from_secs(1));
-        [closed, opening, open, closed_again]
+        let closed = at(None, Duration::ZERO, 3);
+        let opening = at(Some(true), Duration::from_millis(60), 3);
+        let open = at(None, Duration::from_secs(1), 3);
+        let closing = at(Some(false), Duration::ZERO, 1);
+        let closed_again = at(None, Duration::from_secs(1), 3);
+        [closed, opening, open, closing, closed_again]
     }
 
     #[test]
     fn a_body_grows_and_shrinks_with_full_motion_and_snaps_with_none() {
-        let [closed, opening, open, closed_again] = heights(Motion::Full);
+        let [closed, opening, open, closing, closed_again] = heights(Motion::Full);
         assert!(closed_again == closed && open > closed, "{closed} {open} {closed_again}");
         assert!(opening > closed && opening < open, "{closed} {opening} {open}");
-        let [closed, opening, open, _] = heights(Motion::None);
+        assert_eq!(closing, open, "a body that starts to close is not smaller for it, not even for its first frame");
+        let [closed, opening, open, ..] = heights(Motion::None);
         assert!(opening == open && open > closed, "{closed} {opening} {open}");
     }
 }

@@ -1,5 +1,6 @@
 //! A headless app and window, and keys typed into it.
 
+use gpui_kit::App;
 use gpui_kit::{AnyWindowHandle, AppContext, FocusHandle, KeyUpEvent, Keystroke, PlatformInput, Render, TestAppContext};
 use tweak_theme::{Knobs, Overrides, resolve};
 
@@ -10,9 +11,14 @@ pub fn app() -> TestAppContext {
     cx.update(|cx| {
         gpui_kit::init(cx);
         bind_keys(cx);
-        super::set(cx, &resolve(&Knobs::default(), &Overrides::default(), None));
+        set_knobs(cx, Knobs::default());
     });
     cx
+}
+
+/// The theme `knobs` make, installed.
+pub fn set_knobs(cx: &mut App, knobs: Knobs) {
+    super::set(cx, &resolve(&knobs, &Overrides::default(), None));
 }
 
 /// A window with the view `make` makes, its root focused as an app's is: keys reach no action without a focus.

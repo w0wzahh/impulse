@@ -385,8 +385,10 @@ Done (`ui/src/motion.rs`, the kit's policy; the engine is gpui-base's `transitio
 - `fade` / `slide` (toward a state, keyed under the element), `fade_in` / `slide_in` (from the first frame): the one way
   a control animates. A fade is 120 ms ease-out, a move 180 ms ease-in-out. `mix` blends two colors through RGB.
 - In use: a soft switch's thumb slides and its track fades; a collapsible's body (and a callout's) grows and shrinks
-  in a `MotionReveal`, only while it moves, and is out of the tree once closed; a tooltip fades in, and one that takes
-  over within the grace period slides from the last one's place (the overlay's `render_with`).
+  in a clip of the height it had the frame before, only while it moves, and is out of the tree once closed
+  (gpui-base's `MotionReveal` measures itself in its own prepaint: a body starting to close was zero tall for a frame);
+  a tooltip fades in, and one that takes over within the grace period slides in from the last one's trigger (by the
+  triggers' offset: not the placement's, so a flip or a side change still starts a little off).
 - Not yet: hover, press and focus fades (a control's `.hover(..)` switches at once), the HUD switch's cells, a segmented
   pick's slide, a chevron's turn, a tooltip's exit, a progress's indeterminate bar, dialogs, popovers, toasts and the tour.
 

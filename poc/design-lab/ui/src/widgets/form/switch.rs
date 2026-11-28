@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    App, ClickEvent, Div, ElementId, Hsla, InteractiveElement, Interactivity, Pixels, SharedString, StatefulInteractiveElement,
-    StyleRefinement, Styled, Window, base::Switch as Base, div, prelude::*, px,
+    App, ClickEvent, Div, ElementId, Hsla, InteractiveElement, Interactivity, SharedString, StatefulInteractiveElement, StyleRefinement,
+    Styled, Window, base::Switch as Base, div, prelude::*, px,
 };
 
 use super::choice::cell;
@@ -20,7 +20,6 @@ struct Track {
     off_color: Hsla,
     on_color: Hsla,
     thumb: Div,
-    travel: Pixels,
 }
 
 /// A switch named `name`, in the kit's look over gpui-base's: its role, focus and state are the primitive's. It is an
@@ -60,10 +59,10 @@ pub fn switch(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool,
             (face, None)
         }
         false => {
-            let (width, knob, pad) = (34., 16., 2.);
-            let face = base.items_center().w(px(width)).h(px(20.)).p(px(pad)).rounded(px(10.));
-            let thumb = div().size(px(knob)).rounded(px(8.)).bg(c.thumb).shadow(vec![t.thumb_shadow.clone()]);
-            let track = Track { id, on, off_color: c.stroke_3, on_color: c.accent.base, thumb, travel: px(width - knob - 2. * pad) };
+            let (knob, pad) = (16., 2.);
+            let face = base.items_center().w(px(34.)).h(px(20.)).p(px(pad)).rounded(px(10.));
+            let thumb = div().size(px(knob)).flex_none().rounded(px(8.)).bg(c.thumb).shadow(vec![t.thumb_shadow.clone()]);
+            let track = Track { id, on, off_color: c.stroke_3, on_color: c.accent.base, thumb };
             (face, Some(track))
         }
     };
@@ -103,10 +102,12 @@ impl RenderOnce for Switch {
         let Self { face, track, disabled, on_press } = self;
         let face = match track {
             None => face,
-            Some(Track { id, on, off_color, on_color, thumb, travel }) => {
+            Some(Track { id, on, off_color, on_color, thumb }) => {
                 let color = fade((id.clone(), "color"), on, window, cx);
                 let place = slide((id, "thumb"), on, window, cx);
-                face.bg(mix(off_color, on_color, color)).child(thumb.ml(travel * place))
+                // The free room of the track, shared by `place`: the thumb stands right at any width the caller gives it.
+                let room = |share: f32| div().flex_basis(px(0.)).flex_grow(share);
+                face.bg(mix(off_color, on_color, color)).child(room(place)).child(thumb).child(room(1. - place))
             }
         };
         let face = face.disabled(disabled).tab_stop(on_press.is_some());

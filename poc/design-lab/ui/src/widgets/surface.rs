@@ -155,7 +155,7 @@ fn filled(face: &Face) -> Div {
 #[cfg(test)]
 mod tests {
     use gpui_kit::{Corners, NoseShape, point, size};
-    use tweak_theme::{Knobs, Overrides, resolve};
+    use tweak_theme::Knobs;
 
     use super::*;
     use crate::testing::app;
@@ -218,7 +218,7 @@ mod tests {
         let (mut pop, gap) = cx.update(|cx| pop_toward(above, cx));
         assert!(pop.style().nose.is_some());
         let (mut plain, short) = cx.update(|cx| {
-            crate::set(cx, &resolve(&Knobs { nose: false, ..Knobs::default() }, &Overrides::default(), None));
+            crate::testing::set_knobs(cx, Knobs { nose: false, ..Knobs::default() });
             pop_toward(above, cx)
         });
         assert!(plain.style().nose.is_none());
