@@ -1,6 +1,4 @@
-use gpui_kit::{
-    App, Div, ElementId, FontWeight, InteractiveElement, ParentElement, SharedString, Stateful, Styled, TextTransform, div, px,
-};
+use gpui_kit::{App, Div, FontWeight, ParentElement, SharedString, Styled, TextTransform, div, px};
 
 use tweak_theme::Type;
 
@@ -52,22 +50,4 @@ pub fn badge(content: impl Into<SharedString>, role: Role, cx: &App) -> Div {
     let t = tokens(cx);
     let tone = t.color.tone(role);
     text(Text::Tag, content, cx).flex_none().px(t.u(2.)).py(px(1.)).rounded(t.radius(Radius::Full)).bg(tone.soft).text_color(tone.ink)
-}
-
-/// A key or a chord: shrinks with its row, its text cut.
-pub fn keycap(id: impl Into<ElementId>, text: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
-    let t = tokens(cx);
-    styled(div(), Text::Tag, t)
-        .id(id)
-        .min_w_0()
-        .px(px(6.))
-        .py(px(3.))
-        .font_weight(FontWeight::MEDIUM)
-        .rounded(t.radius(Radius::Sm))
-        .border_1()
-        .border_color(t.color.stroke_2)
-        .bg(t.color.hover)
-        .text_color(t.color.text_2)
-        .truncate()
-        .child(text.into())
 }

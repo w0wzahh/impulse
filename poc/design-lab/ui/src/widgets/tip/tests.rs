@@ -9,14 +9,17 @@ use gpui_kit::{
 
 use super::{TipLayer, WithTip, tip};
 use crate::{
+    Text,
     testing::{app, draw},
-    widgets::{Check, checkbox},
+    widgets::{Check, checkbox, clipped},
 };
 
 thread_local! {
     /// The text of every tip view drawn, in order.
     pub(super) static SHOWN: RefCell<Vec<SharedString>> = const { RefCell::new(Vec::new()) };
 }
+
+const LONG: &str = "A name too long for a narrow box";
 
 /// Two 100 x 40 elements, A over B, each with a tip, and the layer.
 struct Scene {
@@ -32,6 +35,8 @@ impl Render for Scene {
             .child(div().id("a").w(px(100.)).h(px(40.)).tip(tip("A")))
             .children(b)
             .child(checkbox("c", "C", Check::Off, cx).tip(tip("C")))
+            .child(div().w(px(60.)).h(px(30.)).child(clipped("narrow", Text::Body, LONG)))
+            .child(div().w(px(600.)).h(px(30.)).child(clipped("wide", Text::Body, LONG)))
             .child(self.layer.clone())
     }
 }
@@ -166,4 +171,19 @@ fn a_kit_control_takes_a_tip_as_any_element_does() {
     run.at(5., 90.);
     run.wait(500);
     assert!(run.shown().contains(&"C".into()));
+}
+
+#[test]
+fn a_text_has_a_tip_only_while_it_is_cut() {
+    let mut run = Run::new();
+    // The 16 px checkbox ends at 96; the narrow box is 96 to 126, the wide one 126 to 156.
+    run.at(10., 110.);
+    run.wait(500);
+    assert!(run.shown().contains(&LONG.into()), "cut by its 60 px: it says all of it");
+    run.at(300., 300.);
+    run.wait(400);
+    run.shown();
+    run.at(10., 140.);
+    run.wait(500);
+    assert!(run.shown().is_empty(), "whole in 600 px: nothing to say");
 }

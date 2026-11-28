@@ -10,11 +10,11 @@ use gpui_kit::{
 use crate::widgets::{
     Side,
     anchor::{Anchor, anchor_if, pressing},
+    clipped::clipped,
     control::{Dismiss, FocusNext, FocusPrev, Press, control, id_of},
     menu::list::{ListBox, list_option},
     place::{Close, Over, beside, seen, watch},
     surface::pop,
-    text::text,
 };
 use crate::{Text, tokens};
 
@@ -162,7 +162,7 @@ impl Dropdown {
                     focus.focus(window, cx);
                     pick(MenuEvent::Pick(at), window, cx);
                 })
-                .child(text(Text::Tag, option, cx).truncate())
+                .child(clipped(("cut", at), Text::Tag, option))
         });
         let list =
             pop(cx).id("menu").min_w(width.unwrap_or(target.size.width)).max_h(px(300.)).overflow_y_scroll().p(t.u(1.)).flex().flex_col();

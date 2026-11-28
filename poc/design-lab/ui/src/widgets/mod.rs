@@ -2,6 +2,7 @@
 
 mod anchor;
 mod button;
+mod clipped;
 mod collapsible;
 mod control;
 mod dialog;
@@ -21,6 +22,7 @@ mod tip;
 
 pub use anchor::{Anchor, Pressed, Target, anchor, target};
 pub use button::{Size, Variant, button, icon, icon_button, pressable, toggle};
+pub use clipped::{Clipped, clipped, keycap};
 pub use collapsible::{Collapsible, collapsible};
 pub use control::{Dismiss, Press, bind_keys, control, navigable};
 pub use dialog::{Dialog, DialogCard, DialogHandle, Dialogs, dialog, dialog_card};
@@ -34,5 +36,5 @@ pub use nav::{Tabs, tabs};
 pub use popover::{Popover, PopoverHandle, popover};
 pub use side::Side;
 pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows};
-pub use text::{badge, eyebrow, figure, hint, keycap, name, styled, text, title};
+pub use text::{badge, eyebrow, figure, hint, name, styled, text, title};
 pub use tip::{Tip, TipLayer, Tipped, WithTip, tip, tipped};

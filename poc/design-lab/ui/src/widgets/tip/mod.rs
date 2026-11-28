@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use gpui_kit::{
     Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Render, Role as Aria, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
+    StatefulInteractiveElement, Styled, TextLayout, Window, div, prelude::*, px,
 };
 
 pub use layer::TipLayer;
@@ -29,10 +29,12 @@ pub struct Tip {
     text: SharedString,
     side: Side,
     delay: Option<Duration>,
+    /// The layout of the text it is for, when it has something to say only while that text is cut short.
+    cut: Option<TextLayout>,
 }
 
 pub fn tip(text: impl Into<SharedString>) -> Tip {
-    Tip { text: text.into(), side: Side::Top, delay: None }
+    Tip { text: text.into(), side: Side::Top, delay: None, cut: None }
 }
 
 impl Tip {
@@ -47,6 +49,17 @@ impl Tip {
     pub fn delay(mut self, delay: Duration) -> Self {
         self.delay = Some(delay);
         self
+    }
+
+    /// Only while `layout`, that of the text it says whole, is drawn cut short: a tip for an ellipsis.
+    pub(crate) fn if_cut(mut self, layout: TextLayout) -> Self {
+        self.cut = Some(layout);
+        self
+    }
+
+    /// Whether it has anything to say: not while the text it is for is whole.
+    fn worth(&self) -> bool {
+        self.cut.as_ref().is_none_or(|layout| layout.text() != *self.text)
     }
 }
 

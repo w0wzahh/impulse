@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*};
+use gpui_kit::{AnyView, App, Context, IntoElement, Render, Window, div, prelude::*, px};
 use tweak_ui::{
-    Role, tokens,
-    widgets::{Side, Size, Variant, WithTip, button, hint, tip},
+    Role, Text, tokens,
+    widgets::{Side, Size, Variant, WithTip, button, clipped, hint, keycap, tip},
 };
 
 use super::{page, row, section, view};
@@ -45,6 +45,18 @@ impl Render for Tooltips {
                     tip("Two seconds").delay(Duration::from_secs(2)),
                 )),
             ))
+            .child(
+                section("CUT TEXT", cx)
+                    .child(row(cx).children([80., 170., 340.].map(|width| {
+                        div().w(px(width)).child(
+                            clipped(("name", width as usize), Text::Body, "Cyberpunk 2077: Phantom Liberty").text_color(t.color.text_1),
+                        )
+                    })))
+                    .child(
+                        row(cx).child(div().w(px(56.)).child(keycap("long", "Ctrl Shift Alt K", cx))).child(keycap("short", "Ctrl K", cx)),
+                    )
+                    .child(hint("The same name in three widths, and a long chord: the tip is the whole text, only where it is cut.", cx)),
+            )
             .child(
                 section("AT AN EDGE", cx)
                     .child(div().flex().justify_end().child(sample(

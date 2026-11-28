@@ -11,12 +11,12 @@ use tweak_theme::{
 };
 
 use tweak_ui::{
-    Role, hsla,
+    Role, Text, hsla,
     look::{self, tweak},
     tokens,
     widgets::{
-        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, bar, button, eyebrow, hint, icon, icon_button, segmented, swatch, switch,
-        title,
+        Dropdown, Edge, MenuEvent, Press, Size, Slider, Variant, bar, button, clipped, eyebrow, hint, icon, icon_button, segmented, swatch,
+        switch, title,
     },
 };
 
@@ -158,7 +158,9 @@ impl Gallery {
             .items_center()
             .justify_between()
             .gap(px(6.))
-            .child(hint(name.unwrap_or_else(|| "No file".into()), cx).min_w_0().truncate())
+            .child(
+                clipped("media-file", Text::Hint, name.unwrap_or_else(|| "No file".into())).min_w_0().text_color(tokens(cx).color.text_3),
+            )
             .child(button("media", "Choose file", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| choose(cx)));
         let pace = match knobs.stage {
             // Whole frames: the knob takes the rounded value, so the thumb snaps to it.

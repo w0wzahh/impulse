@@ -10,11 +10,11 @@ use gpui_kit::{
 
 use crate::widgets::{
     Side,
+    clipped::clipped,
     control::{Dismiss, FocusNext, FocusPrev, Press, control, id_of},
     menu::list::{ListBox, list_row},
     place::{Close, Over, beside},
     surface::{overlay, pop},
-    text::text,
 };
 use crate::{Text, motion::present, tokens};
 
@@ -125,7 +125,7 @@ impl RenderOnce for ContextMenu {
                 .px(t.u(2.5))
                 .text_color(if danger { tone.ink } else { t.color.text_1 })
                 .when(danger, |row| row.hover(move |style| style.bg(tone.soft)))
-                .child(text(Text::Tag, label, cx).truncate());
+                .child(clipped(("cut", index), Text::Tag, label));
             let row = if disabled {
                 row.unavailable()
             } else {

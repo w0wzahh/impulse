@@ -342,6 +342,12 @@ and shifted into the window when it does not fit. A side is a preference, never 
   scroll on the trigger hides the tip, a trigger no longer drawn or moved takes its tip with it, a delayed show for a
   trigger that has gone shows nothing.
 
+A text cut with an ellipsis tells its whole in a tip, only while it is cut: `clipped(id, role, content)` (a `Styled`
+element, one line, `truncate`) holds its `StyledText`'s `TextLayout` and the tip asks it when the pointer enters:
+the layout's text, which GPUI's own truncation has made, is not the whole. No GPUI change and no measuring of our own
+(a second shaping would miss tracking and fallbacks); a cut that comes after the pointer is in shows at its next enter.
+`keycap`, a `Dropdown`'s options and a context menu's commands are `clipped`.
+
 The same positioner places the other popups over an element (see Popovers); the tour's tip keeps its own flip logic. Limits: a tip's text or side changed while it is hovered shows when it is next entered; a tipped control inside a
 deferred popup that moves, or under one that opens beneath a still pointer, loses its tip a frame or an event late. Not
 yet: a tip on keyboard focus, and a transition (the overlay hands a renderer the enter and
@@ -579,7 +585,7 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
   `VirtualList` gpui-base's, and the shell already uses `uniform_list`): an editable `Dropdown` trigger (folder rows;
   `Align::End` is done); `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
   virtual one would make them for the rows drawn); a search field that drives a list by arrows (the game picker); a dialog's
-  scrolling body and Enter; `keycap` with a truncation tip and states; markdown and selectable text on tokens; a
+  scrolling body and Enter; `keycap`'s states (the truncation tip is done); markdown and selectable text on tokens; a
   per-window material without a backdrop for the HUD and the glance (a transparent root, no stage); text steps 13, 16
   and 24 and a lowercase mono role; a sunken surface (16 uses); a categorical palette; a collapsible's header slot; a
   segmented or indeterminate `Progress`; `Toast`, `Sheet`, `HoverCard`, `Toolbar`; a popover anchored to a canvas item.

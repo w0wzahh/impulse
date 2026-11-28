@@ -139,6 +139,9 @@ impl Trigger {
     }
 
     fn show(&self, window: &mut Window, cx: &mut App) {
+        if !self.tip.worth() {
+            return;
+        }
         let (text, side, lifetime, target) = (self.tip.text.clone(), self.tip.side, self.lifetime.clone(), self.bounds);
         self.handle.state.borrow_mut().active =
             Some(Active { id: self.id.clone(), lifetime: self.lifetime.clone(), shown: self.bounds, now: self.bounds });
