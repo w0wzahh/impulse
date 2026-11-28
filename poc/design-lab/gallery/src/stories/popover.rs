@@ -1,7 +1,12 @@
-use gpui_kit::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window, div, prelude::*, px};
+use std::{cell::Cell, rc::Rc};
+
+use gpui_kit::{
+    AnyView, App, AppContext, Bounds, Context, Entity, IntoElement, Pixels, Render, Window, base::ElementExt, div, point, prelude::*, px,
+    size,
+};
 use tweak_ui::{
     Role, Text, tokens,
-    widgets::{Dropdown, MenuEvent, Popover, Press, Side, Size, Variant, button, hint, popover, text},
+    widgets::{Dropdown, MenuEvent, Popover, Press, Side, Size, Variant, button, hint, popover, popover_at, text, well},
 };
 
 use super::{page, row, section, setter, view};
@@ -19,10 +24,17 @@ struct Demo {
     pick: Entity<Pick>,
     /// Whether the popover its owner opens is open.
     owned: bool,
+    /// The pin whose popover is open, and where the canvas was drawn: pins are placed in it.
+    pin: Option<usize>,
+    canvas: Rc<Cell<Bounds<Pixels>>>,
 }
 
+/// Pins on the canvas: where each is in it, in px.
+const PINS: [(f32, f32); 3] = [(40., 30.), (170., 90.), (300., 40.)];
+const PIN: f32 = 18.;
+
 pub fn make(_: &mut Window, cx: &mut App) -> AnyView {
-    view(cx, |cx| Demo { pick: cx.new(|_| Pick { current: 0, open: false }), owned: false })
+    view(cx, |cx| Demo { pick: cx.new(|_| Pick { current: 0, open: false }), owned: false, pin: None, canvas: Rc::default() })
 }
 
 /// A button that opens a popover saying `words`, preferring `side`.
@@ -62,6 +74,41 @@ fn form(pick: Entity<Pick>, cx: &App) -> Popover {
                     .child(button("done", "Done", Variant::Solid, Role::Accent, Size::Md, cx).on_press(move |_, w, cx| close.close(w, cx))),
             )
     })
+}
+
+impl Demo {
+    /// Pins on a well: a press on one opens a popover for its rect.
+    fn canvas(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let (t, origin) = (tokens(cx), self.canvas.get().origin);
+        let seen = self.canvas.clone();
+        let pins = PINS.iter().enumerate().map(|(at, &(x, y))| {
+            let mut pin = div()
+                .id(("pin", at))
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .size(px(PIN))
+                .rounded_full()
+                .bg(t.color.accent.base)
+                .cursor_pointer();
+            pin = pin.on_click(cx.listener(move |this, _, _, cx| {
+                this.pin = Some(at);
+                cx.notify();
+            }));
+            let target = Bounds::new(point(origin.x + px(x), origin.y + px(y)), size(px(PIN), px(PIN)));
+            let words = format!("Pin {}: the popover stands by its rect, beside it.", at + 1);
+            let card = popover_at("Pin", ("pin-card", at), target, move |_, _, cx| text(Text::Body, words, cx))
+                .width(px(200.))
+                .open(self.pin == Some(at))
+                .on_open_change(setter(cx, move |this: &mut Demo, open: bool| {
+                    if !open && this.pin == Some(at) {
+                        this.pin = None;
+                    }
+                }));
+            pin.child(card)
+        });
+        well(cx).relative().w(px(360.)).h(px(150.)).on_prepaint(move |bounds, _, _| seen.set(bounds)).children(pins)
+    }
 }
 
 impl Render for Demo {
@@ -110,6 +157,10 @@ impl Render for Demo {
                     )
                     .child(hint("Its owner says whether it is open; a press, Escape or a press outside only ask it to close.", cx)),
             )
+            .child(section("ON A CANVAS", cx).child(self.canvas(cx)).child(hint(
+                "For a rect its caller measured, not an element: a press on a pin opens it there, and it follows the pin.",
+                cx,
+            )))
             .child(
                 section("MOTION", cx)
                     .child(hint("Tweaks, Motion: full rises it into place and fades it, reduced only fades, none snaps.", cx)),

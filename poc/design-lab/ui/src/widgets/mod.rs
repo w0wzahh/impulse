@@ -35,7 +35,7 @@ pub use form::{
 };
 pub use menu::{ContextMenu, Dropdown, Item, ListBox, MenuEvent, context_menu, drives, list_option, list_row};
 pub use nav::{Tabs, separator, tabs, toolbar};
-pub use popover::{Popover, PopoverHandle, popover};
+pub use popover::{Popover, PopoverHandle, popover, popover_at};
 pub use side::Side;
 pub use surface::{Edge, Row, Rows, bar, brackets, frame, overlay, panel, pop, pop_toward, rows, well};
 pub use text::{badge, eyebrow, figure, hint, name, styled, text, title};

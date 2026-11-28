@@ -13,7 +13,7 @@ use gpui_kit::{
 };
 use tweak_theme::{Knobs, Motion};
 
-use super::popover;
+use super::{popover, popover_at};
 use crate::{
     Role,
     testing::{app, click, draw, press, set_knobs},
@@ -269,4 +269,77 @@ fn an_owner_opens_it_from_anywhere_and_hears_what_the_user_asks() {
     run.press("escape");
     assert_eq!(owner.asked.borrow().len(), 2);
     assert!(run.drawn().is_some(), "an owner that does not follow keeps it open");
+}
+
+/// A popover for a 40 x 20 item on a canvas, at `at`, open as its owner says, a button in it.
+struct Item {
+    root: FocusHandle,
+    at: Rc<Cell<(f32, f32)>>,
+    open: Rc<Cell<bool>>,
+    asked: Rc<RefCell<Vec<bool>>>,
+    content: Rc<Cell<Option<Bounds<Pixels>>>>,
+}
+
+impl Render for Item {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (x, y) = self.at.get();
+        let (open, asked, this, content) = (self.open.clone(), self.asked.clone(), cx.weak_entity(), self.content.clone());
+        content.set(None);
+        let target = Bounds::new(gpui_kit::point(px(x), px(y)), gpui_kit::size(px(40.), px(20.)));
+        let pin = popover_at("Pin", "pin", target, move |_, _, cx| {
+            let content = content.clone();
+            div()
+                .w_full()
+                .child(button("go", "Go", Variant::Solid, Role::Accent, Size::Md, cx))
+                .on_prepaint(move |bounds, _, _| content.set(Some(bounds)))
+        })
+        .open(self.open.get())
+        .on_open_change(move |wanted, _, cx| {
+            asked.borrow_mut().push(wanted);
+            open.set(wanted);
+            this.update(cx, |_, cx| cx.notify()).ok();
+        });
+        navigable(div().size_full()).track_focus(&self.root).child(pin)
+    }
+}
+
+#[test]
+fn a_popover_for_a_measured_item_stands_by_it_follows_it_and_asks_to_close() {
+    let mut cx = app();
+    cx.update(|cx| set_knobs(cx, Knobs { motion: Motion::None, ..Knobs::default() }));
+    let (at, open, asked, content) =
+        (Rc::new(Cell::new((400., 100.))), Rc::new(Cell::new(false)), Rc::new(RefCell::default()), Rc::new(Cell::new(None)));
+    let window: AnyWindowHandle = cx
+        .add_window({
+            let (at, open, asked, content) = (at.clone(), open.clone(), asked.clone(), content.clone());
+            move |window, cx| {
+                let root = cx.focus_handle();
+                root.focus(window, cx);
+                Item { root, at, open, asked, content }
+            }
+        })
+        .into();
+    draw(&mut cx, window);
+    assert!(content.get().is_none(), "not open until its owner says");
+    open.set(true);
+    cx.update_window(window, |_, window, _| window.refresh()).unwrap();
+    draw(&mut cx, window);
+    draw(&mut cx, window);
+    let shown = content.get().expect("open");
+    assert!(shown.top() >= px(120.) && (shown.center().x - px(420.)).abs() <= px(1.), "under the item, centered on it: {shown:?}");
+    at.set((200., 300.));
+    cx.update_window(window, |_, window, _| window.refresh()).unwrap();
+    draw(&mut cx, window);
+    draw(&mut cx, window);
+    let moved = content.get().expect("still open");
+    assert!(moved.top() >= px(320.) && (moved.center().x - px(220.)).abs() <= px(1.), "and it follows the item: {moved:?}");
+    click(&mut cx, window, f32::from(moved.center().x), f32::from(moved.center().y));
+    assert!(asked.borrow().is_empty(), "a press in it asks nothing");
+    click(&mut cx, window, 700., 500.);
+    assert_eq!(*asked.borrow(), [false], "a press outside it asks for it to be closed");
+    open.set(true);
+    cx.update_window(window, |_, window, _| window.refresh()).unwrap();
+    draw(&mut cx, window);
+    press(&mut cx, window, "escape");
+    assert_eq!(*asked.borrow(), [false, false], "and so does Escape");
 }

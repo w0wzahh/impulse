@@ -8,9 +8,10 @@ mod tests;
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, Div, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Pixels, RenderOnce, Role as Aria,
-    SharedString, Stateful, Styled, Window,
+    AnyElement, App, Bounds, Div, ElementId, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Pixels, RenderOnce,
+    Role as Aria, SharedString, Stateful, Styled, Window,
     base::{Align, ElementExt, PopoverState},
+    div,
     prelude::*,
     px,
 };
@@ -56,6 +57,8 @@ pub struct Popover {
     width: Pixels,
     open: Option<bool>,
     on_open_change: Option<OnOpenChange>,
+    /// Where it is for, when it has no trigger.
+    at: Option<Bounds<Pixels>>,
 }
 
 /// A popover named `name`, over `trigger`: a control with an id, which is the popover's key. `content` is built each
@@ -74,7 +77,20 @@ pub fn popover<E: IntoElement>(
         width: WIDTH,
         open: None,
         on_open_change: None,
+        at: None,
     }
+}
+
+/// A popover named `name` for `target`, a rect its caller measured, in place of a trigger: an item on a canvas, a point.
+/// `id` is its key. It is open only as its owner says (`open`), and a press outside it and Escape ask the owner to close
+/// it (`on_open_change`), as they do a popover with a trigger and an owner. It follows `target` as it is given each frame.
+pub fn popover_at<E: IntoElement>(
+    name: impl Into<SharedString>,
+    id: impl Into<ElementId>,
+    target: Bounds<Pixels>,
+    content: impl FnOnce(&PopoverHandle, &mut Window, &mut App) -> E + 'static,
+) -> Popover {
+    Popover { at: Some(target), ..popover(name, div().id(id), content) }
 }
 
 impl Popover {
@@ -112,7 +128,7 @@ impl Popover {
 
 impl RenderOnce for Popover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { name, mut trigger, content, side, align, width, open: owned, on_open_change } = self;
+        let Self { name, mut trigger, content, side, align, width, open: owned, on_open_change, at } = self;
         let id = id_of(&mut trigger);
         let state = window.use_keyed_state((id.clone(), "state"), cx, |_, cx| PopoverState::new(false, cx));
         state.update(cx, |state, cx| {
@@ -135,11 +151,14 @@ impl RenderOnce for Popover {
             let handle = handle.clone();
             Rc::new(move |window, cx| handle.close(window, cx))
         };
-        let trigger = trigger
-            .aria_expanded(open)
-            .on_press(move |_, window, cx| toggle.update(cx, |state, cx| state.toggle_open(window, cx)))
-            .on_prepaint(watch(&seen, open.then(|| close.clone())));
-        let Some(target) = seen.read(cx).bounds().filter(|_| shown.should_render()) else { return trigger };
+        let trigger = match at {
+            Some(_) => trigger,
+            None => trigger
+                .aria_expanded(open)
+                .on_press(move |_, window, cx| toggle.update(cx, |state, cx| state.toggle_open(window, cx)))
+                .on_prepaint(watch(&seen, open.then(|| close.clone()))),
+        };
+        let Some(target) = at.or_else(|| seen.read(cx).bounds()).filter(|_| shown.should_render()) else { return trigger };
 
         let t = tokens(cx);
         let (pop, gap) = pop_beside(target, cx);
