@@ -94,15 +94,21 @@ pub trait Press: StatefulInteractiveElement + Sized {
         self.tab_index(0).on_activate(handler)
     }
 
-    /// `on_press` unless `disabled`: then it takes no press, no tab stop and no click's focus, does not light on hover,
-    /// is dimmed and read as disabled. The handler is not set, so it is the one call, in either order with the rest.
+    /// `on_press` unless `disabled`: then it is `unavailable`. The handler is not set, so it is the one call, in either
+    /// order with the rest.
     fn on_press_unless(self, disabled: bool, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self
     where
         Self: Styled + InteractiveElement,
     {
-        if !disabled {
-            return self.on_press(handler);
-        }
+        if disabled { self.unavailable() } else { self.on_press(handler) }
+    }
+
+    /// Takes no press and no click's focus, does not light on hover, is dimmed and read as disabled. A collection's
+    /// item, which `on_activate` otherwise answers, is made so by this.
+    fn unavailable(self) -> Self
+    where
+        Self: Styled + InteractiveElement,
+    {
         self.opacity(DISABLED)
             .cursor_default()
             .hover(|style| style)

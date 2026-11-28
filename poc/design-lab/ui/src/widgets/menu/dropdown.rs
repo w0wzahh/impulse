@@ -41,6 +41,7 @@ pub struct Dropdown {
     open: bool,
     disabled: bool,
     width: Option<Pixels>,
+    align: Align,
     anchor: Option<Anchor>,
     on_event: OnEvent,
 }
@@ -56,7 +57,18 @@ impl Dropdown {
         let options: Vec<SharedString> = options.into_iter().map(Into::into).collect();
         let trigger = trigger(options.get(current).cloned().unwrap_or_default());
         let on_event = Rc::new(on_event);
-        Self { trigger, name: name.into(), options, current, open: false, disabled: false, width: None, anchor: None, on_event }
+        Self {
+            trigger,
+            name: name.into(),
+            options,
+            current,
+            open: false,
+            disabled: false,
+            width: None,
+            align: Align::Start,
+            anchor: None,
+            on_event,
+        }
     }
 
     /// Shows the list; its owner keeps whether it is shown.
@@ -68,6 +80,12 @@ impl Dropdown {
     /// The list's least width, in place of the trigger's.
     pub fn width(mut self, width: Pixels) -> Self {
         self.width = Some(width);
+        self
+    }
+
+    /// Which edge of the trigger the list lines up with: its start (the default) or its end, for a list wider than it.
+    pub fn align(mut self, align: Align) -> Self {
+        self.align = align;
         self
     }
 
@@ -98,7 +116,7 @@ impl RenderOnce for Dropdown {
 
 impl Dropdown {
     fn face(self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-        let Self { trigger, name, options, current, open, disabled, width, anchor, on_event } = self;
+        let Self { trigger, name, options, current, open, disabled, width, align, anchor, on_event } = self;
         let value = options.get(current).cloned().unwrap_or_default();
         let mut trigger = control(trigger, Aria::ComboBox, name.clone(), cx).aria_value(value);
         if disabled {
@@ -166,6 +184,6 @@ impl Dropdown {
             .on_action(move |_: &FocusNext, window, cx| next(window, cx))
             .on_action(move |_: &FocusPrev, window, cx| prev(window, cx))
             .on_prepaint(watch(&seen, Some(hide)))
-            .child(beside(target, Side::Bottom, Align::Start, px(4.), over.mark(list)))
+            .child(beside(target, Side::Bottom, align, px(4.), over.mark(list)))
     }
 }

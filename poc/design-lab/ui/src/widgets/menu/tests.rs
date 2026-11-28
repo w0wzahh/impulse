@@ -1,0 +1,165 @@
+//! A context menu in a headless window: it opens at the right press, its keys and presses pick, and it closes by Escape, a
+//! press anywhere else, or a pick.
+
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+use gpui_kit::{AnyWindowHandle, Context, FocusHandle, IntoElement, Render, TestAppContext, Window, div, prelude::*, px};
+use tweak_theme::{Knobs, Motion};
+
+use super::{Item, context_menu};
+use crate::testing::{app, click, draw, press, right_click, set_knobs, window_of};
+use crate::widgets::navigable;
+
+/// An area of files from x = 100 to 600 over the window's height, a menu on it, and what it was asked and clicked.
+struct Files {
+    root: FocusHandle,
+    picked: Rc<RefCell<Vec<usize>>>,
+    clicks: Rc<Cell<usize>>,
+}
+
+impl Render for Files {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (picked, clicks) = (self.picked.clone(), self.clicks.clone());
+        let area = div()
+            .id("files")
+            .absolute()
+            .left(px(100.))
+            .top(px(0.))
+            .w(px(500.))
+            .h_full()
+            .on_click(move |_, _, _| clicks.set(clicks.get() + 1));
+        let items = [Item::new("Rename"), Item::new("Duplicate"), Item::new("Share").disabled(true), Item::new("Delete").danger().rule()];
+        navigable(div().size_full())
+            .track_focus(&self.root)
+            .child(context_menu("File", area, items, move |at, _, _| picked.borrow_mut().push(at)))
+    }
+}
+
+struct Run {
+    cx: TestAppContext,
+    window: AnyWindowHandle,
+    picked: Rc<RefCell<Vec<usize>>>,
+    clicks: Rc<Cell<usize>>,
+    height: f32,
+}
+
+impl Run {
+    fn new() -> Self {
+        let mut cx = app();
+        cx.update(|cx| set_knobs(cx, Knobs { motion: Motion::None, ..Knobs::default() }));
+        let (picked, clicks) = (Rc::new(RefCell::new(Vec::new())), Rc::new(Cell::new(0)));
+        let window = window_of(&mut cx, {
+            let (picked, clicks) = (picked.clone(), clicks.clone());
+            move |root| Files { root, picked, clicks }
+        });
+        draw(&mut cx, window);
+        draw(&mut cx, window);
+        let height = cx.update_window(window, |_, window, _| f32::from(window.viewport_size().height)).unwrap();
+        Self { cx, window, picked, clicks, height }
+    }
+
+    fn right_click(&mut self, x: f32, y: f32) {
+        right_click(&mut self.cx, self.window, x, y);
+    }
+
+    fn click(&mut self, x: f32, y: f32) {
+        click(&mut self.cx, self.window, x, y);
+    }
+
+    fn press(&mut self, keys: &'static str) {
+        press(&mut self.cx, self.window, keys);
+    }
+
+    fn picked(&self) -> Vec<usize> {
+        self.picked.borrow().clone()
+    }
+
+    /// Whether the menu is open: Enter on it picks, and on the page does nothing.
+    fn is_open(&mut self) -> bool {
+        let before = self.picked().len();
+        self.press("enter");
+        let open = self.picked().len() > before;
+        self.picked.borrow_mut().truncate(before);
+        open
+    }
+}
+
+/// A row's middle under a menu whose corner is at (x, y): its padding, rows of 30 px, and a rule's 1 px and 4 + 4 of margin.
+fn row(y: f32, at: usize, ruled: bool) -> f32 {
+    y + 4. + 30. * at as f32 + 15. + if ruled { 9. } else { 0. }
+}
+
+#[test]
+fn a_right_press_opens_it_at_the_point_and_a_press_on_a_command_picks_it_and_closes() {
+    let mut run = Run::new();
+    run.right_click(200., 150.);
+    run.click(210., row(150., 1, false));
+    assert_eq!(run.picked(), [1], "the second command, under the point");
+    assert!(!run.is_open());
+    run.right_click(300., 250.);
+    run.click(310., row(250., 3, true));
+    assert_eq!(run.picked(), [1, 3], "a menu opened at another point is under that one, and a rule sets the last apart");
+}
+
+#[test]
+fn the_first_command_has_the_focus_and_the_arrows_move_it() {
+    let mut run = Run::new();
+    run.right_click(200., 150.);
+    run.press("enter");
+    assert_eq!(run.picked(), [0]);
+    run.right_click(200., 150.);
+    run.press("down down enter");
+    assert_eq!(run.picked(), [0], "the third is unavailable: the focus stops on it, and Enter does nothing");
+    run.press("down enter");
+    assert_eq!(run.picked(), [0, 3]);
+}
+
+#[test]
+fn an_unavailable_command_takes_no_press_and_the_menu_stays_open() {
+    let mut run = Run::new();
+    run.right_click(200., 150.);
+    run.click(210., row(150., 2, false));
+    assert!(run.picked().is_empty());
+    assert!(run.is_open());
+}
+
+#[test]
+fn escape_a_press_elsewhere_and_tab_close_it() {
+    for (how, close) in [
+        ("Escape", (|run| run.press("escape")) as fn(&mut Run)),
+        ("a press outside the area", |run| run.click(700., 300.)),
+        ("Tab", |run| run.press("tab")),
+    ] {
+        let mut run = Run::new();
+        run.right_click(200., 150.);
+        close(&mut run);
+        // A press on where its first command was picks it if it is still there.
+        run.click(210., row(150., 0, false));
+        assert!(run.picked().is_empty(), "{how} closes it");
+    }
+}
+
+#[test]
+fn a_press_on_the_area_beside_it_closes_it_and_goes_no_further() {
+    let mut run = Run::new();
+    run.right_click(200., 150.);
+    run.click(500., 400.);
+    assert!(!run.is_open());
+    assert_eq!(run.clicks.get(), 0, "the press only closed it");
+    run.click(500., 400.);
+    assert_eq!(run.clicks.get(), 1, "and with it closed the area gets it");
+}
+
+#[test]
+fn near_the_windows_bottom_it_opens_above_the_point() {
+    let mut run = Run::new();
+    let at = run.height - 20.;
+    run.right_click(200., at);
+    // The last command is 4 px of padding up from the point, 30 px tall; shifted into the window, as it would be below the
+    // point, it would stand 8 px of margin from the bottom, and the press here would be on the unavailable one.
+    run.click(210., at - 28.);
+    assert_eq!(run.picked(), [3]);
+}

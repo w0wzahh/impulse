@@ -18,9 +18,10 @@ pub struct ListBox {
     name: SharedString,
     current: Option<usize>,
     entries: Vec<Entry>,
-    /// In a pop: whether the current row takes the focus.
+    /// In a pop: whether the current row, else the first, takes the focus.
     pop: Option<bool>,
     anchor: Option<Anchor>,
+    role: Aria,
 }
 
 #[expect(clippy::large_enum_variant, reason = "mostly rows: a box would allocate each for nothing")]
@@ -31,7 +32,7 @@ enum Entry {
 
 impl ListBox {
     pub fn new(list: Stateful<Div>, name: impl Into<SharedString>, current: Option<usize>) -> Self {
-        Self { list, name: name.into(), current, entries: Vec::new(), pop: None, anchor: None }
+        Self { list, name: name.into(), current, entries: Vec::new(), pop: None, anchor: None, role: Aria::ListBox }
     }
 
     pub fn rows(mut self, rows: impl IntoIterator<Item = Stateful<Div>>) -> Self {
@@ -39,8 +40,14 @@ impl ListBox {
         self
     }
 
-    /// A pop's list, reached by opening it: no row is a tab stop. `focus` gives the current row the focus once this
-    /// frame is drawn.
+    /// A menu of commands, not a list to choose from: its rows are `MenuItem`s, none of them selected.
+    pub fn menu(mut self) -> Self {
+        self.role = Aria::Menu;
+        self
+    }
+
+    /// A pop's list, reached by opening it: no row is a tab stop. `focus` gives the current row, else the first, the
+    /// focus once this frame is drawn.
     pub fn in_pop(mut self, focus: bool) -> Self {
         self.pop = Some(focus);
         self
@@ -61,25 +68,27 @@ impl ParentElement for ListBox {
 
 impl RenderOnce for ListBox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { mut list, name, current, mut entries, pop, anchor } = self;
+        let Self { mut list, name, current, mut entries, pop, anchor, role } = self;
         let rows = entries.iter_mut().filter_map(|entry| match entry {
             Entry::Row(row) => Some(id_of(row)),
             Entry::Other(_) => None,
         });
         let rest = pop.is_none().then(|| current.unwrap_or(0));
         let handles = roving::stops(id_of(&mut list), rows.collect::<Vec<_>>(), rest, window, cx);
-        if let Some(handle) = current.filter(|_| pop == Some(true)).and_then(|at| handles.get(at)).cloned() {
+        if let Some(handle) = handles.get(current.unwrap_or(0)).filter(|_| pop == Some(true)).cloned() {
             window.defer(cx, move |window, cx| handle.focus(window, cx));
         }
         let mut stops = handles.iter().enumerate();
         let children = entries.into_iter().map(|entry| match entry {
             Entry::Row(row) => {
                 let (at, handle) = stops.next().expect("a stop per row");
-                anchor_if(anchor.map(|anchor| anchor.item(at)), row.track_focus(handle).aria_selected(Some(at) == current))
+                let row = row.track_focus(handle);
+                let row = if role == Aria::ListBox { row.aria_selected(Some(at) == current) } else { row };
+                anchor_if(anchor.map(|anchor| anchor.item(at)), row)
             }
             Entry::Other(other) => other,
         });
-        list.role(Aria::ListBox).aria_label(name).children(children).on_key_down(move |event, window, cx| {
+        list.role(role).aria_label(name).children(children).on_key_down(move |event, window, cx| {
             if let Some(to) = roving::moved(&handles, &event.keystroke.key, window) {
                 handles[to].focus(window, cx);
                 cx.stop_propagation();

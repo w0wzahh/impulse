@@ -134,7 +134,11 @@ sends commands back, nothing else.
    assistive tech all reach, so a look-only sample or an unavailable control never takes focus. Names are required.
    A select is `Dropdown` over a face the caller makes of the current label: it owns the trigger's role, name, value
    and availability. A collection's item takes `on_activate`: the same callback, its collection keeping the stops;
-   `ListBox` is that collection for rows in the caller's box, headings between them as plain children.
+   `ListBox` is that collection for rows in the caller's box, headings between them as plain children; `.menu()` makes
+   it a menu of commands. A `Dropdown`'s list lines up with its trigger's start or end (`.align`). `context_menu(name,
+   area, items, on_pick)` opens a menu of `Item`s (`danger`, `disabled`, a `rule` above) at a right press on `area`: a
+   `PopoverState` placed at the point (flipped and shifted), the first command focused, a backdrop over the area for
+   a press beside it, which closes it and goes no further; Escape and Tab close it, a pick closes it first.
 3. Components: `#[derive(IntoElement)]` structs with `RenderOnce` once a control keeps state between frames under its
    id: a segmented pick and a list (their items' focus handles), a slider (its drag and the steps sent ahead of a
    frame), a select (its trigger's focus).
@@ -562,12 +566,12 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
   3. A popover opened from outside: `.open(..)` and `.on_open_change(..)`; and `Dialogs::any_open`, `DialogHandle::is_open`.
   4. `Press::on_press_unless(disabled, handler)` on a button or any stateful element: no press, no stop, no hover, dimmed, and
      read as disabled (the fork's `aria_disabled`).
-  5. A context menu at a point (the collections' right click); 6. vertical `Tabs` with a badge
+  5. A context menu at a point (the collections' right click), done: `context_menu`; 6. vertical `Tabs` with a badge
      (the settings' rail); 7. per-script fonts and fallbacks (`Exo 2`, the CJK chain) in the tokens; 8. D3D11: backdrop,
      outer shadow (the tour's spotlight), nose, the video stage. Impulse's own preset (flat, radius 0) needs no backdrop.
 - Needed, all of them the kit's look and variants over what exists, none an engine (`uniform_list` and `list` are GPUI's,
-  `VirtualList` gpui-base's, and the shell already uses `uniform_list`): dropdown `Align::End` and an editable trigger
-  (folder rows); `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
+  `VirtualList` gpui-base's, and the shell already uses `uniform_list`): an editable `Dropdown` trigger (folder rows;
+  `Align::End` is done); `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
   virtual one would make them for the rows drawn); a search field that drives a list by arrows (the game picker); a dialog's
   scrolling body and Enter; `keycap` with a truncation tip and states; markdown and selectable text on tokens; a
   per-window material without a backdrop for the HUD and the glance (a transparent root, no stage); text steps 13, 16

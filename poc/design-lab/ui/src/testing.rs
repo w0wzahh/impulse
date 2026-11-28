@@ -57,10 +57,19 @@ pub fn press(cx: &mut TestAppContext, window: AnyWindowHandle, keys: &'static st
 
 /// A press and a release of the left button at `(x, y)`, then a frame.
 pub fn click(cx: &mut TestAppContext, window: AnyWindowHandle, x: f32, y: f32) {
+    pointer(cx, window, MouseButton::Left, x, y);
+}
+
+/// The same with the right button.
+pub fn right_click(cx: &mut TestAppContext, window: AnyWindowHandle, x: f32, y: f32) {
+    pointer(cx, window, MouseButton::Right, x, y);
+}
+
+fn pointer(cx: &mut TestAppContext, window: AnyWindowHandle, button: MouseButton, x: f32, y: f32) {
     let (position, modifiers) = (point(px(x), px(y)), Default::default());
     let events = [
-        PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }),
-        PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position, modifiers, click_count: 1 }),
+        PlatformInput::MouseDown(MouseDownEvent { button, position, modifiers, click_count: 1, first_mouse: false }),
+        PlatformInput::MouseUp(MouseUpEvent { button, position, modifiers, click_count: 1 }),
     ];
     for event in events {
         cx.update_window(window, |_, window, cx| window.dispatch_event(event, cx)).unwrap();

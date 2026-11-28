@@ -7,7 +7,7 @@ use std::{
 
 use gpui_kit::{
     AppContext, Context, FocusHandle, IntoElement, MouseButton, MouseDownEvent, PlatformInput, Render, Role as Aria, ScrollHandle,
-    TestAppContext, Window, div, point, prelude::*, px,
+    TestAppContext, Window, base::Align, div, point, prelude::*, px,
 };
 
 use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, Size, Variant, button, collapsible, control, navigable, toggle};
@@ -228,6 +228,57 @@ fn a_list_open_at_the_windows_bottom_goes_above_its_trigger() {
     // was beside the trigger, the list would put the second option there.
     click(&mut cx, window, 210., height - 10. - 30. - 4. - 4. - 15.);
     assert_eq!(current.get(), 2);
+}
+
+/// A 60 px select at (400, 100) with a list 200 px wide, lined up as `align` says.
+struct Narrow {
+    root: FocusHandle,
+    open: Rc<Cell<bool>>,
+    current: Rc<Cell<usize>>,
+    align: Align,
+}
+
+impl Render for Narrow {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (open, current, this) = (self.open.clone(), self.current.clone(), cx.weak_entity());
+        let select = Dropdown::new(
+            |label| div().id("select").w(px(60.)).h(px(30.)).child(label),
+            "Pick",
+            ["A", "B", "C"],
+            current.get(),
+            move |event, _, cx| {
+                if let MenuEvent::Pick(at) = event {
+                    current.set(at);
+                }
+                open.set(matches!(event, MenuEvent::Open(true)));
+                this.update(cx, |_, cx| cx.notify()).ok();
+            },
+        )
+        .width(px(200.))
+        .align(self.align)
+        .open(self.open.get());
+        navigable(div().size_full()).track_focus(&self.root).child(div().absolute().left(px(400.)).top(px(100.)).child(select))
+    }
+}
+
+#[test]
+fn a_wide_list_lines_up_with_the_trigger_by_its_end_or_its_start() {
+    // The second option's middle: 30 px of trigger, 4 of gap, 4 of padding and a row and a half, at x on the list's left
+    // part, which is clear of the trigger.
+    let picked = |align, x| {
+        let mut cx = app();
+        let (open, current) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+        let window = window_of(&mut cx, {
+            let (open, current) = (open.clone(), current.clone());
+            move |root| Narrow { root, open, current, align }
+        });
+        press(&mut cx, window, "tab down");
+        click(&mut cx, window, x, 100. + 30. + 4. + 4. + 45.);
+        current.get()
+    };
+    assert_eq!(picked(Align::End, 320.), 1, "the list ends where the trigger does, so it is under x = 320");
+    assert_eq!(picked(Align::Start, 320.), 0, "from the start it is not, and the press lands on nothing");
+    assert_eq!(picked(Align::Start, 520.), 1, "it is under x = 520");
 }
 
 /// Two buttons, the first unavailable, each logging its press.
