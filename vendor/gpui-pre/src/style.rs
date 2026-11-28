@@ -307,6 +307,11 @@ pub struct Style {
     /// The opacity of this element
     pub opacity: Option<f32>,
 
+    /// Impulse: the scale of this element and its children about its center, as CSS's `transform: scale()`.
+    /// It is a paint-time scale: layout, hit testing and what the element defers (a ring, a layer) are as unscaled, and
+    /// a `cached()` view in it replays at the scale it was first drawn at.
+    pub scale: Option<f32>,
+
     /// The grid columns of this element
     /// Roughly equivalent to the Tailwind `grid-cols-<number>`
     pub grid_cols: Option<GridTemplate>,
@@ -945,6 +950,7 @@ impl Default for Style {
             text: TextStyleRefinement::default(),
             mouse_cursor: None,
             opacity: None,
+            scale: None,
             grid_rows: None,
             grid_cols: None,
             grid_location: None,

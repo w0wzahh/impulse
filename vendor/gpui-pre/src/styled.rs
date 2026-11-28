@@ -761,6 +761,12 @@ pub trait Styled: Sized {
         self
     }
 
+    /// Impulse: scales this element and its children about its center when they are painted; see `Style::scale`.
+    fn scale(mut self, scale: f32) -> Self {
+        self.style().scale = Some(scale);
+        self
+    }
+
     /// Filters what lies behind the element, under its fill: CSS `backdrop-filter`, and liquid glass's edge.
     fn backdrop_filter(mut self, filter: crate::BackdropFilter) -> Self {
         self.style().backdrop_filter = Some(filter);
