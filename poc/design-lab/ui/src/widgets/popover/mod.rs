@@ -41,6 +41,7 @@ impl PopoverHandle {
 }
 
 type Build = Box<dyn FnOnce(&PopoverHandle, &mut Window, &mut App) -> AnyElement>;
+type OnOpenChange = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 /// `content` over `trigger` while it is open, a press on the trigger opens it and closes it: a press outside it and the
 /// popover closes, and so does Escape, and scrolling the trigger out of sight. The focus goes into it when it opens and
@@ -53,6 +54,8 @@ pub struct Popover {
     side: Side,
     align: Align,
     width: Pixels,
+    open: Option<bool>,
+    on_open_change: Option<OnOpenChange>,
 }
 
 /// A popover named `name`, over `trigger`: a control with an id, which is the popover's key. `content` is built each
@@ -69,6 +72,8 @@ pub fn popover<E: IntoElement>(
         side: Side::Bottom,
         align: Align::Center,
         width: WIDTH,
+        open: None,
+        on_open_change: None,
     }
 }
 
@@ -89,13 +94,36 @@ impl Popover {
         self.width = width;
         self
     }
+
+    /// Whether it is open, said by its owner, who may open it from anywhere: its trigger's press, Escape, a press outside
+    /// and `handle.close` only ask, through `on_open_change`. An owner that does not follow what is asked keeps it as it
+    /// was. The focus goes into it as it opens.
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = Some(open);
+        self
+    }
+
+    /// Called with what a press, a key or the content's handle asks for: `true` to open, `false` to close.
+    pub fn on_open_change(mut self, changed: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
+        self.on_open_change = Some(Rc::new(changed));
+        self
+    }
 }
 
 impl RenderOnce for Popover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Self { name, mut trigger, content, side, align, width } = self;
+        let Self { name, mut trigger, content, side, align, width, open: owned, on_open_change } = self;
         let id = id_of(&mut trigger);
         let state = window.use_keyed_state((id.clone(), "state"), cx, |_, cx| PopoverState::new(false, cx));
+        state.update(cx, |state, cx| {
+            state.set_on_open_change(on_open_change.map(|changed| {
+                Rc::new(move |open: &bool, window: &mut Window, cx: &mut App| changed(*open, window, cx))
+                    as Rc<dyn Fn(&bool, &mut Window, &mut App)>
+            }));
+            if let Some(open) = owned {
+                state.sync_open(open, window, cx);
+            }
+        });
         let open = state.read(cx).is_open();
         let shown = present((id.clone(), "present"), open, window, cx);
         let rise = slide((id.clone(), "rise"), open, window, cx);

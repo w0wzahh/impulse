@@ -11,6 +11,7 @@ use super::input;
 use crate::{
     Radius, Text, tokens,
     widgets::{Size, button::glyph, icon, surface::frame},
+    words::words,
 };
 
 const GLYPH: f32 = 12.;
@@ -49,12 +50,12 @@ impl Styled for NumberInput {
 impl RenderOnce for NumberInput {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { state, name, glyphs, style } = self;
-        let t = tokens(cx);
+        let (t, words) = (tokens(cx), words(cx));
         let c = t.color;
         let sizing = t.character.controls[Size::Md as usize];
         // The buttons sit inside the frame's border, so their outer corners are a pixel tighter.
         let inside = (t.radius(Radius::Base) - px(1.)).max(px(0.));
-        let side = move |button: Button, label: &'static str, path: &'static str| {
+        let side = move |button: Button, label: SharedString, path: &'static str| {
             button
                 .accessibility_label(label)
                 .flex()
@@ -69,9 +70,9 @@ impl RenderOnce for NumberInput {
             Stepper::new(&state)
                 .size_full()
                 .accessibility_label(name)
-                .decrement_button(move |button| side(button, "Decrease", glyphs.0).rounded_l(inside))
+                .decrement_button(move |button| side(button, words.decrease, glyphs.0).rounded_l(inside))
                 .input(input(&state, Text::Field, cx).h_full().text_align(TextAlign::Center))
-                .increment_button(move |button| side(button, "Increase", glyphs.1).rounded_r(inside)),
+                .increment_button(move |button| side(button, words.increase, glyphs.1).rounded_r(inside)),
         )
     }
 }

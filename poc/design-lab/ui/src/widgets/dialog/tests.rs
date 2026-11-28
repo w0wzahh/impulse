@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use tweak_theme::{Knobs, Motion};
 
-use super::{Dialogs, dialog, dialog_card};
+use super::{Dialog, DialogHandle, Dialogs, dialog, dialog_card};
 use crate::{
     Role,
     testing::{app, draw, press, set_knobs},
@@ -75,8 +75,13 @@ impl Run {
                 .into_any_element()
         });
         let make = if alert { make.alert() } else { make };
-        self.cx.update_window(self.window, |_, window, cx| self.dialogs.open(make, window, cx)).unwrap();
+        self.open_made(make);
+    }
+
+    fn open_made(&mut self, make: Dialog) -> DialogHandle {
+        let handle = self.cx.update_window(self.window, |_, window, cx| self.dialogs.open(make, window, cx)).unwrap();
         draw(&mut self.cx, self.window);
+        handle
     }
 
     /// Opens a dialog that is one 300 px block, which logs `name` when clicked.
@@ -86,8 +91,7 @@ impl Run {
             let log = log.clone();
             div().id("block").size(gpui_kit::px(300.)).on_click(move |_, _, _| log.borrow_mut().push(name))
         });
-        self.cx.update_window(self.window, |_, window, cx| self.dialogs.open(make, window, cx)).unwrap();
-        draw(&mut self.cx, self.window);
+        self.open_made(make);
     }
 
     fn press(&mut self, keys: &'static str) {
@@ -253,4 +257,26 @@ fn a_layer_declared_in_a_dialog_is_over_it() {
     let (x, y) = (f32::from(size.width) / 2. - 100., f32::from(size.height) / 2. - 100.);
     run.click_at(x, y);
     assert_eq!(run.take(), ["layer"], "a layer declared in a dialog is over it, as a menu in a dialog is");
+}
+
+#[test]
+fn a_persistent_dialog_ignores_escape_and_the_scrim_and_closes_by_its_own_handle() {
+    let mut run = Run::new(Motion::None);
+    let handle =
+        run.open_made(
+            dialog("agree", |this, _, cx| {
+                let close = this.clone();
+                dialog_card().title("Agree").actions([button("agree", "Agree", Variant::Solid, Role::Accent, Size::Md, cx)
+                    .on_press(move |_, window, cx| close.close(window, cx))])
+            })
+            .persistent(),
+        );
+    let (any, mine) = run.cx.update(|cx| (run.dialogs.any_open(cx), handle.is_open(cx)));
+    assert!(any && mine);
+    run.press("escape");
+    run.press_scrim();
+    assert_eq!(run.counts().0, 1, "neither Escape nor the scrim closes it");
+    run.press("tab enter");
+    let (any, mine) = run.cx.update(|cx| (run.dialogs.any_open(cx), handle.is_open(cx)));
+    assert!(!any && !mine, "its own button does");
 }

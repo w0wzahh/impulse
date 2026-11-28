@@ -9,6 +9,7 @@ pub(crate) mod testing;
 mod tokens;
 pub mod tour;
 pub mod widgets;
+mod words;
 
 use gpui_kit::{
     App, Global,
@@ -19,6 +20,7 @@ pub use part::{Part, part};
 pub use stage::{Frame, Frames, Player, Stage, Video};
 pub use tokens::{Face, Tokens, hsla};
 pub use tweak_theme::{Blob, Media, Motion, Pattern, Picked, Radius, Role, StageLook, Text};
+pub use words::{Words, set_words};
 
 struct Current(Tokens);
 

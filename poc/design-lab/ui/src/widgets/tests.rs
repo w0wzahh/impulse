@@ -1,14 +1,20 @@
 //! The kit's keys in a headless window.
 
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui_kit::{
     AppContext, Context, FocusHandle, IntoElement, MouseButton, MouseDownEvent, PlatformInput, Render, Role as Aria, ScrollHandle,
     TestAppContext, Window, div, point, prelude::*, px,
 };
 
-use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, Size, collapsible, control, navigable, toggle};
-use crate::testing::{app, click, press, window_of};
+use super::{Dismiss, Dropdown, ListBox, MenuEvent, Press, Size, Variant, button, collapsible, control, navigable, toggle};
+use crate::{
+    Role,
+    testing::{app, click, press, window_of},
+};
 
 /// Five 40px rows in a 100px list, in order or reversed, and a stop after it.
 struct Rows {
@@ -222,4 +228,40 @@ fn a_list_open_at_the_windows_bottom_goes_above_its_trigger() {
     // was beside the trigger, the list would put the second option there.
     click(&mut cx, window, 210., height - 10. - 30. - 4. - 4. - 15.);
     assert_eq!(current.get(), 2);
+}
+
+/// Two buttons, the first unavailable, each logging its press.
+struct Buttons {
+    root: FocusHandle,
+    log: Rc<RefCell<Vec<&'static str>>>,
+}
+
+impl Render for Buttons {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (first, second) = (self.log.clone(), self.log.clone());
+        navigable(div().size_full())
+            .track_focus(&self.root)
+            .child(
+                button("first", "First", Variant::Outline, Role::Neutral, Size::Md, cx)
+                    .on_press_unless(true, move |_, _, _| first.borrow_mut().push("first")),
+            )
+            .child(
+                button("second", "Second", Variant::Outline, Role::Neutral, Size::Md, cx)
+                    .on_press_unless(false, move |_, _, _| second.borrow_mut().push("second")),
+            )
+    }
+}
+
+#[test]
+fn an_unavailable_button_takes_no_press_and_no_tab_stop() {
+    let mut cx = app();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let window = window_of(&mut cx, {
+        let log = log.clone();
+        move |root| Buttons { root, log }
+    });
+    press(&mut cx, window, "tab enter");
+    assert_eq!(*log.borrow(), ["second"], "Tab skips it");
+    click(&mut cx, window, 5., 5.);
+    assert_eq!(*log.borrow(), ["second"], "and a click on it does nothing");
 }

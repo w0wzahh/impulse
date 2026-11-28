@@ -35,6 +35,7 @@ type Closed = Rc<dyn Fn(&mut Window, &mut App)>;
 pub struct Dialog {
     name: SharedString,
     alert: bool,
+    persistent: bool,
     build: Build,
     closed: Option<Closed>,
 }
@@ -46,6 +47,7 @@ pub fn dialog<E: IntoElement>(
     Dialog {
         name: name.into(),
         alert: false,
+        persistent: false,
         build: Rc::new(move |handle, window, cx| build(handle, window, cx).into_any_element()),
         closed: None,
     }
@@ -55,6 +57,12 @@ impl Dialog {
     /// An alert dialog: its role says so, and a press on the scrim does not close it.
     pub fn alert(mut self) -> Self {
         self.alert = true;
+        self
+    }
+
+    /// Neither Escape nor a press on the scrim closes it: only its own handle does, from a button in it.
+    pub fn persistent(mut self) -> Self {
+        self.persistent = true;
         self
     }
 
@@ -73,6 +81,11 @@ pub struct DialogHandle {
 }
 
 impl DialogHandle {
+    /// Whether it is open: a closing one is not.
+    pub fn is_open(&self, cx: &App) -> bool {
+        self.host.upgrade().is_some_and(|host| host.read(cx).stack.iter().any(|entry| entry.id == self.id && entry.open))
+    }
+
     /// Closing a closed dialog does nothing.
     pub fn close(&self, window: &mut Window, cx: &mut App) {
         if let Some(host) = self.host.upgrade() {
@@ -129,6 +142,11 @@ impl Dialogs {
     pub fn open(&self, dialog: Dialog, window: &mut Window, cx: &mut App) -> DialogHandle {
         let id = self.host.update(cx, |host, cx| host.open(dialog, window, cx));
         DialogHandle { host: self.host.downgrade(), id }
+    }
+
+    /// Whether any is open: a closing one is not.
+    pub fn any_open(&self, cx: &App) -> bool {
+        self.host.read(cx).top().is_some()
     }
 
     /// How many are open, not counting those that are closing.
@@ -263,7 +281,7 @@ impl Render for Host {
                 layers.push(layer(INERT, viewport, padding, card));
                 continue;
             }
-            let (closed, escape) = (handle.clone(), handle);
+            let (closed, escape, persistent) = (handle.clone(), handle, entry.dialog.persistent);
             let closed = move |_: &ClickEvent, window: &mut Window, cx: &mut App| closed.close(window, cx);
             // The scrim is the host's; this backdrop only takes the press, for the top dialog to close on.
             let catcher = div().size_full();
@@ -273,6 +291,7 @@ impl Render for Host {
                 Base::new(cx)
                     .accessibility_label(entry.dialog.name.clone())
                     .close_on_escape(false)
+                    .close_on_backdrop_press(!persistent)
                     .backdrop(catcher)
                     .popup(card)
                     .on_close(closed)
@@ -281,7 +300,13 @@ impl Render for Host {
             };
             // Escape is the kit's, on an ancestor of the trap too: a focus the trap puts on its own container reaches it,
             // and a menu open in the card has had it first.
-            layers.push(div().on_action(move |_: &Dismiss, window, cx| escape.close(window, cx)).child(modal).into_any_element());
+            // A persistent one still takes the action: it is its, not the page's under it.
+            let dismiss = move |_: &Dismiss, window: &mut Window, cx: &mut App| {
+                if !persistent {
+                    escape.close(window, cx);
+                }
+            };
+            layers.push(div().on_action(dismiss).child(modal).into_any_element());
         }
         if cards {
             // Over the cards that are covered or leaving, under the top dialog: they take no hover and no press.

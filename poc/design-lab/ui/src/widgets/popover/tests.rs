@@ -1,7 +1,11 @@
 //! A popover in a headless window: it opens beside its trigger, goes to the other side at the window's edge, follows its
 //! trigger, closes on Escape or a press outside and gives the focus back, and is drawn until its exit ends.
 
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
 
 use gpui_kit::{
     AnyWindowHandle, Bounds, Context, FocusHandle, IntoElement, Pixels, Render, TestAppContext, Window, base::ElementExt, div, prelude::*,
@@ -24,6 +28,14 @@ struct Drawn {
     content: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
+/// What owns the popover's open state: whether it is open, whether it does as it is asked, and what it was asked.
+#[derive(Clone)]
+struct Owner {
+    open: Rc<Cell<bool>>,
+    follows: Rc<Cell<bool>>,
+    asked: Rc<RefCell<Vec<bool>>>,
+}
+
 /// The popover's trigger at `at`, and a content of a dropdown and a button that closes it.
 struct Page {
     root: FocusHandle,
@@ -31,12 +43,14 @@ struct Page {
     drawn: Drawn,
     /// Whether the dropdown's list is open.
     list: Rc<Cell<bool>>,
+    owner: Option<Owner>,
 }
 
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (x, y) = self.at.get();
         let (list, page) = (self.list.clone(), cx.weak_entity());
+        let owner_page = page.clone();
         let Drawn { trigger, content } = self.drawn.clone();
         content.set(None);
         let at = button("open", "Open", Variant::Outline, Role::Neutral, Size::Md, cx).on_prepaint(move |bounds, _, _| trigger.set(bounds));
@@ -58,6 +72,16 @@ impl Render for Page {
             .open(open);
             div().w_full().child(pick).child(close).on_prepaint(move |bounds, _, _| content.set(Some(bounds)))
         });
+        let filters = match self.owner.clone() {
+            Some(owner) => filters.open(owner.open.get()).on_open_change(move |open, _, cx| {
+                owner.asked.borrow_mut().push(open);
+                if owner.follows.get() {
+                    owner.open.set(open);
+                }
+                owner_page.update(cx, |_, cx| cx.notify()).ok();
+            }),
+            None => filters,
+        };
         navigable(div().size_full()).track_focus(&self.root).child(div().absolute().left(px(x)).top(px(y)).child(filters))
     }
 }
@@ -67,27 +91,43 @@ struct Run {
     window: AnyWindowHandle,
     at: Rc<Cell<(f32, f32)>>,
     drawn: Drawn,
+    owner: Option<Owner>,
 }
 
 impl Run {
     fn new(motion: Motion, at: (f32, f32)) -> Self {
+        Self::with(motion, at, None)
+    }
+
+    fn owned(motion: Motion, at: (f32, f32)) -> Self {
+        let owner = Owner { open: Rc::default(), follows: Rc::new(Cell::new(true)), asked: Rc::default() };
+        Self::with(motion, at, Some(owner))
+    }
+
+    fn with(motion: Motion, at: (f32, f32), owner: Option<Owner>) -> Self {
         let mut cx = app();
         cx.update(|cx| set_knobs(cx, Knobs { motion, ..Knobs::default() }));
         let (at, drawn) = (Rc::new(Cell::new(at)), Drawn::default());
         let window: AnyWindowHandle = cx
             .add_window({
-                let (at, drawn) = (at.clone(), drawn.clone());
+                let (at, drawn, owner) = (at.clone(), drawn.clone(), owner.clone());
                 move |window, cx| {
                     let root = cx.focus_handle();
                     root.focus(window, cx);
-                    Page { root, at, drawn, list: Rc::default() }
+                    Page { root, at, drawn, list: Rc::default(), owner }
                 }
             })
             .into();
         // The first frame notes where the trigger is, the next places a popover by it.
         draw(&mut cx, window);
         draw(&mut cx, window);
-        Self { cx, window, at, drawn }
+        Self { cx, window, at, drawn, owner }
+    }
+
+    /// Draws again what its owner has changed.
+    fn refresh(&mut self) {
+        self.cx.update_window(self.window, |_, window, _| window.refresh()).unwrap();
+        draw(&mut self.cx, self.window);
     }
 
     fn press(&mut self, keys: &'static str) {
@@ -210,4 +250,23 @@ fn escape_closes_a_list_open_in_it_before_it_closes_itself() {
     assert!(run.drawn().is_some(), "the list closed, the popover did not");
     run.press("escape");
     assert!(run.drawn().is_none(), "the next Escape is the popover's");
+}
+
+#[test]
+fn an_owner_opens_it_from_anywhere_and_hears_what_the_user_asks() {
+    let mut run = Run::owned(Motion::None, (400., 100.));
+    let owner = run.owner.clone().unwrap();
+    assert!(run.drawn().is_none());
+    owner.open.set(true);
+    run.refresh();
+    assert!(run.drawn().is_some(), "the owner opened it");
+    run.press("escape");
+    assert_eq!(*owner.asked.borrow(), [false], "Escape asks for it to be closed");
+    assert!(run.drawn().is_none(), "and the owner, who follows, closes it");
+    owner.open.set(true);
+    run.refresh();
+    owner.follows.set(false);
+    run.press("escape");
+    assert_eq!(owner.asked.borrow().len(), 2);
+    assert!(run.drawn().is_some(), "an owner that does not follow keeps it open");
 }

@@ -4,7 +4,7 @@ use tweak_ui::{
     widgets::{Dropdown, MenuEvent, Popover, Press, Side, Size, Variant, button, hint, popover, text},
 };
 
-use super::{page, row, section, view};
+use super::{page, row, section, setter, view};
 use crate::faces::select_face;
 
 const OPTIONS: [&str; 4] = ["Flat", "Subtle", "Glass", "Outline"];
@@ -17,10 +17,12 @@ struct Pick {
 
 struct Demo {
     pick: Entity<Pick>,
+    /// Whether the popover its owner opens is open.
+    owned: bool,
 }
 
 pub fn make(_: &mut Window, cx: &mut App) -> AnyView {
-    view(cx, |cx| Demo { pick: cx.new(|_| Pick { current: 0, open: false }) })
+    view(cx, |cx| Demo { pick: cx.new(|_| Pick { current: 0, open: false }), owned: false })
 }
 
 /// A button that opens a popover saying `words`, preferring `side`.
@@ -89,6 +91,24 @@ impl Render for Demo {
                 section("FORM", cx)
                     .child(row(cx).child(form(pick, cx)))
                     .child(hint("A dropdown in it opens over it, and Escape closes the list before the popover.", cx)),
+            )
+            .child(
+                section("OPENED BY ITS OWNER", cx)
+                    .child(
+                        row(cx)
+                            .child(button("elsewhere", "Open it from here", Variant::Solid, Role::Accent, Size::Md, cx).on_press(
+                                cx.listener(|this, _, _, cx| {
+                                    this.owned = true;
+                                    cx.notify();
+                                }),
+                            ))
+                            .child(
+                                sample("Owned", Side::Bottom, "Opened by a button elsewhere, and told when it is closed.", cx)
+                                    .open(self.owned)
+                                    .on_open_change(setter(cx, |this: &mut Demo, open: bool| this.owned = open)),
+                            ),
+                    )
+                    .child(hint("Its owner says whether it is open; a press, Escape or a press outside only ask it to close.", cx)),
             )
             .child(
                 section("MOTION", cx)

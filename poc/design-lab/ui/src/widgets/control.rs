@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use gpui_kit::{
     AccessibleAction, App, Bounds, ClickEvent, Div, ElementId, InteractiveElement, KeyBinding, KeyboardButton, KeyboardClickEvent,
-    MouseButton, Outline, Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Window, actions, base, px,
+    MouseButton, Outline, Role as Aria, SharedString, Stateful, StatefulInteractiveElement, Styled, Window, actions, base, px,
 };
 
 use super::anchor;
@@ -92,6 +92,22 @@ pub trait Press: StatefulInteractiveElement + Sized {
     /// A tab stop that `handler` answers: focus and activation come together, so nothing takes focus it cannot use.
     fn on_press(self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.tab_index(0).on_activate(handler)
+    }
+
+    /// `on_press` unless `disabled`: then it takes no press, no tab stop and no click's focus, does not light on hover,
+    /// is dimmed and read as disabled. The handler is not set, so it is the one call, in either order with the rest.
+    fn on_press_unless(self, disabled: bool, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self
+    where
+        Self: Styled + InteractiveElement,
+    {
+        if !disabled {
+            return self.on_press(handler);
+        }
+        self.opacity(DISABLED)
+            .cursor_default()
+            .hover(|style| style)
+            .aria_disabled(true)
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
     }
 
     /// `handler` for a click, Enter, Space and assistive tech, without a tab stop: a collection's item, whose

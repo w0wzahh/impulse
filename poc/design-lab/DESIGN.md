@@ -362,8 +362,11 @@ frame it is shown. The focus goes into the content on open and back to where it 
 - Motion: the pop fades by `present` and is drawn until its exit ends, and rises 6 px out of the trigger by `slide` (its
   gap shrinks while it is closed); `reduced` only fades, `none` snaps.
 - The dropdown's list is placed by the same function: below its trigger, above it where it does not fit below.
-- Limits: it cannot be opened from outside (no controlled `open`, no `on_open_change`, no tour anchor); the focus leaving
-  it does not close it; the content of one that is leaving still takes presses for its 120 ms; a hover card is not one.
+- `.open(bool)` and `.on_open_change(..)`: its owner may say whether it is open, from anywhere; a press on the trigger,
+  Escape, a press outside and `handle.close` only ask, and an owner that does not follow what is asked keeps it as it was.
+  The focus goes into it as it opens, also when the owner opens it.
+- Limits: no tour anchor; the focus leaving it does not close it; the content of one that is leaving still takes presses
+  for its 120 ms; a hover card is not one.
 
 ## Noses
 
@@ -458,7 +461,8 @@ callbacks, a focus trap and its role, one per window as far as input goes.
 - Look: the card is a `pop` (the material of menus) with a title, a description, a body and actions at the end; its
   width is its own up to a maximum and the window less a margin. An alert has the role `AlertDialog` and no press on the
   scrim closes it.
-- Done: `Dialogs` (`open`, `DialogHandle::close`, `Dialogs::of`), `dialog(name, build)` with `.alert()` and `.on_close`,
+- Done: `Dialogs` (`open`, `any_open`, `DialogHandle::close` and `is_open`, `Dialogs::of`), `dialog(name, build)` with
+  `.alert()`, `.persistent()` (neither Escape nor the scrim closes it: what must be answered) and `.on_close`,
   `dialog_card()` (title, description, body, actions), the story Overlay / Dialog; tests: Tab stays in the top card,
   Escape and the scrim reach the top only, a press in the card is not the scrim's, a closing card is drawn until its exit
   ends, none snaps.
@@ -551,16 +555,20 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
   roles. The shell has no Tab handler and no focus ring: `navigable` and `bind_keys` on `Root` bring both.
 - Stays in the shell: `Texts` and the keys, art, assets, the map's canvas, the overlay's Win32 windows, the plugin
   fields' mapping; `flash_button` and `notice` as composites over `button` and `panel`.
-- Blocking gaps of the kit:
-  1. English literals: `switch` ("Off", "On") and `number_input` ("Decrease", "Increase") take them as parameters; the shell's
-     checks forbid literal captions and the pseudo-locale would leak them.
-  2. A dialog that Escape and the scrim do not close (`Disclaimer`): `.alert()` still closes on Escape.
-  3. A popover opened from outside (`open`, `on_open_change`: the hotkeys' conflict), and a way to ask what dialogs are open.
-  4. `button.disabled(..)`; 5. a context menu at a point (the collections' right click); 6. vertical `Tabs` with a badge
+- Blocking gaps of the kit, 1 to 4 done:
+  1. English literals: `Words` (`set_words`), the cells of a HUD `switch` and the names of a `number_input`'s steppers, English
+     until the app sets its own; the shell's checks forbid literal captions and the pseudo-locale would leak them.
+  2. A dialog that Escape and the scrim do not close (`Disclaimer`): `dialog(..).persistent()`.
+  3. A popover opened from outside: `.open(..)` and `.on_open_change(..)`; and `Dialogs::any_open`, `DialogHandle::is_open`.
+  4. `Press::on_press_unless(disabled, handler)` on a button or any stateful element: no press, no stop, no hover, dimmed, and
+     read as disabled (the fork's `aria_disabled`).
+  5. A context menu at a point (the collections' right click); 6. vertical `Tabs` with a badge
      (the settings' rail); 7. per-script fonts and fallbacks (`Exo 2`, the CJK chain) in the tokens; 8. D3D11: backdrop,
      outer shadow (the tour's spotlight), nose, the video stage. Impulse's own preset (flat, radius 0) needs no backdrop.
-- Needed: dropdown `Align::End` and an editable trigger (folder rows); `VirtualList` (the log, the map's 100-row sidebar:
-  a `ListBox` makes a focus handle per row); a search field that drives a list by arrows (the game picker); a dialog's
+- Needed, all of them the kit's look and variants over what exists, none an engine (`uniform_list` and `list` are GPUI's,
+  `VirtualList` gpui-base's, and the shell already uses `uniform_list`): dropdown `Align::End` and an editable trigger
+  (folder rows); `ListBox` over a virtual list (the log, the map's 100-row sidebar: it makes a focus handle per row, a
+  virtual one would make them for the rows drawn); a search field that drives a list by arrows (the game picker); a dialog's
   scrolling body and Enter; `keycap` with a truncation tip and states; markdown and selectable text on tokens; a
   per-window material without a backdrop for the HUD and the glance (a transparent root, no stage); text steps 13, 16
   and 24 and a lowercase mono role; a sunken surface (16 uses); a categorical palette; a collapsible's header slot; a

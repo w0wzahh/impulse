@@ -11,6 +11,7 @@ use crate::{
     motion::{fade, mix, slide},
     tokens,
     widgets::control::{DISABLED, OnPress, press_if, ring},
+    words::words,
 };
 
 /// The soft switch's parts that move: its track's color and its thumb's place.
@@ -48,14 +49,15 @@ pub fn switch(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool,
     let (face, track) = match t.character.solid_pick {
         // An off-on pair, as Impulse's.
         true => {
-            let pair = |text, lit| cell(text, lit, t).w(px(34.)).h_full().px_0();
+            let words = words(cx);
+            let pair = |text: SharedString, lit| cell(text, lit, t).w(px(34.)).h_full().px_0();
             let face = base
                 .h(px(t.character.compact))
                 .border_1()
                 .border_color(c.stroke_2)
                 .rounded(t.radius(Radius::Sm))
-                .child(pair("Off", (!on).then_some((c.neutral.soft, c.text_1))))
-                .child(pair("On", on.then_some((c.accent.base, c.accent.fg))));
+                .child(pair(words.off, (!on).then_some((c.neutral.soft, c.text_1))))
+                .child(pair(words.on, on.then_some((c.accent.base, c.accent.fg))));
             (face, None)
         }
         false => {

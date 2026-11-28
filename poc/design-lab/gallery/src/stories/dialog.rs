@@ -48,6 +48,18 @@ fn form(pick: Entity<Pick>) -> Dialog {
     })
 }
 
+/// A dialog that only its own buttons close.
+fn terms() -> Dialog {
+    dialog("Terms", |this, _, cx| {
+        let agree = this.clone();
+        dialog_card()
+            .title("Terms")
+            .description("Escape and a press outside do nothing: it closes only from its button.")
+            .actions([button("agree", "I agree", Variant::Solid, Role::Accent, Size::Md, cx).on_press(move |_, w, cx| agree.close(w, cx))])
+    })
+    .persistent()
+}
+
 /// Opens `what` over the window's other dialogs.
 fn open(what: Dialog, window: &mut Window, cx: &mut App) {
     if let Some(dialogs) = Dialogs::of(window, cx) {
@@ -111,6 +123,16 @@ impl Render for Demo {
                         ),
                     )
                     .child(hint("An alert has its own role and is not closed by a press on the scrim.", cx)),
+            )
+            .child(
+                section("PERSISTENT", cx)
+                    .child(
+                        row(cx).child(
+                            button("terms", "Open the terms", Variant::Outline, Role::Neutral, Size::Md, cx)
+                                .on_press(|_, w, cx| open(terms(), w, cx)),
+                        ),
+                    )
+                    .child(hint("For what must be answered: neither Escape nor the scrim closes it.", cx)),
             )
             .child(
                 section("MENU IN A DIALOG", cx)
