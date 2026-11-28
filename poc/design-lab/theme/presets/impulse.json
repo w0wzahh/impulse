@@ -11,5 +11,6 @@
   "text": 14,
   "font": "Chakra Petch",
   "mono": "JetBrains Mono",
+  "fallbacks": ["Exo 2", "Microsoft YaHei UI"],
   "style": "hud"
 }

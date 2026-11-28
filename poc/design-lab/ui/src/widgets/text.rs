@@ -2,13 +2,20 @@ use gpui_kit::{
     App, Div, ElementId, FontWeight, InteractiveElement, ParentElement, SharedString, Stateful, Styled, TextTransform, div, px,
 };
 
+use tweak_theme::Type;
+
 use crate::{Radius, Role, Text, Tokens, tokens};
+
+/// `element` in `face`'s family and the fallbacks for the scripts it does not cover.
+pub(crate) fn typeset<E: Styled>(mut element: E, face: Type, t: &Tokens) -> E {
+    element.text_style().font_fallbacks = t.fallbacks().cloned();
+    element.font_family(t.family(face).clone())
+}
 
 /// A text role on any element: family, size, weight, case and tracking, all set, so nothing leaks from a parent.
 pub fn styled<E: Styled>(element: E, role: Text, t: &Tokens) -> E {
     let face = t.character.of_text(role);
-    element
-        .font_family(t.family(face).clone())
+    typeset(element, face, t)
         .text_size(t.text(face.size))
         .font_weight(FontWeight(face.weight))
         .letter_spacing(face.tracking)

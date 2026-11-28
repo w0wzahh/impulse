@@ -141,6 +141,18 @@ mod tests {
     }
 
     #[test]
+    fn the_fallbacks_are_a_list_that_a_file_replaces_whole_and_a_change_writes_whole() {
+        let preset = read(&[&extending("impulse")]).0;
+        assert_eq!(preset.fallbacks.iter().map(|family| &**family).collect::<Vec<_>>(), ["Exo 2", "Microsoft YaHei UI"]);
+        assert_eq!(knobs(r#"{ "extends": "web" }"#).fallbacks, Vec::<std::sync::Arc<str>>::new());
+        let own = knobs(r#"{ "fallbacks": ["Noto Sans"] }"#);
+        assert_eq!(own.fallbacks.len(), 1, "the preset's list is not added to");
+        assert_eq!(knobs(r#"{ "fallbacks": "Noto Sans" }"#).fallbacks, preset.fallbacks, "not a list: skipped");
+        let change = changes(&preset, &own);
+        assert_eq!(change.keys().collect::<Vec<_>>(), ["fallbacks"]);
+    }
+
+    #[test]
     fn no_file_or_an_unknown_preset_is_the_base() {
         let base = read(&[&base()]).0;
         assert!(stored("[1]").is_none());

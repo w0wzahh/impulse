@@ -77,7 +77,8 @@ far as it is understood. No file, or a broken one, is the base preset.
 | `scale` | the whole UI's zoom, controls included | new |
 | `radius` | px of the largest step | PoC |
 | `text` | body px; every step scales with it | PoC |
-| `font`, `mono` | families (`system-ui` the platform's), with per-script fallbacks (Cyrillic, CJK) | PoC, no fallbacks |
+| `font`, `mono` | families (`system-ui` the platform's) | PoC |
+| `fallbacks` | families tried in order for a glyph `font` and `mono` lack, one per script they do not cover (Cyrillic, han); `impulse` has `Exo 2`, `Microsoft YaHei UI` | new |
 | `style` | `soft` (the web), `hud` (Impulse): the widgets' character | PoC |
 | `motion` | `none`, `reduced`, `full`: what moves (see Motion) | new |
 | `nose` | `true`, `false`: a pop points at its target with a nose (see Noses) | PoC |
@@ -569,7 +570,10 @@ and the lab reach the kit through its public surface. `tweak-ui`, a separate rep
   4. `Press::on_press_unless(disabled, handler)` on a button or any stateful element: no press, no stop, no hover, dimmed, and
      read as disabled (the fork's `aria_disabled`).
   5. A context menu at a point (the collections' right click), done: `context_menu`; 6. vertical `Tabs` with a badge
-     (the settings' rail), done: `.vertical()` and `.badge(at, description, badge)`; 7. per-script fonts and fallbacks (`Exo 2`, the CJK chain) in the tokens; 8. D3D11: backdrop,
+     (the settings' rail), done: `.vertical()` and `.badge(at, description, badge)`; 7. per-script fonts, done: the `fallbacks` knob reaches
+     every `Text` role and every field (`Tokens::fallbacks`), and a window's root takes `tokens(cx).ui_font()` for the text
+     no role styles. What stays the app's: loading its bundled families, and swapping the primary `font` for a language
+     (Exo 2 for Cyrillic) if it wants that over the chain; 8. D3D11: backdrop,
      outer shadow (the tour's spotlight), nose, the video stage. Impulse's own preset (flat, radius 0) needs no backdrop.
 - Needed, all of them the kit's look and variants over what exists, none an engine (`uniform_list` and `list` are GPUI's,
   `VirtualList` gpui-base's, and the shell already uses `uniform_list`): an editable `Dropdown` trigger (folder rows;

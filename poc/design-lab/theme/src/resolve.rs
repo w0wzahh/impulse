@@ -135,6 +135,7 @@ pub fn resolve(knobs: &Knobs, overrides: &Overrides, picked: Option<&Picked>) ->
         metrics,
         font: knobs.font.clone(),
         mono: knobs.mono.clone(),
+        fallbacks: knobs.fallbacks.clone(),
         palette,
         material,
         thumb_shadow: shadow(0., 1., 2., 0., 0.2),

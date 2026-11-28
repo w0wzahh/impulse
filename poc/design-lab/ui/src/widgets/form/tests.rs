@@ -7,9 +7,10 @@ use gpui_kit::{
     component::input::InputState, div, point, prelude::*, px,
 };
 
-use super::{Check, checkbox, number_input, radio_group, switch};
+use super::{Check, checkbox, input::caret_safe, number_input, radio_group, switch};
 use crate::{
-    testing::{app, draw, press, window_of},
+    Text,
+    testing::{app, draw, press, set_knobs, window_of},
     widgets::navigable,
 };
 
@@ -236,4 +237,14 @@ fn a_switch_presses_and_a_disabled_or_look_only_control_takes_no_stop_press_or_c
     assert!(focused(&mut cx, &root), "a click on a look-only sample does not take the focus");
     click(&mut cx, 20.);
     assert_eq!(presses.get(), [3, 0, 0, 0], "a click on the switch presses it");
+}
+
+#[test]
+fn a_text_field_has_the_fallbacks_of_the_theme() {
+    let cx = app();
+    cx.update(|cx| {
+        set_knobs(cx, tweak_theme::Knobs { fallbacks: vec!["Exo 2".into()], ..Default::default() });
+        let field = caret_safe(div(), Text::Field, cx).style().text.font_fallbacks.clone();
+        assert_eq!(field.map(|list| list.fallback_list().to_vec()), Some(vec!["Exo 2".to_string()]));
+    });
 }

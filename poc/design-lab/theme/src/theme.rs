@@ -244,6 +244,7 @@ pub struct Theme {
     pub metrics: Metrics,
     pub font: Arc<str>,
     pub mono: Arc<str>,
+    pub fallbacks: Vec<Arc<str>>,
     pub palette: Palette,
     pub material: Material,
     /// Under a switch's or slider's knob; a face's shadows are in its `Face`.

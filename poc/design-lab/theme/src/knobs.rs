@@ -39,6 +39,9 @@ pub struct Knobs {
     pub text: f32,
     pub font: Arc<str>,
     pub mono: Arc<str>,
+    /// Families tried in order for a glyph `font` and `mono` lack, one for each script they do not cover (Cyrillic, han):
+    /// a renderer shapes a run with the one face it is given, so without them the platform picks.
+    pub fallbacks: Vec<Arc<str>>,
     pub style: Style,
     pub stage: Stage,
     /// The file an `image` or `video` stage shows.
@@ -74,6 +77,7 @@ impl Default for Knobs {
             text: 15.,
             font: SYSTEM_FONT.into(),
             mono: "JetBrains Mono".into(),
+            fallbacks: Vec::new(),
             style: Style::Soft,
             stage: Stage::Clean,
             media: None,
