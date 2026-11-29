@@ -1,5 +1,5 @@
 # The Impulse mock on tweak-ui, its own workspace: it stays out of Impulse's crate graph and checks. The kit and the
-# GPUI fork are the sibling tweak-ui repository, checked out beside this one.
+# GPUI fork come from the tweak-ui repository (Cargo.lock pins the commit; `cargo update -p tweak-ui` moves it).
 [workspace]
 members = ["lab"]
 default-members = ["lab"]
@@ -7,11 +7,13 @@ resolver = "3"
 
 [workspace.dependencies]
 gpui-kit = "=0.11.0"
+tweak-theme = { git = "https://github.com/tweak-for-me/tweak-ui" }
+tweak-ui = { git = "https://github.com/tweak-for-me/tweak-ui" }
 
 [patch.crates-io]
-gpui-pre = { path = "../../../tweak-ui/vendor/gpui-pre" }
-gpui-pre-apple = { path = "../../../tweak-ui/vendor/gpui-pre-apple" }
-gpui-pre-windows = { path = "../../../tweak-ui/vendor/gpui-pre-windows" }
+gpui-pre = { git = "https://github.com/tweak-for-me/tweak-ui" }
+gpui-pre-apple = { git = "https://github.com/tweak-for-me/tweak-ui" }
+gpui-pre-windows = { git = "https://github.com/tweak-for-me/tweak-ui" }
 
 [profile.dev.package."*"]
 opt-level = 2

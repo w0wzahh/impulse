@@ -2650,6 +2650,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.14"
+source = "git+https://github.com/tweak-for-me/tweak-ui#fb3df04e662d8e377c8ee43988dbea336cca7f21"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2720,6 +2721,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-apple"
 version = "0.3.14"
+source = "git+https://github.com/tweak-for-me/tweak-ui#fb3df04e662d8e377c8ee43988dbea336cca7f21"
 dependencies = [
  "anyhow",
  "async-task",
@@ -3119,6 +3121,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-windows"
 version = "0.3.14"
+source = "git+https://github.com/tweak-for-me/tweak-ui#fb3df04e662d8e377c8ee43988dbea336cca7f21"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -7374,6 +7377,7 @@ dependencies = [
 [[package]]
 name = "tweak-theme"
 version = "0.0.0"
+source = "git+https://github.com/tweak-for-me/tweak-ui#fb3df04e662d8e377c8ee43988dbea336cca7f21"
 dependencies = [
  "log",
  "serde",
@@ -7383,6 +7387,7 @@ dependencies = [
 [[package]]
 name = "tweak-ui"
 version = "0.0.0"
+source = "git+https://github.com/tweak-for-me/tweak-ui#fb3df04e662d8e377c8ee43988dbea336cca7f21"
 dependencies = [
  "gpui-kit",
  "image",

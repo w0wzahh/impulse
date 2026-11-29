@@ -10,5 +10,5 @@ shot = ["gpui-kit/test-support"]
 
 [dependencies]
 gpui-kit = { workspace = true }
-tweak-theme = { path = "../../../../tweak-ui/theme" }
-tweak-ui = { path = "../../../../tweak-ui/ui", features = ["video"] }
+tweak-theme = { workspace = true }
+tweak-ui = { workspace = true, features = ["video"] }
