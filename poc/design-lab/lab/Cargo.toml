@@ -10,14 +10,5 @@ shot = ["gpui-kit/test-support"]
 
 [dependencies]
 gpui-kit = { workspace = true }
-tweak-theme = { path = "../theme" }
-tweak-ui = { path = "../ui" }
-
-# A video stage: the kit's frame type, the lab's AVFoundation decoder.
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = { workspace = true }
-objc2-av-foundation = { workspace = true }
-objc2-core-foundation = { workspace = true }
-objc2-core-media = { workspace = true }
-objc2-core-video = { workspace = true }
-objc2-foundation = { workspace = true }
+tweak-theme = { path = "../../../../tweak-ui/theme" }
+tweak-ui = { path = "../../../../tweak-ui/ui", features = ["video"] }

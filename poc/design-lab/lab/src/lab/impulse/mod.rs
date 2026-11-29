@@ -50,6 +50,8 @@ pub struct ImpulseScreen {
     _flash: Option<Task<()>>,
     library_filter: Entity<InputState>,
     cheat_filter: Entity<InputState>,
+    /// The title bar's search: a field that finds nothing yet.
+    search: Entity<InputState>,
     /// A number cheat's field, by cheat.
     fields: Vec<Option<Entity<InputState>>>,
     _clock: Option<Task<()>>,
@@ -77,6 +79,7 @@ impl ImpulseScreen {
             state
         };
         let (library_filter, cheat_filter) = (filter("filter"), filter("filter mods"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("search 3,654 trainers"));
         let fields = CHEATS
             .iter()
             .enumerate()
@@ -118,6 +121,7 @@ impl ImpulseScreen {
             _flash: None,
             library_filter,
             cheat_filter,
+            search,
             fields,
             _clock: None,
             parts,

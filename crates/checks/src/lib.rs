@@ -17,8 +17,8 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Not ours: history, builds, vendored code and the panel's tools.
-const SKIPPED: [&str; 5] = [".git", "target", "vendor", "web/panel/node_modules", "web/panel/dist"];
+/// Not ours: history, builds and the panel's tools.
+const SKIPPED: [&str; 4] = [".git", "target", "web/panel/node_modules", "web/panel/dist"];
 
 /// Every file of ours, relative to the root with `/`.
 fn files() -> Vec<String> {

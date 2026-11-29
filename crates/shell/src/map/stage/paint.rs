@@ -384,7 +384,7 @@ fn home(map: &Map, pyramid: &Tiles, area: Pixel, spans: &RangeInclusive<f64>) ->
     }
 }
 
-fn path(corners: &[gpui_kit::Point<Pixels>], mut builder: PathBuilder) -> Option<gpui_kit::Path<Pixels>> {
+fn path(corners: &[gpui_kit::Point<Pixels>], mut builder: PathBuilder) -> Option<gpui_kit::Path> {
     let (first, rest) = corners.split_first()?;
     builder.move_to(*first);
     rest.iter().for_each(|corner| builder.line_to(*corner));

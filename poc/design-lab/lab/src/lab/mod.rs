@@ -7,7 +7,6 @@ mod impulse;
 mod showcase;
 mod tours;
 mod tweaks;
-mod video;
 
 use std::{fs, rc::Rc};
 
@@ -19,14 +18,14 @@ use impulse::ImpulseScreen;
 use tweak_ui::{
     Part, Stage, Text, look, part, tokens,
     tour::{TourEvent, Tours},
-    widgets::{Dismiss, navigable, overlay, styled},
+    widgets::{Dismiss, navigable, overlay, root_context, styled},
 };
 
 actions!(lab, [ToggleTweaks]);
 
 pub fn bind_keys(cx: &mut App) {
     tweak_ui::widgets::bind_keys(cx);
-    cx.bind_keys([KeyBinding::new("cmd-,", ToggleTweaks, Some("Lab"))]);
+    cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-," } else { "ctrl-," }, ToggleTweaks, Some("Lab"))]);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -66,7 +65,7 @@ impl Lab {
         let lab = cx.weak_entity();
         let toggle = Rc::new(move |_: &mut Window, cx: &mut App| drop(lab.update(cx, |lab, cx| lab.show_tweaks(!lab.tweaks, cx))));
         let impulse = cx.new(|cx| ImpulseScreen::new(toggle, window, cx));
-        let stage = cx.new(|cx| Stage::new(video::player(), window, cx));
+        let stage = cx.new(|cx| Stage::new(window, cx));
         let guide = LabGuide(cx.weak_entity());
         let tours = cx.new(|cx| Tours::new(guide, window, cx));
         cx.subscribe(&tours, |lab, _, event: &TourEvent, cx| {
@@ -119,7 +118,7 @@ impl Render for Lab {
         };
         navigable(styled(div(), Text::Body, t))
             .track_focus(&self.focus)
-            .key_context("Lab")
+            .key_context(root_context("Lab"))
             .on_action(cx.listener(|lab, _: &ToggleTweaks, _, cx| lab.show_tweaks(!lab.tweaks, cx)))
             .on_action(cx.listener(|lab, _: &Dismiss, _, cx| lab.show_tweaks(false, cx)))
             .size_full()

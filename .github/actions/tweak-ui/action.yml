@@ -1,0 +1,20 @@
+name: Check out tweak-ui
+description: The sibling repository Impulse builds with, the GPUI fork and the kit, beside the Impulse checkout (`../tweak-ui`).
+
+inputs:
+  token:
+    description: A token that can read tweak-ui; the workflow's own does while the repository is public.
+    required: true
+  ref:
+    description: The branch, tag or commit of tweak-ui to build with.
+    default: master
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v5
+      with:
+        repository: tweak-for-me/tweak-ui
+        ref: ${{ inputs.ref }}
+        token: ${{ inputs.token }}
+        path: tweak-ui

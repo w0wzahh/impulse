@@ -11,8 +11,19 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+    # Cargo.toml reaches the GPUI fork at ../tweak-ui, so Impulse is checked out in a folder of its own, beside it.
+    defaults:
+      run:
+        working-directory: impulse
     steps:
       - uses: actions/checkout@v5
+        with:
+          path: impulse
+
+      # tweak-ui's default branch; `ref` builds a tag against a fixed commit.
+      - uses: ./impulse/.github/actions/tweak-ui
+        with:
+          token: ${{ secrets.TWEAK_UI_TOKEN || github.token }}
 
       - name: Check the tag and take its notes
         shell: pwsh
@@ -20,13 +31,13 @@ jobs:
 
       - uses: pnpm/action-setup@v5
         with:
-          package_json_file: web/panel/package.json
+          package_json_file: impulse/web/panel/package.json
 
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: web/panel/pnpm-lock.yaml
+          cache-dependency-path: impulse/web/panel/pnpm-lock.yaml
 
       - name: Build the remote panel
         shell: pwsh

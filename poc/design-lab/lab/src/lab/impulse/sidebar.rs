@@ -3,7 +3,7 @@
 use gpui_kit::{Context, Div, FontWeight, IntoElement, Role as Aria, Stateful, div, prelude::*, px};
 use tweak_ui::{
     Text, tokens,
-    widgets::{Edge, ListBox, Press, anchor, bar, control, frame, input, list_row, text},
+    widgets::{Edge, ListBox, Press, anchor, bar, control, list_row, text, text_field},
 };
 
 use super::{
@@ -74,18 +74,13 @@ impl ImpulseScreen {
                     .child(text(Text::Meta, GAMES.len().to_string(), cx).text_color(c.text_2)),
             )
             .child(
-                frame(cx)
+                text_field(&self.library_filter, "Filter games")
                     .h(px(34.))
                     .flex_none()
                     .mx(t.u(3.))
                     .mt(t.u(2.5))
                     .mb(t.u(1.5))
-                    .px(t.u(2.5))
-                    .flex()
-                    .items_center()
-                    .gap(t.u(2.))
-                    .child(text(Text::Field, "/", cx).font_weight(FontWeight::BOLD).text_color(c.accent.ink))
-                    .child(div().flex_1().min_w_0().child(input(&self.library_filter, Text::Field, cx))),
+                    .leading(text(Text::Field, "/", cx).font_weight(FontWeight::BOLD).text_color(c.accent.ink)),
             )
             .child(anchor(tours::anchor::GAMES, games))
             .child(

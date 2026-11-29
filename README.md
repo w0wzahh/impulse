@@ -74,7 +74,7 @@
 
 ## Build from source
 
-Install current stable Rust, the Windows SDK (`rc.exe` and `fxc.exe` for release builds), Node.js (22.22.2+ on 22.x or 24.15.0+ on 24.x), and pnpm. From the repository root:
+Install current stable Rust, the Windows SDK (`rc.exe` and `fxc.exe` for release builds), Node.js (22.22.2+ on 22.x or 24.15.0+ on 24.x), and pnpm. Clone [tweak-ui](https://github.com/tweak-for-me/tweak-ui) beside this repository (`..	weak-ui`): Cargo takes its GPUI fork by path. From the repository root:
 
 ```powershell
 .\scripts\panel.ps1
@@ -85,7 +85,7 @@ The executable is `target\release\Impulse.exe`. To run the checks, install the W
 
 ## License
 
-Impulse is licensed under the [GNU General Public License v3.0](LICENSE). Code in `vendor/` keeps its own licenses.
+Impulse is licensed under the [GNU General Public License v3.0](LICENSE). It builds with the GPUI fork of the sibling tweak-ui repository, which keeps its own licenses.
 
 ## Support
 

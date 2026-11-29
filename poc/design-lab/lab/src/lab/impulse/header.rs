@@ -4,7 +4,7 @@
 use gpui_kit::{Context, Div, FontWeight, IntoElement, Stateful, TextTransform, div, prelude::*, px};
 use tweak_ui::{
     Radius, Text,
-    widgets::{Edge, Press, anchor, bar, frame, icon_button, keycap, text},
+    widgets::{Edge, Press, anchor, bar, icon_button, keycap, text, text_field},
 };
 
 use super::{ImpulseScreen, square};
@@ -23,21 +23,12 @@ impl ImpulseScreen {
             .text_transform(TextTransform::Uppercase)
             .text_color(c.text_1)
             .child("Impulse");
-        let search = frame(cx)
-            .id("search")
+        let search = text_field(&self.search, "Search")
             .w(px(380.))
             .min_w(px(220.))
             .h(px(34.))
-            .pl(t.u(3.))
-            .pr(t.u(2.))
-            .flex()
-            .items_center()
-            .gap(t.u(2.5))
-            .cursor_pointer()
-            .text_color(c.text_3)
-            .child(text(Text::Field, ">", cx).font_weight(FontWeight::BOLD).text_color(c.accent.ink))
-            .child(text(Text::Field, "search 3,654 trainers", cx).flex_1())
-            .child(keycap("search-key", "Ctrl K", cx).flex_none());
+            .leading(text(Text::Field, ">", cx).font_weight(FontWeight::BOLD).text_color(c.accent.ink))
+            .trailing(keycap("search-key", "Ctrl K", cx).h_full());
         let account = tool("settings", "Settings", Icon::Settings, cx)
             .gap(t.u(2.5))
             .on_press(move |_, window, cx| tweaks(window, cx))
