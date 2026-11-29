@@ -1,2 +1,0 @@
-- [Lab is a playground](lab-is-a-playground.md) - kit is the product; skip obvious app features in design-lab
-- [Gallery and lab split](gallery-and-lab-split.md) - kit, gallery and fork moved to the sibling tweak-ui repo; lab stays here, frozen
