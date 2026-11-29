@@ -1,6 +1,7 @@
 //! The lab window: the stage, a screen (Impulse's window or the kit's gallery) and the tweaks in a popup over it,
 //! all drawn with `design`.
 
+mod appearance;
 mod guide;
 pub mod icons;
 mod impulse;
@@ -32,6 +33,7 @@ pub fn bind_keys(cx: &mut App) {
 enum Screen {
     Impulse,
     Kit,
+    Appearance,
 }
 
 /// `theme.json` in the working directory, `LAB_KNOBS` over it for the run.
@@ -46,6 +48,8 @@ pub struct Lab {
     /// The tweaks popup is open, and its stage menu.
     tweaks: bool,
     stage_menu: bool,
+    /// The Appearance page's Advanced is open.
+    advanced: bool,
     focus: FocusHandle,
     impulse: Entity<ImpulseScreen>,
     stage: Entity<Stage>,
@@ -88,6 +92,7 @@ impl Lab {
             screen: Screen::Impulse,
             tweaks,
             stage_menu: false,
+            advanced: false,
             focus,
             impulse,
             stage,
@@ -115,6 +120,7 @@ impl Render for Lab {
         let screen = match self.screen {
             Screen::Impulse => self.impulse.clone().into_any_element(),
             Screen::Kit => self.showcase(cx).into_any_element(),
+            Screen::Appearance => self.appearance(cx).into_any_element(),
         };
         navigable(styled(div(), Text::Body, t))
             .track_focus(&self.focus)

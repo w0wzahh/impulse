@@ -39,7 +39,7 @@ pub(super) fn place(cx: &App) -> StyleRefinement {
 impl Lab {
     pub(super) fn tweaks_popup(&self, cx: &Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
-        let screens = [Screen::Impulse, Screen::Kit];
+        let screens = [Screen::Impulse, Screen::Kit, Screen::Appearance];
         let current = screens.iter().position(|&screen| screen == self.screen).unwrap_or(0);
         let this = cx.weak_entity();
         let header = div().flex().items_center().justify_between().child(title("Tweaks", cx)).child(
@@ -47,7 +47,7 @@ impl Lab {
                 .on_press(cx.listener(|lab, _, _, cx| lab.show_tweaks(false, cx))),
         );
         // The pick keeps the focus: it stays mounted while the screens swap.
-        let screen = segmented("screen", "Screen", ["Impulse", "Kit"], current, move |at, _, cx| {
+        let screen = segmented("screen", "Screen", ["Impulse", "Kit", "Appearance"], current, move |at, _, cx| {
             this.update(cx, |lab, cx| {
                 lab.screen = screens[at];
                 cx.notify();
@@ -86,30 +86,10 @@ impl Lab {
         let knobs = look::knobs(cx);
         // The sliders show the accent drawn; a drag from `auto` sets it.
         let (auto, accent) = (knobs.accent == Accent::AUTO, look::accent(cx));
-        let picked = (!auto).then(|| accent.hex());
-        let (variant, role) = if auto { (Variant::Soft, Role::Accent) } else { (Variant::Outline, Role::Neutral) };
         vec![
-            group("PRESET", cx).child(div().flex().gap(px(6.)).children(PRESETS.iter().map(|&(name, _)| {
-                let label = name[..1].to_uppercase() + &name[1..];
-                button(name, label, Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(move |_, _, cx| look::pick(cx, name))
-            }))),
+            group("PRESET", cx).child(presets(cx)),
             group("ACCENT", cx)
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(6.))
-                        .children(ACCENTS.iter().enumerate().map(|(index, &hex)| {
-                            let preset = Oklch::from_hex(hex);
-                            swatch(("accent", index), format!("#{hex:06X}"), hsla(preset.into()), picked == Some(hex), cx)
-                                .on_press(move |_, _, cx| tweak(cx, |knobs| knobs.accent = Accent::Set(preset)))
-                        }))
-                        .child(
-                            button("accent-auto", "Auto", variant, role, Size::Sm, cx)
-                                .on_press(|_, _, cx| tweak(cx, |knobs| knobs.accent = Accent::AUTO)),
-                        ),
-                )
+                .child(accents(auto, accent, cx))
                 .child(range("Lightness", accent.l, (0.3, 0.95), 2, move |k, v| k.accent = Accent::Set(accent.with_l(v)), cx))
                 .child(range("Chroma", accent.c, (0., 0.37), 3, move |k, v| k.accent = Accent::Set(accent.with_c(v)), cx))
                 .child(range("Hue", accent.h, (0., 360.), 0, move |k, v| k.accent = Accent::Set(Oklch { h: v, ..accent }), cx)),
@@ -144,27 +124,12 @@ impl Lab {
                         switch("nose", "Nose", knobs.nose, cx).on_press(move |_, _, cx| tweak(cx, |knobs| knobs.nose = !knobs.nose)),
                     ),
                 ),
-            group("THEME FILE", cx).child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(6.))
-                    .child(button("copy", "Copy JSON", Variant::Soft, Role::Accent, Size::Sm, cx).on_press(|_, _, cx| {
-                        if let Some(json) = look::json(cx) {
-                            cx.write_to_clipboard(ClipboardItem::new_string(json));
-                        }
-                    }))
-                    .child(button("paste", "Paste", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| {
-                        if let Some(json) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                            look::paste(cx, &json);
-                        }
-                    })),
-            ),
+            group("THEME FILE", cx).child(theme_file(cx)),
         ]
     }
 
     /// Six options: a segmented row would not fit the popup.
-    fn stage_menu(&self, current: Stage, cx: &Context<Self>) -> Dropdown {
+    pub(super) fn stage_menu(&self, current: Stage, cx: &Context<Self>) -> Dropdown {
         let t = tokens(cx);
         let trigger = |label| {
             frame(cx)
@@ -197,8 +162,20 @@ impl Lab {
 
     /// An image or video stage's file, its blur or frame cap, and its dim.
     fn media(&self, knobs: &Knobs, group: Div, cx: &Context<Self>) -> Div {
+        let file = self.file(knobs, cx);
+        let pace = match knobs.stage {
+            // Whole frames: the knob takes the rounded value, so the thumb snaps to it.
+            Stage::Video => range("Max fps", knobs.fps, FPS, 0, |k, v| k.fps = v.round(), cx),
+            _ => range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx),
+        };
+        let dim = range("Dim: the page's color over it", knobs.dim, (0., 1.), 2, |k, v| k.dim = v, cx);
+        group.child(file).child(pace).child(anchor(tours::anchor::DIM, dim))
+    }
+
+    /// The image or video stage's file, and the button that picks another.
+    pub(super) fn file(&self, knobs: &Knobs, cx: &Context<Self>) -> Div {
         let name = knobs.media.as_deref().and_then(|path| Path::new(path).file_name()).map(|name| name.to_string_lossy().into_owned());
-        let file = div()
+        div()
             .flex()
             .items_center()
             .justify_between()
@@ -210,14 +187,7 @@ impl Lab {
                     let runner = self.tours.downgrade();
                     move |_, _, cx| choose(runner.clone(), cx)
                 }),
-            ));
-        let pace = match knobs.stage {
-            // Whole frames: the knob takes the rounded value, so the thumb snaps to it.
-            Stage::Video => range("Max fps", knobs.fps, FPS, 0, |k, v| k.fps = v.round(), cx),
-            _ => range("Blur", knobs.blur, BLUR, 0, |k, v| k.blur = v, cx),
-        };
-        let dim = range("Dim: the page's color over it", knobs.dim, (0., 1.), 2, |k, v| k.dim = v, cx);
-        group.child(file).child(pace).child(anchor(tours::anchor::DIM, dim))
+            ))
     }
 }
 
@@ -241,7 +211,50 @@ fn group(name: &'static str, cx: &App) -> Div {
     div().flex().flex_col().gap(tokens(cx).u(2.)).child(eyebrow(name, cx))
 }
 
-fn pick<T: Choices>(id: &'static str, current: T, set: fn(&mut Knobs, T)) -> impl IntoElement + use<T> {
+pub(super) fn presets(cx: &App) -> Div {
+    div().flex().gap(px(6.)).children(PRESETS.iter().map(|&(name, _)| {
+        let label = name[..1].to_uppercase() + &name[1..];
+        button(name, label, Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(move |_, _, cx| look::pick(cx, name))
+    }))
+}
+
+/// The accent's swatches and `Auto`, the one in use marked.
+pub(super) fn accents(auto: bool, accent: Oklch, cx: &App) -> Div {
+    let picked = (!auto).then(|| accent.hex());
+    let (variant, role) = if auto { (Variant::Soft, Role::Accent) } else { (Variant::Outline, Role::Neutral) };
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(6.))
+        .children(ACCENTS.iter().enumerate().map(|(index, &hex)| {
+            let preset = Oklch::from_hex(hex);
+            swatch(("accent", index), format!("#{hex:06X}"), hsla(preset.into()), picked == Some(hex), cx)
+                .on_press(move |_, _, cx| tweak(cx, |knobs| knobs.accent = Accent::Set(preset)))
+        }))
+        .child(
+            button("accent-auto", "Auto", variant, role, Size::Sm, cx).on_press(|_, _, cx| tweak(cx, |knobs| knobs.accent = Accent::AUTO)),
+        )
+}
+
+pub(super) fn theme_file(cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(px(6.))
+        .child(button("copy", "Copy JSON", Variant::Soft, Role::Accent, Size::Sm, cx).on_press(|_, _, cx| {
+            if let Some(json) = look::json(cx) {
+                cx.write_to_clipboard(ClipboardItem::new_string(json));
+            }
+        }))
+        .child(button("paste", "Paste", Variant::Outline, Role::Neutral, Size::Sm, cx).on_press(|_, _, cx| {
+            if let Some(json) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                look::paste(cx, &json);
+            }
+        }))
+}
+
+pub(super) fn pick<T: Choices>(id: &'static str, current: T, set: fn(&mut Knobs, T)) -> impl IntoElement + use<T> {
     let at = T::ALL.iter().position(|&option| option == current).unwrap_or(0);
     segmented(id, id, T::ALL.iter().map(|option| option.label()), at, move |at, _, cx| tweak(cx, |knobs| set(knobs, T::ALL[at])))
 }
