@@ -1,0 +1,7 @@
+- [tweak-ui design system](tweak-ui-design-system.md) - the GPUI UI kit plan and decisions, DESIGN.md on poc/design-engine
+- [Lab is a playground](lab-is-a-playground.md) - kit is the product; skip obvious app features in design-lab
+- [User does visual checks](user-does-visual-checks.md) - no screenshot hunting for kit controls; build, clippy, tests only
+- [Gallery and lab split](gallery-and-lab-split.md) - gallery = kit storybook (to the tweak-ui repo), lab = frozen Impulse mock; new controls go to gallery
+- [gpui-base has headless components](gpui-base-has-headless-components.md) - check gpui-base (Base UI port + Motion engine) before building a control
+- [Kit gaps are variants](kit-gaps-are-variants-not-engines.md) - audit gaps as kit variants over existing primitives, never missing engines
+- [Kit controls pass props through](kit-controls-pass-props-through.md) - every control takes style/handlers/tip like a Div, no wrappers; test in debug too
